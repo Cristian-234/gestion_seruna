@@ -1,6 +1,16 @@
+// pages/api/auth/login.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
+
+interface Usuario {
+  id: number;
+  identificador: string;
+  correo: string;
+  contrasena: string;
+  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
+  tema: 'claro' | 'oscuro';
+}
 
 interface Usuario {
   id: number;
@@ -31,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     );
     conn.release();
 
-    if (!rows || !Array.isArray(rows) || rows.length === 0) {
+    if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
 

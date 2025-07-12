@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 export interface Course {
   id: string;
@@ -14,6 +14,7 @@ export interface Course {
   departamento: string | null;
   url_plan_estudios: string | null;
   id_clase: string | null;
+  progreso?: number;
 }
 
 export interface CreateCourseData {
@@ -31,21 +32,19 @@ export interface CreateCourseData {
   id_clase?: string;
 }
 
+export interface UpdateCourseData extends Partial<CreateCourseData> {}
+
 export const useCourses = () => {
   const [courses, setCourses] = useState<Course[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchCourses = async () => {
+  const fetchCourses = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      
       const response = await fetch('/api/cursos');
-      if (!response.ok) {
-        throw new Error('Error al obtener los cursos');
-      }
-      
+      if (!response.ok) throw new Error('Error al obtener los cursos');
       const data = await response.json();
       setCourses(data);
     } catch (err) {
@@ -53,7 +52,7 @@ export const useCourses = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const createCourse = async (courseData: CreateCourseData) => {
     try {
@@ -74,7 +73,6 @@ export const useCourses = () => {
 
       const result = await response.json();
       
-      // Recargar la lista de cursos después de crear uno nuevo
       await fetchCourses();
       
       return result;
@@ -84,7 +82,7 @@ export const useCourses = () => {
     }
   };
 
-  const updateCourse = async (id: string, updateData: Partial<CreateCourseData>) => {
+  const updateCourse = async (id: string, updateData: UpdateCourseData) => {
     try {
       setError(null);
       
@@ -103,7 +101,6 @@ export const useCourses = () => {
 
       const result = await response.json();
       
-      // Recargar la lista de cursos después de actualizar
       await fetchCourses();
       
       return result;
@@ -128,7 +125,6 @@ export const useCourses = () => {
 
       const result = await response.json();
       
-      // Recargar la lista de cursos después de eliminar
       await fetchCourses();
       
       return result;
@@ -138,41 +134,71 @@ export const useCourses = () => {
     }
   };
 
-  const getCourseById = async (id: string): Promise<Course | null> => {
+  const getCourseById = useCallback(async (id: string) => {
     try {
+      setError(null);
+      
       const response = await fetch(`/api/cursos/${id}`);
       if (!response.ok) {
-        return null;
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Error al obtener el curso');
       }
-      return await response.json();
+      
+      const data = await response.json();
+      return data;
     } catch (err) {
-      console.error('Error al obtener curso por ID:', err);
-      return null;
+      setError(err instanceof Error ? err.message : 'Error desconocido');
+      throw err;
     }
-  };
-
-  const getCoursesByClass = (classId: string): Course[] => {
-    return courses.filter(course => course.id_clase === classId);
-  };
-
-  const getCoursesByInstructor = (instructorId: string): Course[] => {
-    return courses.filter(course => course.id_instructor === instructorId);
-  };
-
-  useEffect(() => {
-    fetchCourses();
   }, []);
 
-  return {
-    courses,
-    loading,
-    error,
+  return { 
+    courses, 
+    loading, 
+    error, 
     fetchCourses,
     createCourse,
     updateCourse,
     deleteCourse,
-    getCourseById,
-    getCoursesByClass,
-    getCoursesByInstructor,
+    getCourseById
   };
+};
+
+export const useCoursesList = () => {
+  const { courses, loading, error, fetchCourses } = useCourses();
+
+  useEffect(() => {
+    fetchCourses();
+  }, [fetchCourses]);
+
+  return { courses, loading, error, fetchCourses };
+};
+
+export const useStudentCourses = (studentId: string) => {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchCourses = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/estudiantes/${studentId}/cursos`);
+      if (!response.ok) throw new Error('Error al obtener los cursos del estudiante');
+      const data = await response.json();
+      setCourses(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error desconocido');
+    } finally {
+      setLoading(false);
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    if (studentId) {
+      fetchCourses();
+    }
+  }, [fetchCourses]);
+
+  return { courses, loading, error, fetchCourses };
 };

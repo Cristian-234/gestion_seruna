@@ -55,17 +55,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     switch (req.method) {
-      case 'GET':
-        const [estudiantes] = await conn.query(`
-          SELECT 
-            e.*,
-            CONCAT(e.grado, '° de ', e.nivel) as clase_display
-          FROM estudiantes e
-          ORDER BY e.primer_nombre, e.apellido
-        `);
-        
+      case 'GET': {
+        const { q } = req.query;
+        let estudiantes;
+        if (q && typeof q === 'string') {
+          const search = `%${q.toLowerCase()}%`;
+          [estudiantes] = await conn.query(`
+            SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
+            FROM estudiantes e
+            WHERE LOWER(e.nombre) LIKE ? OR LOWER(e.apellido) LIKE ? OR LOWER(e.id) LIKE ?
+            ORDER BY e.nombre, e.apellido
+          `, [search, search, search]);
+        } else {
+          [estudiantes] = await conn.query(`
+            SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
+            FROM estudiantes e
+            ORDER BY e.nombre, e.apellido
+          `);
+        }
         res.status(200).json(estudiantes);
         break;
+      }
 
       case 'POST':
         const estudianteData: EstudianteInput = req.body;
