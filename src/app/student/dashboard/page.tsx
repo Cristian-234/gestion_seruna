@@ -1,6 +1,4 @@
 
-'use client';
-
 import * as React from 'react';
 import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
@@ -14,7 +12,11 @@ import { Badge } from '@/components/ui/badge';
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { StudentAttendanceChart } from '@/components/dashboard/StudentAttendanceChart';
-import { useAuth } from '@/hooks/useAuth';
+import { getConnection } from '@/lib/db';
+import { unstable_noStore as noStore } from 'next/cache';
+
+// Mocked user ID for demonstration. In a real app, this would come from the session.
+const MOCKED_STUDENT_ID = 'S001';
 
 interface Course {
   id: string;
@@ -41,77 +43,54 @@ interface Task {
   curso: string;
 }
 
-interface ApiResponse {
-  cursos?: Course[];
-  eventos?: SchoolEvent[];
-  notificaciones?: { avisos: Notice[], anuncios: Notice[] };
-  promedio?: { promedio_general: number };
-  tareas?: Task[];
+async function getStudentData(studentId: string) {
+    noStore();
+    const conn = await getConnection();
+    try {
+        const [cursos] = await conn.query(
+            `SELECT c.id, c.nombre, ec.progreso FROM estudiantes_cursos ec JOIN cursos c ON c.id = ec.id_curso WHERE ec.id_estudiante = ?`,
+            [studentId]
+        );
+        const [eventos] = await conn.query(
+            `SELECT id, titulo, fecha, tipo FROM eventos_escolares WHERE fecha >= CURDATE() ORDER BY fecha ASC LIMIT 5`
+        );
+        const [avisos] = await conn.query(
+            `SELECT titulo, fecha, remitente FROM comunicados ORDER BY fecha DESC LIMIT 3`
+        );
+        const [anuncios] = await conn.query(
+            `SELECT titulo, fecha FROM anuncios_cursos ORDER BY fecha DESC LIMIT 3`
+        );
+        const [promedioResult]: any[] = await conn.query(
+            `SELECT ROUND(AVG(promedio), 2) AS promedio_general FROM notas_bimestre WHERE id_estudiante = ?`,
+            [studentId]
+        );
+        const [tareas] = await conn.query(`
+            SELECT t.titulo, t.fecha_entrega, c.nombre AS curso FROM estudiantes_cursos ec
+            JOIN tareas t ON t.id_curso = ec.id_curso JOIN cursos c ON c.id = t.id_curso
+            WHERE ec.id_estudiante = ? AND t.fecha_entrega >= CURDATE() ORDER BY t.fecha_entrega ASC LIMIT 3`,
+            [studentId]
+        );
+
+        return {
+            cursos: cursos as Course[],
+            eventos: eventos as SchoolEvent[],
+            notificaciones: { avisos: avisos as Notice[], anuncios: anuncios as Notice[] },
+            promedio: promedioResult[0] || { promedio_general: 0 },
+            tareas: tareas as Task[],
+        };
+    } finally {
+        conn.release();
+    }
 }
 
-export default function StudentDashboardPage() {
-    const { usuario } = useAuth();
-    const [data, setData] = React.useState<ApiResponse>({});
-    const [isLoading, setIsLoading] = React.useState(true);
-
-    React.useEffect(() => {
-        if (!usuario?.identificador) {
-            setIsLoading(false);
-            return;
-        }
-
-        const fetchData = async (endpoint: string) => {
-            try {
-                const res = await fetch(`/api/estudiantes/${usuario.identificador}/${endpoint}`);
-                if (!res.ok) {
-                    console.error(`Error fetching ${endpoint}:`, res.statusText);
-                    return null;
-                }
-                return await res.json();
-            } catch (error) {
-                console.error(`Error fetching ${endpoint}:`, error);
-                return null;
-            }
-        };
-
-        const fetchAllData = async () => {
-            setIsLoading(true);
-            const [cursos, eventos, notificaciones, promedio, tareas] = await Promise.all([
-                fetchData('cursos'),
-                fetchData('eventos'),
-                fetchData('notificaciones'),
-                fetchData('promedio'),
-                fetchData('tareas'),
-            ]);
-            setData({ cursos, eventos, notificaciones, promedio, tareas });
-            setIsLoading(false);
-        };
-
-        fetchAllData();
-    }, [usuario?.identificador]);
-
+export default async function StudentDashboardPage() {
+    const data = await getStudentData(MOCKED_STUDENT_ID);
     const { cursos = [], eventos = [], notificaciones, promedio, tareas = [] } = data;
     const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])].slice(0, 4);
 
-    if (isLoading) {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
-    
-    if (!usuario) {
-        return (
-            <div className="flex items-center justify-center h-full">
-                <p>Por favor inicie sesión para ver su panel.</p>
-            </div>
-        );
-    }
-    
     return (
         <div className="space-y-6 md:space-y-8">
-            <PageTitle title="Panel del Estudiante" subtitle={`¡Bienvenida de nuevo, ${usuario.correo}!`} />
+            <PageTitle title="Panel del Estudiante" subtitle="¡Bienvenida de nuevo!" />
 
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">
