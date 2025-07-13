@@ -54,10 +54,10 @@ interface Assignment {
   titulo: string;
   descripcion: string;
   fecha_entrega: string;
-  estado: 'Pendiente' | 'Entregado' | 'Calificado';
-  calificacion?: number;
-  archivo_entregado?: string;
-  retroalimentacion?: string;
+  estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
+  calificacion: number | null;
+  archivo_entregado: string | null;
+  retroalimentacion: string | null;
 }
 
 interface CourseAnnouncement {
@@ -99,17 +99,14 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
     }, 1500);
   };
   
-  const getStatusBadge = (status: 'Pendiente' | 'Entregado' | 'Calificado') => {
-    switch(status) {
-        case 'Pendiente':
-            return <Badge variant="destructive">Pendiente</Badge>;
-        case 'Entregado':
-            return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Entregado</Badge>;
-        case 'Calificado':
-            return <Badge variant="secondary" className="bg-green-500/20 text-green-600 border-green-500/30">Calificado</Badge>;
-        default:
-            return <Badge variant="outline">Desconocido</Badge>;
+  const getStatusBadge = (status: Assignment['estado_entrega']) => {
+    if (status === 'Calificado') {
+      return <Badge variant="secondary" className="bg-green-500/20 text-green-600 border-green-500/30">Calificado</Badge>;
     }
+    if (status === 'Entregado' || status === 'Observado') {
+      return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Entregado</Badge>;
+    }
+    return <Badge variant="destructive">Pendiente</Badge>;
   };
 
 
@@ -182,26 +179,26 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                                         Fecha de entrega: {format(new Date(assignment.fecha_entrega), "dd 'de' MMMM 'de' yyyy", { locale: es })}
                                     </CardDescription>
                                 </div>
-                                {getStatusBadge(assignment.estado)}
+                                {getStatusBadge(assignment.estado_entrega)}
                             </div>
                         </CardHeader>
                         <CardContent>
                             <p className="text-sm text-muted-foreground">{assignment.descripcion}</p>
-                             {assignment.estado === 'Calificado' && (
+                             {assignment.estado_entrega === 'Calificado' && (
                                 <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
                                     <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {assignment.calificacion}/20</h4>
                                     {assignment.retroalimentacion && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.retroalimentacion}</p>}
                                 </div>
                             )}
-                            {assignment.estado === 'Entregado' && assignment.archivo_entregado && (
+                            {assignment.estado_entrega === 'Entregado' && assignment.archivo_entregado && (
                                 <div className="mt-4 flex items-center gap-2 text-sm text-foreground p-3 bg-blue-500/10 border border-blue-500/20 rounded-md">
                                     <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                                    <span>Entregado: {assignment.archivo_entregado}</span>
+                                    <span>Entregado: {assignment.archivo_entregado.split('/').pop()}</span>
                                 </div>
                             )}
                         </CardContent>
                         <CardFooter>
-                            {assignment.estado === 'Pendiente' && (
+                            {!assignment.estado_entrega && (
                                 <Dialog>
                                     <DialogTrigger asChild>
                                         <Button>
@@ -227,7 +224,7 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                                             </div>
                                         </div>
                                         <DialogFooter>
-                                            <Button type="button" onClick={() => handleFileUpload(assignment.title)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
+                                            <Button type="button" onClick={() => handleFileUpload(assignment.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
                                                 {isUploading ? "Subiendo..." : "Entregar Tarea"}
                                             </Button>
                                         </DialogFooter>

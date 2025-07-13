@@ -1,5 +1,6 @@
 
 
+
 export interface Student {
   id: string;
   name: string;
@@ -96,15 +97,15 @@ export interface RecentActivity {
 
 export interface Assignment {
   id: string;
-  courseId: string;
-  title: string;
-  description: string;
-  dueDate: string; // YYYY-MM-DD
-  status: 'Pendiente' | 'Entregado' | 'Calificado';
-  grade?: number;
-  submittedFile?: string;
-  feedback?: string;
+  titulo: string;
+  descripcion: string;
+  fecha_entrega: string;
+  estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
+  calificacion: number | null;
+  archivo_entregado: string | null;
+  retroalimentacion: string | null;
 }
+
 
 export interface CourseAnnouncement {
   id: string;
@@ -445,31 +446,33 @@ export const mockRecentActivities: RecentActivity[] = [
 export const mockAssignments: Assignment[] = [
   { 
     id: "AS001", 
-    courseId: "C001", 
-    title: "Ensayo sobre el Teorema Fundamental del Cálculo", 
-    description: "Escribir un ensayo de 5 páginas sobre la importancia y aplicaciones del Teorema Fundamental del Cálculo.",
-    dueDate: "2024-08-15",
-    status: "Pendiente"
+    titulo: "Ensayo sobre el Teorema Fundamental del Cálculo", 
+    descripcion: "Escribir un ensayo de 5 páginas sobre la importancia y aplicaciones del Teorema Fundamental del Cálculo.",
+    fecha_entrega: "2024-08-15",
+    estado_entrega: null,
+    calificacion: null,
+    archivo_entregado: null,
+    retroalimentacion: null
   },
   { 
     id: "AS002", 
-    courseId: "C001", 
-    title: "Resolución de Problemas de Integrales",
-    description: "Resolver la lista de problemas adjunta.",
-    dueDate: "2024-07-30",
-    status: "Calificado",
-    grade: 18,
-    submittedFile: "integrales_resueltas.pdf",
-    feedback: "Excelente trabajo. Presta más atención al problema 7."
+    titulo: "Resolución de Problemas de Integrales",
+    descripcion: "Resolver la lista de problemas adjunta.",
+    fecha_entrega: "2024-07-30",
+    estado_entrega: "Calificado",
+    calificacion: 18,
+    archivo_entregado: "integrales_resueltas.pdf",
+    retroalimentacion: "Excelente trabajo. Presta más atención al problema 7."
   },
   { 
     id: "AS003", 
-    courseId: "C002", 
-    title: "Análisis del Arte Barroco",
-    description: "Analizar 3 obras del periodo barroco y comparar sus características.",
-    dueDate: "2024-08-10",
-    status: "Entregado",
-    submittedFile: "analisis_barroco.docx"
+    titulo: "Análisis del Arte Barroco",
+    descripcion: "Analizar 3 obras del periodo barroco y comparar sus características.",
+    fecha_entrega: "2024-08-10",
+    estado_entrega: "Entregado",
+    calificacion: null,
+    archivo_entregado: "analisis_barroco.docx",
+    retroalimentacion: null
   },
 ];
 
