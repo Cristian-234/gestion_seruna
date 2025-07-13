@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { Newspaper, User, Building, Download, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,12 +8,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getConnection } from "@/lib/db";
-import { unstable_noStore as noStore } from 'next/cache';
-
-// NOTE: This page currently uses a mocked student ID. 
-// In a real app, you would get this from the user's session.
-const MOCKED_STUDENT_ID = 'S001';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Notice {
   id: string;
@@ -22,66 +20,41 @@ interface Notice {
   fileName?: string | null;
 }
 
-async function getNoticesForStudent(studentId: string): Promise<Notice[]> {
-  noStore();
-  const conn = await getConnection();
-  try {
-    // 1. Get general announcements
-    const [generalNoticesResult] = await conn.query(
-      `SELECT id, titulo, fecha, remitente, estado, contenido, nombre_archivo FROM comunicados ORDER BY fecha DESC`
-    );
-    const generalNotices = (generalNoticesResult as any[]).map(n => ({
-        id: n.id,
-        title: n.titulo,
-        date: n.fecha,
-        sender: n.remitente,
-        status: n.estado,
-        body: n.contenido,
-        fileName: n.nombre_archivo,
-    }));
+export default function StudentNewsPage() {
+  const { usuario } = useAuth();
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-    // 2. Get student's courses
-    const [studentCoursesResult] = await conn.query(
-        `SELECT id_curso FROM estudiantes_cursos WHERE id_estudiante = ?`,
-        [studentId]
-    );
-    const courseIds = (studentCoursesResult as any[]).map(c => c.id_curso);
-
-    let courseNotices: Notice[] = [];
-    if (courseIds.length > 0) {
-        // 3. Get announcements for those courses
-        const [courseNoticesResult] = await conn.query(
-        `SELECT a.id, a.titulo, a.fecha, a.contenido, c.nombre AS remitente 
-         FROM anuncios_cursos a
-         JOIN cursos c ON a.id_curso = c.id
-         WHERE a.id_curso IN (?)
-         ORDER BY a.fecha DESC`,
-        [courseIds]
-      );
-      courseNotices = (courseNoticesResult as any[]).map(n => ({
-        id: n.id,
-        title: n.titulo,
-        date: n.fecha,
-        sender: n.remitente,
-        status: "informativo", // Course announcements are informational by default
-        body: n.contenido,
-        fileName: null,
-      }));
+  useEffect(() => {
+    async function fetchNotices(studentId: string) {
+      if (!studentId) {
+        setIsLoading(false);
+        return;
+      }
+      
+      setIsLoading(true);
+      try {
+        const response = await fetch(`/api/notices/${studentId}`);
+        if (!response.ok) {
+          throw new Error('No se pudieron cargar los avisos.');
+        }
+        const data: Notice[] = await response.json();
+        setNotices(data);
+      } catch (error) {
+        console.error(error);
+        setNotices([]);
+      } finally {
+        setIsLoading(false);
+      }
     }
 
-    // 4. Combine and sort
-    const allNotices = [...generalNotices, ...courseNotices];
-    allNotices.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    
-    return allNotices;
-  } finally {
-    conn.release();
-  }
-}
-
-export default async function StudentNewsPage() {
-  const notices = await getNoticesForStudent(MOCKED_STUDENT_ID);
-
+    if (usuario?.identificador) {
+      fetchNotices(usuario.identificador);
+    } else {
+      setIsLoading(false);
+    }
+  }, [usuario]);
+  
   const statusMap: { [key: string]: { label: string, color: string } } = {
     urgente: { label: 'Urgente', color: 'bg-red-500/20 text-red-600 border-red-500/30' },
     informativo: { label: 'Informativo', color: 'bg-blue-500/20 text-blue-600 border-blue-500/30' },
@@ -95,6 +68,14 @@ export default async function StudentNewsPage() {
     }
     return <User className="h-4 w-4" />;
   };
+  
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
