@@ -45,6 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       case 'DELETE':
+        // Se espera que el ID venga en el body
         const { id: deleteId } = req.body;
         if (!deleteId) {
           return res.status(400).json({ error: 'ID de la tarea es requerido.' });

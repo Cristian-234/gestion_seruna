@@ -12,7 +12,8 @@ import {
   Trash2,
   Loader2,
   PlusCircle,
-  Database
+  Database,
+  Save
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ interface Task {
   descripcion: string;
   fecha_entrega: string;
   estado: string;
+  fecha_publicacion: string;
 }
 
 export default function TeacherGradesPage() {
@@ -85,6 +87,7 @@ export default function TeacherGradesPage() {
           setTeacherCourses(data);
           if (data.length > 0) {
             setSelectedCourse(data[0].id);
+            // Fetch tasks for the first course by default
             fetchTasks(data[0].id);
           }
         } else {
@@ -118,13 +121,18 @@ export default function TeacherGradesPage() {
     } catch (error) {
       console.error(error);
       toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+      setTasks([]);
     } finally {
       setIsSearching(false);
     }
   };
 
   const handleSearch = () => {
-    fetchTasks(selectedCourse);
+    if (selectedCourse) {
+      fetchTasks(selectedCourse);
+    } else {
+      toast({ title: "Seleccione un curso", description: "Por favor, elija un curso para ver las tareas.", variant: "info"});
+    }
   };
   
   const handleOpenModal = (mode: 'add' | 'edit', task: Task | null) => {
@@ -188,7 +196,8 @@ export default function TeacherGradesPage() {
   };
   
   const handleDeleteTask = async (taskId: string) => {
-    if (!confirm('¿Estás seguro de que quieres eliminar esta tarea?')) return;
+    // Simple confirmation for now. A better UX would use a confirmation dialog.
+    if (!confirm('¿Estás seguro de que quieres eliminar esta tarea? Esta acción no se puede deshacer.')) return;
     
     try {
         const response = await fetch('/api/maestros/tareas', {
@@ -200,7 +209,7 @@ export default function TeacherGradesPage() {
             const errorData = await response.json();
             throw new Error(errorData.error || 'No se pudo eliminar la tarea');
         }
-        toast({ title: "Tarea Eliminada", variant: "success" });
+        toast({ title: "Tarea Eliminada", description: "La tarea ha sido eliminada.", variant: "success" });
         fetchTasks(selectedCourse);
     } catch (error) {
         toast({ title: "Error al Eliminar", description: (error as Error).message, variant: "destructive" });
@@ -211,8 +220,8 @@ export default function TeacherGradesPage() {
     <>
       <div className="space-y-6">
         <div className="flex justify-between items-center animate-fade-in">
-          <PageTitle title="Notas" icon={NotebookText} />
-          <Button onClick={() => handleOpenModal('add', null)}>
+          <PageTitle title="Tareas y Calificaciones" icon={NotebookText} />
+          <Button onClick={() => handleOpenModal('add', null)} disabled={!selectedCourse}>
             <PlusCircle className="mr-2 h-4 w-4" />
             Crear Tarea
           </Button>
@@ -250,23 +259,25 @@ export default function TeacherGradesPage() {
              </div>
           ) : tasks.length > 0 ? (
             tasks.map((task) => (
-              <Card key={task.id} className="bg-card shadow-sm w-full max-w-md overflow-hidden">
+              <Card key={task.id} className="bg-card shadow-sm w-full max-w-2xl mx-auto overflow-hidden">
                 <CardHeader className="p-4 pb-2">
-                  <CardTitle className="text-lg">{task.titulo}</CardTitle>
+                  <div className="flex justify-between items-start">
+                    <CardTitle className="text-lg">{task.titulo}</CardTitle>
+                    <span className={`text-xs font-semibold px-2 py-1 rounded-full ${task.estado === 'Calificado' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                      {task.estado}
+                    </span>
+                  </div>
                   <CardDescription>
+                    Publicado: {format(new Date(task.fecha_publicacion), "dd 'de' MMMM, yyyy", { locale: es })}
+                    <span className="mx-2">|</span>
                     Vence: {format(new Date(task.fecha_entrega), "dd 'de' MMMM, yyyy", { locale: es })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-4 pt-0 pb-2">
-                  <span className={`text-sm font-semibold text-green-600 dark:text-green-400`}>
-                    {task.estado}
-                  </span>
+                  <p className="text-sm text-muted-foreground">{task.descripcion}</p>
                 </CardContent>
                 <CardFooter className="p-2 flex justify-between items-center border-t bg-muted/30">
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-4 w-4"/></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7"><Download className="h-4 w-4"/></Button>
-                  </div>
+                   <Button variant="outline" size="sm">Ver Entregas</Button>
                   <div className="flex items-center">
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700" onClick={() => handleOpenModal('edit', task)}>
                       <Edit className="h-4 w-4"/>
@@ -284,7 +295,7 @@ export default function TeacherGradesPage() {
                   <Database className="h-12 w-12 text-accent" />
                 </div>
                 <h3 className="text-lg font-semibold text-foreground">Sin Tareas</h3>
-                <p className="text-sm text-muted-foreground">No se encontraron tareas para el curso seleccionado.</p>
+                <p className="text-sm text-muted-foreground">No se encontraron tareas para el curso seleccionado, o aún no has creado ninguna.</p>
               </div>
           )}
         </div>
