@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -17,7 +16,7 @@ import type { ChartConfig } from '@/components/ui/chart';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Input } from '@/components/ui/input';
+import { DatePickerWithRange } from '@/components/common/DatePickerWithRange';
 
 export default function StudentAttendancePage() {
   const { usuario } = useAuth();
@@ -116,11 +115,11 @@ export default function StudentAttendancePage() {
         <CardHeader>
             <CardTitle>Filtros de Asistencia</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
             <div className="grid gap-2">
                 <Label htmlFor="course-select">Curso</Label>
                 <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                    <SelectTrigger id="course-select">
+                    <SelectTrigger id="course-select" className="bg-card">
                         <SelectValue placeholder="Seleccionar curso" />
                     </SelectTrigger>
                     <SelectContent>
@@ -132,25 +131,12 @@ export default function StudentAttendancePage() {
                 </Select>
             </div>
             
-            <div className="grid gap-2">
-                <Label>Fecha desde</Label>
-                <div className="flex gap-2">
-                    <Input placeholder="Día" className="w-1/3" />
-                    <Input placeholder="Mes" className="w-1/3" />
-                    <Input placeholder="Año" className="w-1/3" />
-                </div>
+            <div className="grid gap-2 lg:col-span-1">
+                 <Label htmlFor="date">Rango de Fechas</Label>
+                 <DatePickerWithRange />
             </div>
 
-            <div className="grid gap-2">
-                <Label>Fecha hasta</Label>
-                <div className="flex gap-2">
-                    <Input placeholder="Día" className="w-1/3" />
-                    <Input placeholder="Mes" className="w-1/3" />
-                    <Input placeholder="Año" className="w-1/3" />
-                </div>
-            </div>
-
-            <Button onClick={handleSearch} className="h-10 w-full">
+            <Button onClick={handleSearch} className="h-10 w-full lg:w-auto">
                 <Search className="mr-2 h-4 w-4"/>
                 Buscar
             </Button>
