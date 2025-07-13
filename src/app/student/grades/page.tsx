@@ -22,56 +22,125 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from '@/components/ui/separator';
-import { mockStudentGrades } from '@/lib/mockData';
+import { getConnection } from "@/lib/db";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { unstable_noStore as noStore } from 'next/cache';
 
-export default function StudentGradesPage() {
-  const [selectedYear, setSelectedYear] = useState("2024");
-  const studentGrades = mockStudentGrades;
+const MOCKED_STUDENT_ID = 'S001';
 
-  const handlePrint = () => {
-    window.print();
-  };
+interface GradeEntry {
+  nombre_curso: string;
+  codigo_curso: string;
+  nota_final: number;
+};
 
-  const handleExportPDF = () => {
-    const doc = new jsPDF();
-    
-    doc.text("Reporte de Calificaciones - Año " + selectedYear, 14, 16);
-    doc.setFontSize(12);
-    doc.text("Estudiante: Ana Pérez", 14, 22);
+interface BimesterGrades {
+  bimestre: number;
+  grades: GradeEntry[];
+  average: number;
+};
 
-    let startY = 30;
+async function getStudentGrades(studentId: string): Promise<BimesterGrades[]> {
+  noStore();
+  const conn = await getConnection();
+  try {
+    const [bimesters]: any[] = await conn.query(
+      'SELECT id, bimestre, promedio FROM notas_bimestre WHERE id_estudiante = ? ORDER BY bimestre ASC',
+      [studentId]
+    );
 
-    studentGrades.forEach(bimesterData => {
-      if (startY > 250) {
-        doc.addPage();
-        startY = 20;
-      }
+    const gradesData: BimesterGrades[] = [];
+
+    for (const bimester of bimesters) {
+      const [grades]: any[] = await conn.query(
+        'SELECT nombre_curso, codigo_curso, nota_final FROM entradas_notas WHERE id_nota_bimestre = ?',
+        [bimester.id]
+      );
       
-      doc.setFontSize(14);
-      doc.text(`Bimestre ${bimesterData.bimester}`, 14, startY);
-      startY += 2;
-
-      (doc as any).autoTable({
-        startY: startY,
-        head: [['Curso', 'Código', 'Nota Final']],
-        body: bimesterData.grades.map(g => [g.courseName, g.courseCode, g.finalGrade]),
-        theme: 'grid',
-        headStyles: { fillColor: [33, 150, 243] },
+      gradesData.push({
+        bimestre: bimester.bimestre,
+        grades: grades.map((g: any) => ({
+            courseName: g.nombre_curso,
+            courseCode: g.codigo_curso,
+            finalGrade: g.nota_final
+        })),
+        average: parseFloat(bimester.promedio),
       });
-      
-      startY = (doc as any).lastAutoTable.finalY + 10;
-      doc.setFontSize(12);
-      doc.text(`Promedio del Bimestre: ${bimesterData.average.toFixed(2)}`, 14, startY);
-      startY += 15;
-    });
+    }
 
-    doc.save(`reporte_calificaciones_${selectedYear}.pdf`);
-  };
+    return gradesData;
+  } finally {
+    conn.release();
+  }
+}
 
+export default async function StudentGradesPage() {
+  const studentGrades = await getStudentGrades(MOCKED_STUDENT_ID);
+  
   return (
     <>
+      <div className="space-y-6">
+        <PageTitle title="Mis Calificaciones" subtitle="Consulta tu reporte de notas por bimestre." icon={Award}>
+            <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => window.print()}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Imprimir
+                </Button>
+            </div>
+        </PageTitle>
+
+        <div id="printable-area" className="space-y-8">
+            <div className="print:block hidden text-center mb-8">
+                <h1 className="text-2xl font-bold">Reporte de Calificaciones</h1>
+                <p className="text-lg">Estudiante: {MOCKED_STUDENT_ID}</p>
+            </div>
+          {studentGrades.length > 0 ? studentGrades.map((bimesterData) => (
+             <Card key={bimesterData.bimestre} className="shadow-lg animate-fade-in print:shadow-none print:border-none">
+              <CardHeader>
+                <CardTitle>Bimestre {bimesterData.bimestre}</CardTitle>
+                <CardDescription>Calificaciones finales del período.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Curso</TableHead>
+                      <TableHead>Código</TableHead>
+                      <TableHead className="text-center font-bold text-primary">Nota Final</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {bimesterData.grades.map((grade) => (
+                       <TableRow key={grade.codigo_curso}>
+                        <TableCell className="font-medium">{grade.nombre_curso}</TableCell>
+                        <TableCell className="text-muted-foreground">{grade.codigo_curso}</TableCell>
+                        <TableCell className={`text-center font-bold text-lg ${grade.nota_final < 11 ? 'text-destructive' : 'text-foreground'}`}>
+                            {grade.nota_final}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <Separator className="my-4" />
+                <div className="text-right">
+                    <p className="text-md font-semibold text-foreground">
+                        Promedio del Bimestre: <span className="text-primary text-lg">{bimesterData.average.toFixed(2)}</span>
+                    </p>
+                </div>
+              </CardContent>
+            </Card>
+          )) : (
+            <Card className="text-center py-12">
+              <CardHeader>
+                <Award className="mx-auto h-12 w-12 text-muted-foreground" />
+                <CardTitle className="mt-4">Sin Calificaciones</CardTitle>
+                <CardDescription>Aún no se han registrado calificaciones para ti.</CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+        </div>
+      </div>
       <style jsx global>{`
         @media print {
           body * {
@@ -91,75 +160,6 @@ export default function StudentGradesPage() {
           }
         }
       `}</style>
-      <div className="space-y-6">
-        <div className="no-print">
-            <PageTitle title="Mis Calificaciones" subtitle="Consulta tu reporte de notas por bimestre." icon={Award}>
-                <div className="flex items-center gap-2">
-                    <Select value={selectedYear} onValueChange={setSelectedYear}>
-                        <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Seleccionar Año" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="2024">Año Académico 2024</SelectItem>
-                            <SelectItem value="2023">Año Académico 2023</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Button variant="outline" onClick={handlePrint}>
-                        <Printer className="mr-2 h-4 w-4" />
-                        Imprimir
-                    </Button>
-                    <Button onClick={handleExportPDF}>
-                        <FileDown className="mr-2 h-4 w-4" />
-                        Exportar a PDF
-                    </Button>
-                </div>
-            </PageTitle>
-        </div>
-
-        <div id="printable-area" className="space-y-8">
-            <div className="print:block hidden text-center mb-8">
-                <h1 className="text-2xl font-bold">Reporte de Calificaciones</h1>
-                <p className="text-lg">Estudiante: Ana Pérez</p>
-                <p className="text-md">Año Académico: {selectedYear}</p>
-            </div>
-          {studentGrades.map((bimesterData) => (
-             <Card key={bimesterData.bimester} className="shadow-lg animate-fade-in print:shadow-none print:border-none">
-              <CardHeader>
-                <CardTitle>Bimestre {bimesterData.bimester}</CardTitle>
-                <CardDescription>Calificaciones finales del período.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Curso</TableHead>
-                      <TableHead>Código</TableHead>
-                      <TableHead className="text-center font-bold text-primary">Nota Final</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {bimesterData.grades.map((grade) => (
-                       <TableRow key={grade.courseCode}>
-                        <TableCell className="font-medium">{grade.courseName}</TableCell>
-                        <TableCell className="text-muted-foreground">{grade.courseCode}</TableCell>
-                        <TableCell className={`text-center font-bold text-lg ${grade.finalGrade < 11 ? 'text-destructive' : 'text-foreground'}`}>
-                            {grade.finalGrade}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <Separator className="my-4" />
-                <div className="text-right">
-                    <p className="text-md font-semibold text-foreground">
-                        Promedio del Bimestre: <span className="text-primary text-lg">{bimesterData.average.toFixed(2)}</span>
-                    </p>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
     </>
   );
 }
