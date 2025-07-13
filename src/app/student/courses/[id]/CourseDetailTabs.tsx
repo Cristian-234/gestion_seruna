@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   BookOpenText,
   UserCircle,
@@ -9,6 +9,7 @@ import {
   FileDown,
   UploadCloud,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -50,14 +51,16 @@ interface CourseDetails {
 }
 
 interface Assignment {
-  id: string;
-  titulo: string;
-  descripcion: string;
-  fecha_entrega: string;
-  estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
-  calificacion: number | null;
-  archivo_entregado: string | null;
-  retroalimentacion: string | null;
+    id_tarea: string;
+    titulo: string;
+    descripcion: string;
+    fecha_entrega: string;
+    estado_tarea: 'Pendiente' | 'Entregado' | 'Calificado';
+    curso: string;
+    estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
+    fecha_entregada: string | null;
+    calificacion: number | null;
+    comentario_docente: string | null;
 }
 
 interface CourseAnnouncement {
@@ -69,14 +72,42 @@ interface CourseAnnouncement {
 
 interface CourseDetailTabsProps {
     courseDetails: CourseDetails;
-    assignments: Assignment[];
     announcements: CourseAnnouncement[];
+    studentId: string;
 }
 
-export function CourseDetailTabs({ courseDetails, assignments, announcements }: CourseDetailTabsProps) {
+export function CourseDetailTabs({ courseDetails, announcements, studentId }: CourseDetailTabsProps) {
   const { toast } = useToast();
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [isLoadingAssignments, setIsLoadingAssignments] = useState(true);
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    async function fetchAssignments() {
+      try {
+        setIsLoadingAssignments(true);
+        const response = await fetch(`/api/cursos/${courseDetails.id}/tareas`);
+        if (!response.ok) {
+          throw new Error('No se pudieron cargar las tareas.');
+        }
+        const data = await response.json();
+        setAssignments(data);
+      } catch (error) {
+        console.error(error);
+        toast({
+          title: "Error",
+          description: "No se pudieron cargar las tareas.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoadingAssignments(false);
+      }
+    }
+
+    fetchAssignments();
+  }, [courseDetails.id, toast]);
+  
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files.length > 0) {
@@ -99,16 +130,15 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
     }, 1500);
   };
   
-  const getStatusBadge = (status: Assignment['estado_entrega']) => {
-    if (status === 'Calificado') {
+  const getStatusBadge = (task: Assignment) => {
+    if (task.estado_entrega === 'Calificado') {
       return <Badge variant="secondary" className="bg-green-500/20 text-green-600 border-green-500/30">Calificado</Badge>;
     }
-    if (status === 'Entregado' || status === 'Observado') {
-      return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Entregado</Badge>;
+    if (task.estado_entrega === 'Entregado' || task.estado_entrega === 'Observado') {
+      return <Badge variant="secondary" className="bg-blue-500/20 text-blue-600 border-blue-500/30">Entregado</Badge>;
     }
     return <Badge variant="destructive">Pendiente</Badge>;
   };
-
 
   return (
     <Tabs defaultValue="info" className="w-full">
@@ -168,9 +198,13 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
               <CardDescription>Aquí encontrarás tus tareas, fechas de entrega y calificaciones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {assignments.length > 0 ? (
+              {isLoadingAssignments ? (
+                <div className="flex justify-center items-center py-10">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : assignments.length > 0 ? (
                 assignments.map(assignment => (
-                    <Card key={assignment.id} className="bg-muted/30">
+                    <Card key={assignment.id_tarea} className="bg-muted/30">
                         <CardHeader className="pb-4">
                             <div className="flex justify-between items-start">
                                 <div>
@@ -179,7 +213,7 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                                         Fecha de entrega: {format(new Date(assignment.fecha_entrega), "dd 'de' MMMM 'de' yyyy", { locale: es })}
                                     </CardDescription>
                                 </div>
-                                {getStatusBadge(assignment.estado_entrega)}
+                                {getStatusBadge(assignment)}
                             </div>
                         </CardHeader>
                         <CardContent>
@@ -187,13 +221,13 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                              {assignment.estado_entrega === 'Calificado' && (
                                 <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
                                     <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {assignment.calificacion}/20</h4>
-                                    {assignment.retroalimentacion && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.retroalimentacion}</p>}
+                                    {assignment.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.comentario_docente}</p>}
                                 </div>
                             )}
-                            {assignment.estado_entrega === 'Entregado' && assignment.archivo_entregado && (
+                            {assignment.estado_entrega === 'Entregado' && (
                                 <div className="mt-4 flex items-center gap-2 text-sm text-foreground p-3 bg-blue-500/10 border border-blue-500/20 rounded-md">
                                     <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                                    <span>Entregado: {assignment.archivo_entregado.split('/').pop()}</span>
+                                    <span>Entregado: {new Date(assignment.fecha_entregada!).toLocaleString('es-ES')}</span>
                                 </div>
                             )}
                         </CardContent>

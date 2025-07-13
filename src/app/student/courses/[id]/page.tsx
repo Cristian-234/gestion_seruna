@@ -24,19 +24,6 @@ interface CourseDetails {
   url_plan_estudios: string;
 }
 
-// Updated Assignment interface to match the new query result
-interface Assignment {
-  id: string;
-  titulo: string;
-  descripcion: string;
-  fecha_entrega: string;
-  estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
-  calificacion: number | null;
-  archivo_entregado: string | null;
-  retroalimentacion: string | null;
-}
-
-
 interface CourseAnnouncement {
   id: string;
   titulo: string;
@@ -44,7 +31,7 @@ interface CourseAnnouncement {
   fecha: string;
 }
 
-async function getCourseData(courseId: string, studentId: string) {
+async function getCourseData(courseId: string) {
     noStore();
     const conn = await getConnection();
     try {
@@ -54,29 +41,10 @@ async function getCourseData(courseId: string, studentId: string) {
             return null;
         }
 
-        // Updated query to join 'tareas' with 'entregas' for the specific student
-        const [assignmentsResult] = await conn.query(
-            `SELECT
-                t.id,
-                t.titulo,
-                t.descripcion,
-                t.fecha_entrega,
-                e.estado AS estado_entrega,
-                e.calificacion,
-                e.archivo_url AS archivo_entregado,
-                e.comentario_docente AS retroalimentacion
-            FROM tareas t
-            LEFT JOIN entregas e ON t.id = e.id_tarea AND e.id_estudiante = ?
-            WHERE t.id_curso = ?
-            ORDER BY t.fecha_entrega DESC`,
-            [studentId, courseId]
-        );
-
         const [announcementsResult] = await conn.query('SELECT * FROM anuncios_cursos WHERE id_curso = ? ORDER BY fecha DESC', [courseId]);
 
         return {
             details: courseDetailsResult[0] as CourseDetails,
-            assignments: assignmentsResult as Assignment[],
             announcements: announcementsResult as CourseAnnouncement[]
         };
     } finally {
@@ -86,12 +54,12 @@ async function getCourseData(courseId: string, studentId: string) {
 
 
 export default async function CourseDetailPage({ params }: { params: { id: string } }) {
-  const courseData = await getCourseData(params.id, MOCKED_STUDENT_ID);
+  const courseData = await getCourseData(params.id);
 
   if (!courseData) {
     notFound();
   }
-  const { details, assignments, announcements } = courseData;
+  const { details, announcements } = courseData;
 
   return (
     <div className="space-y-6">
@@ -103,8 +71,8 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
 
       <CourseDetailTabs 
         courseDetails={details} 
-        assignments={assignments} 
         announcements={announcements} 
+        studentId={MOCKED_STUDENT_ID}
       />
      </div>
   );
