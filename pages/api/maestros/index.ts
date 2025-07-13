@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
+import type { ResultSetHeader } from 'mysql2';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -34,7 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const conn = await getConnection();
-    const [result] = await conn.query(
+    const [result] = await conn.query<ResultSetHeader>(
       `INSERT INTO profesores (
         identificador, nombre, apellido, padre, asignatura_id, genero, fecha_nacimiento,
         imagen, telefono, correo, direccion, ciudad, codigo_postal, estado, clase_id
