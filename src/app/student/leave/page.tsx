@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   Card, 
@@ -23,9 +23,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Calendar as CalendarIcon, Hourglass, Trash2 } from 'lucide-react';
+import { Calendar as CalendarIcon, Hourglass, Trash2, Loader2 } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -33,18 +33,115 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { Badge } from '@/components/ui/badge';
-import { mockStudentLeaveRequests } from '@/lib/mockData';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 
+interface LeaveRequest {
+    id: number;
+    tipo: string;
+    fecha_solicitud: string;
+    estado: 'Aprobado' | 'Rechazado' | 'Pendiente';
+    descripcion: string;
+    fecha_inicio: string;
+    fecha_fin: string;
+}
 
 export default function LeavePage() {
+    const { toast } = useToast();
+    const { usuario } = useAuth();
+
+    const [leaveType, setLeaveType] = useState('');
+    const [description, setDescription] = useState('');
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [endDate, setEndDate] = useState<Date | undefined>();
-    const leaveRequests = mockStudentLeaveRequests;
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+    const [isLoadingHistory, setIsLoadingHistory] = useState(true);
     
     const statusBadgeColors: {[key: string]: string} = {
-        rechazado: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-300 dark:border-red-700/50',
-        aprobado: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700/50',
-        pendiente: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-700/50'
+        Rechazado: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-300 dark:border-red-700/50',
+        Aprobado: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700/50',
+        Pendiente: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-700/50'
+    }
+
+    const fetchHistory = async (studentId: string) => {
+        setIsLoadingHistory(true);
+        try {
+            const response = await fetch(`/api/permisos?studentId=${studentId}`);
+            if (!response.ok) throw new Error("No se pudo cargar el historial.");
+            const data = await response.json();
+            setLeaveRequests(data);
+        } catch (error) {
+            toast({ title: "Error", description: error instanceof Error ? error.message : "Error desconocido.", variant: "destructive" });
+        } finally {
+            setIsLoadingHistory(false);
+        }
+    };
+
+    useEffect(() => {
+        if (usuario?.identificador) {
+            fetchHistory(usuario.identificador);
+        } else {
+            setIsLoadingHistory(false);
+        }
+    }, [usuario]);
+
+
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      if (!usuario || !leaveType || !description || !startDate || !endDate) {
+          toast({ title: "Formulario incompleto", description: "Por favor, complete todos los campos.", variant: "destructive" });
+          return;
+      }
+      setIsSubmitting(true);
+      try {
+        const response = await fetch('/api/permisos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                studentId: usuario.identificador,
+                type: leaveType,
+                description,
+                startDate: format(startDate, 'yyyy-MM-dd'),
+                endDate: format(endDate, 'yyyy-MM-dd'),
+            })
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || "No se pudo enviar la solicitud.");
+        }
+
+        toast({
+          title: "Solicitud Enviada",
+          description: "Tu solicitud de permiso ha sido enviada para su revisión.",
+          variant: "success"
+        });
+        
+        setLeaveType('');
+        setDescription('');
+        setStartDate(undefined);
+        setEndDate(undefined);
+        
+        await fetchHistory(usuario.identificador);
+
+      } catch (error) {
+        toast({
+          title: "Error al Enviar",
+          description: error instanceof Error ? error.message : "Intente de nuevo.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+    };
+
+    const formatDateRange = (start: string, end: string) => {
+        const startDate = new Date(start);
+        const endDate = new Date(end);
+        if(!isValid(startDate) || !isValid(endDate)) return "Fechas inválidas";
+        return `${format(startDate, 'dd/MM/yyyy', {locale: es})} - ${format(endDate, 'dd/MM/yyyy', {locale: es})}`;
     }
 
     return (
@@ -52,90 +149,105 @@ export default function LeavePage() {
             <PageTitle title="Solicitar Permiso" icon={Hourglass} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
-                <Card className="shadow-lg">
-                    <CardHeader>
-                        <CardTitle>Nuevo Permiso</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="leave-type">Tipo de Permiso</Label>
-                            <Select>
-                                <SelectTrigger id="leave-type">
-                                    <SelectValue placeholder="-- Seleccionar tipo --" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="enfermedad">Enfermedad</SelectItem>
-                                    <SelectItem value="familiar">Asunto Familiar</SelectItem>
-                                    <SelectItem value="cita_medica">Cita Médica</SelectItem>
-                                    <SelectItem value="otro">Otro</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="leave-description">Motivo del Permiso</Label>
-                            <Textarea id="leave-description" placeholder="Describa brevemente el motivo de su ausencia..." className="min-h-[100px]" />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <form onSubmit={handleSubmit}>
+                    <Card className="shadow-lg">
+                        <CardHeader>
+                            <CardTitle>Nuevo Permiso</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
                             <div className="grid gap-2">
-                                <Label htmlFor="start-date">Fecha de inicio</Label>
-                                <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                    id="start-date"
-                                    variant={"outline"}
-                                    className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !startDate && "text-muted-foreground"
-                                    )}
-                                    >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {startDate ? format(startDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                    mode="single"
-                                    selected={startDate}
-                                    onSelect={setStartDate}
-                                    initialFocus
-                                    locale={es}
-                                    />
-                                </PopoverContent>
-                                </Popover>
+                                <Label htmlFor="leave-type">Tipo de Permiso</Label>
+                                <Select value={leaveType} onValueChange={setLeaveType} disabled={isSubmitting}>
+                                    <SelectTrigger id="leave-type">
+                                        <SelectValue placeholder="-- Seleccionar tipo --" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Enfermedad">Enfermedad</SelectItem>
+                                        <SelectItem value="Asunto Familiar">Asunto Familiar</SelectItem>
+                                        <SelectItem value="Cita Médica">Cita Médica</SelectItem>
+                                        <SelectItem value="Otro">Otro</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="end-date">Fecha de finalización</Label>
-                                <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                    id="end-date"
-                                    variant={"outline"}
-                                    className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !endDate && "text-muted-foreground"
-                                    )}
-                                    >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {endDate ? format(endDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar
-                                    mode="single"
-                                    selected={endDate}
-                                    onSelect={setEndDate}
-                                    initialFocus
-                                    locale={es}
-                                    />
-                                </PopoverContent>
-                                </Popover>
+                                <Label htmlFor="leave-description">Motivo del Permiso</Label>
+                                <Textarea 
+                                    id="leave-description" 
+                                    placeholder="Describa brevemente el motivo de su ausencia..." 
+                                    className="min-h-[100px]" 
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    disabled={isSubmitting}
+                                    required 
+                                />
                             </div>
-                        </div>
-                    </CardContent>
-                    <CardFooter>
-                         <Button className="w-full">Enviar Solicitud</Button>
-                    </CardFooter>
-                </Card>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="start-date">Fecha de inicio</Label>
+                                    <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                        id="start-date"
+                                        variant={"outline"}
+                                        className={cn(
+                                            "w-full justify-start text-left font-normal",
+                                            !startDate && "text-muted-foreground"
+                                        )}
+                                        disabled={isSubmitting}
+                                        >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {startDate ? format(startDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                        mode="single"
+                                        selected={startDate}
+                                        onSelect={setStartDate}
+                                        initialFocus
+                                        locale={es}
+                                        />
+                                    </PopoverContent>
+                                    </Popover>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="end-date">Fecha de finalización</Label>
+                                    <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                        id="end-date"
+                                        variant={"outline"}
+                                        className={cn(
+                                            "w-full justify-start text-left font-normal",
+                                            !endDate && "text-muted-foreground"
+                                        )}
+                                        disabled={isSubmitting}
+                                        >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {endDate ? format(endDate, "dd/MM/yyyy") : <span>dd/mm/aaaa</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                        mode="single"
+                                        selected={endDate}
+                                        onSelect={setEndDate}
+                                        initialFocus
+                                        locale={es}
+                                        />
+                                    </PopoverContent>
+                                    </Popover>
+                                </div>
+                            </div>
+                        </CardContent>
+                        <CardFooter>
+                            <Button type="submit" className="w-full" disabled={isSubmitting}>
+                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                {isSubmitting ? 'Enviando...' : 'Enviar Solicitud'}
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </form>
 
                 <Card className="shadow-lg">
                     <CardHeader>
@@ -144,49 +256,59 @@ export default function LeavePage() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <Accordion type="single" collapsible className="w-full">
-                            {leaveRequests.map(request => (
-                                <AccordionItem key={request.id} value={`item-${request.id}`}>
-                                    <AccordionTrigger className="hover:no-underline">
-                                      <div className="flex justify-between items-center w-full pr-4">
-                                        <span className="font-medium text-foreground">{request.type}</span>
-                                        <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.status])}>
-                                            {request.status}
-                                        </Badge>
-                                      </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="p-4 space-y-3 bg-muted/30 rounded-md">
-                                        <div>
-                                            <h4 className="font-semibold text-xs text-muted-foreground">FECHA DE SOLICITUD</h4>
-                                            <p className="text-sm">{request.requestDate}</p>
+                        {isLoadingHistory ? (
+                             <div className="flex justify-center items-center py-10">
+                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                             </div>
+                        ) : leaveRequests.length > 0 ? (
+                            <Accordion type="single" collapsible className="w-full">
+                                {leaveRequests.map(request => (
+                                    <AccordionItem key={request.id} value={`item-${request.id}`}>
+                                        <AccordionTrigger className="hover:no-underline">
+                                        <div className="flex justify-between items-center w-full pr-4">
+                                            <span className="font-medium text-foreground">{request.tipo}</span>
+                                            <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.status])}>
+                                                {request.estado}
+                                            </Badge>
                                         </div>
-                                        <div>
-                                            <h4 className="font-semibold text-xs text-muted-foreground">RANGO DE FECHAS</h4>
-                                            <p className="text-sm">{request.dateRange}</p>
-                                        </div>
-                                         <div>
-                                            <h4 className="font-semibold text-xs text-muted-foreground">DESCRIPCIÓN</h4>
-                                            <p className="text-sm">{request.description}</p>
-                                        </div>
-                                        {request.status !== 'pendiente' && (
-                                        <div>
-                                            <h4 className="font-semibold text-xs text-muted-foreground">ACCIÓN</h4>
-                                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80 h-8 w-8">
-                                                <Trash2 className="h-4 w-4" />
-                                                <span className="sr-only">Retirar solicitud</span>
-                                            </Button>
-                                        </div>
-                                        )}
-                                    </AccordionContent>
-                                </AccordionItem>
-                            ))}
-                        </Accordion>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="p-4 space-y-3 bg-muted/30 rounded-md">
+                                            <div>
+                                                <h4 className="font-semibold text-xs text-muted-foreground">FECHA DE SOLICITUD</h4>
+                                                <p className="text-sm">{format(new Date(request.fecha_solicitud), "dd 'de' MMMM, yyyy", {locale: es})}</p>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-semibold text-xs text-muted-foreground">RANGO DE FECHAS</h4>
+                                                <p className="text-sm">{formatDateRange(request.fecha_inicio, request.fecha_fin)}</p>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-semibold text-xs text-muted-foreground">DESCRIPCIÓN</h4>
+                                                <p className="text-sm">{request.descripcion}</p>
+                                            </div>
+                                            {request.estado === 'Pendiente' && (
+                                            <div>
+                                                <h4 className="font-semibold text-xs text-muted-foreground">ACCIÓN</h4>
+                                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80 h-8 w-8">
+                                                    <Trash2 className="h-4 w-4" />
+                                                    <span className="sr-only">Retirar solicitud</span>
+                                                </Button>
+                                            </div>
+                                            )}
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                            </Accordion>
+                        ) : (
+                            <p className="text-center text-muted-foreground py-8">No tienes solicitudes de permiso.</p>
+                        )}
                     </CardContent>
-                    <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
-                        <Button variant="outline" size="sm">Anterior</Button>
-                        <Button variant="default" size="sm">1</Button>
-                        <Button variant="outline" size="sm">Siguiente</Button>
-                    </CardFooter>
+                    {leaveRequests.length > 5 && (
+                        <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
+                            <Button variant="outline" size="sm">Anterior</Button>
+                            <Button variant="default" size="sm">1</Button>
+                            <Button variant="outline" size="sm">Siguiente</Button>
+                        </CardFooter>
+                    )}
                 </Card>
             </div>
         </div>
