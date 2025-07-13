@@ -77,9 +77,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const postTeacherName = teacherNameResult.length > 0 ? `${teacherNameResult[0].primer_nombre} ${teacherNameResult[0].apellido}`.trim() : 'Docente';
         
         if (sendTo === 'class') {
+          const announcementId = `ANUNCIO-${Date.now()}`;
           await conn.query(
-            `INSERT INTO anuncios_cursos (id_curso, titulo, contenido, fecha) VALUES (?, ?, ?, NOW())`,
-            [targetId, title, body]
+            `INSERT INTO anuncios_cursos (id, id_curso, titulo, contenido, fecha) VALUES (?, ?, ?, ?, NOW())`,
+            [announcementId, targetId, title, body]
           );
         } else {
           // This path handles 'all' and 'student'
