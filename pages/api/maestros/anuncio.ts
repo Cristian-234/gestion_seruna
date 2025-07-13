@@ -11,6 +11,23 @@ interface AnnouncementRequest {
     targetId: string; // Could be courseId or studentId
 }
 
+interface CourseAnnouncement extends RowDataPacket {
+  id: string;
+  titulo: string;
+  contenido: string;
+  fecha: Date;
+  remitente: string;
+}
+
+interface GeneralAnnouncement extends RowDataPacket {
+  id: string;
+  titulo: string;
+  contenido: string;
+  fecha: Date;
+  remitente: string;
+}
+
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
   try {
@@ -21,11 +38,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'ID del profesor es requerido.' });
         }
 
-        const [teacherDetails] = await conn.query<RowDataPacket[]>('SELECT nombre FROM profesores WHERE id = ?', [queryTeacherId]);
-        const teacherName = teacherDetails[0]?.nombre || 'Docente';
+        const [teacherDetails] = await conn.query<RowDataPacket[]>('SELECT primer_nombre, apellido FROM profesores WHERE id = ?', [queryTeacherId]);
+        const teacherName = teacherDetails.length > 0 ? `${teacherDetails[0].primer_nombre} ${teacherDetails[0].apellido}`.trim() : 'Docente';
         
         // Get announcements for specific courses taught by the teacher
-        const [courseAnnouncements] = await conn.query<RowDataPacket[]>(
+        const [courseAnnouncements] = await conn.query<CourseAnnouncement[]>(
             `SELECT a.id, a.titulo, a.contenido, a.fecha, c.nombre AS remitente 
              FROM anuncios_cursos a
              JOIN cursos c ON a.id_curso = c.id
@@ -34,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         );
 
         // Get general announcements sent by this teacher
-        const [generalAnnouncements] = await conn.query<RowDataPacket[]>(
+        const [generalAnnouncements] = await conn.query<GeneralAnnouncement[]>(
             `SELECT id, titulo, contenido, fecha, remitente 
              FROM comunicados 
              WHERE remitente = ? ORDER BY fecha DESC`,
@@ -56,8 +73,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         await conn.beginTransaction();
-        const [teacherNameResult] = await conn.query<RowDataPacket[]>('SELECT nombre FROM profesores WHERE id = ?', [teacherId]);
-        const postTeacherName = teacherNameResult[0]?.nombre || 'Docente';
+        const [teacherNameResult] = await conn.query<RowDataPacket[]>('SELECT primer_nombre, apellido FROM profesores WHERE id = ?', [teacherId]);
+        const postTeacherName = teacherNameResult.length > 0 ? `${teacherNameResult[0].primer_nombre} ${teacherNameResult[0].apellido}`.trim() : 'Docente';
         
         if (sendTo === 'class') {
           await conn.query(
@@ -65,6 +82,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             [targetId, title, body]
           );
         } else {
+          // This path handles 'all' and 'student'
           const [result] = await conn.query(
             `INSERT INTO comunicados (titulo, contenido, fecha, remitente, estado) VALUES (?, ?, NOW(), ?, 'informativo')`,
             [title, body, postTeacherName]
@@ -74,7 +92,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
           if (sendTo === 'student') {
             studentIds.push(targetId);
-          } else if (sendTo === 'all') {
+          } else if (sendTo === 'all') { // All students of this teacher
             const [studentsResult] = await conn.query<RowDataPacket[]>(
               `SELECT DISTINCT ec.id_estudiante 
                FROM estudiantes_cursos ec
@@ -85,20 +103,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             studentIds = studentsResult.map(row => row.id_estudiante);
           }
 
-          if (studentIds.length > 0) {
-            const [userRows] = await conn.query<RowDataPacket[]>(
-              `SELECT id FROM usuarios WHERE identificador IN (?) AND rol = 'estudiante'`,
-              [studentIds]
-            );
-            const userIds = userRows.map(row => row.id);
-            if (userIds.length > 0) {
-              const values = userIds.map(userId => [comunicadoId, userId]);
-              await conn.query(
-                `INSERT INTO destinatarios_comunicados (id_comunicado, id_usuario) VALUES ?`,
-                [values]
-              );
-            }
-          }
+          // This part is for potential future use with user-specific notifications
+          // but for now, the 'comunicado' is general.
+          // To make it truly private, you would filter by a `destinatarios` table.
         }
         
         await conn.commit();
