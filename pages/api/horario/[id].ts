@@ -1,5 +1,7 @@
+
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
+import { unstable_noStore as noStore } from 'next/cache';
 
 type ScheduleEntry = {
   time: string;
@@ -24,19 +26,17 @@ const dayMapping: { [key: string]: keyof ScheduleData } = {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const { id } = req.query;
+  noStore();
+  const { id } = req.query; // This will be the teacher's ID
 
-  if (req.method !== 'GET' || !id) {
-    return res.status(400).json({ error: 'ID de estudiante es requerido.' });
+  if (req.method !== 'GET' || !id || typeof id !== 'string') {
+    return res.status(400).json({ error: 'ID de profesor es requerido.' });
   }
 
   const conn = await getConnection();
   try {
-    const [enrolledCourses]: any[] = await conn.query(
-      `SELECT c.nombre, c.horario, c.instructor
-       FROM estudiantes_cursos ec
-       JOIN cursos c ON c.id = ec.id_curso
-       WHERE ec.id_estudiante = ?`,
+    const [courses]: any[] = await conn.query(
+      `SELECT nombre, horario, instructor FROM cursos WHERE id_instructor = ?`,
       [id]
     );
 
@@ -44,15 +44,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       lunes: [], martes: [], miercoles: [], jueves: [], viernes: [],
     };
 
-    for (const course of enrolledCourses) {
+    for (const course of courses) {
       if (course.horario) {
-        // Example: "Lun, Mié, Vie 10:00-11:30"
         const parts = course.horario.split(' ');
-        const time = parts.pop(); // "10:00-11:30"
-        if (!time) continue;
-
-        const days = parts.join(' ').replace(/,/g, '').split(' ').filter(Boolean); // ["Lun", "Mié", "Vie"]
-
+        if (parts.length < 2) continue;
+        
+        const time = parts.pop();
+        const daysPart = parts.join(' ');
+        const days = daysPart.replace(/,/g, '').split(' ').filter(Boolean);
+        
         days.forEach((dayAbbr: string) => {
           const dayKey = dayMapping[dayAbbr as keyof typeof dayMapping];
           if (dayKey) {
@@ -66,7 +66,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    // Sort each day's schedule by time
+    // Sort each day's schedule by start time
     for (const day in schedule) {
       schedule[day as keyof ScheduleData].sort((a, b) => {
         const timeA = a.time.split('-')[0].replace(':', '');
@@ -77,8 +77,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json(schedule);
   } catch (error) {
-    console.error('Error fetching schedule:', error);
-    res.status(500).json({ error: 'Error interno del servidor.' });
+    console.error('Error fetching teacher schedule:', error);
+    res.status(500).json({ error: 'Error interno del servidor.', details: (error as Error).message });
   } finally {
     conn.release();
   }
