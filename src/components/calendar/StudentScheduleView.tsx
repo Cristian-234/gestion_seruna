@@ -6,7 +6,20 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Book, User, CalendarDays } from "lucide-react";
-import type { ScheduleData, ScheduleEntry } from '@/app/student/schedule/page';
+
+export type ScheduleEntry = {
+  time: string;
+  subject: string;
+  instructor: string;
+};
+
+export type ScheduleData = {
+  lunes: ScheduleEntry[];
+  martes: ScheduleEntry[];
+  miercoles: ScheduleEntry[];
+  jueves: ScheduleEntry[];
+  viernes: ScheduleEntry[];
+};
 
 const daysOfWeek = [
   { key: 'lunes', label: 'LUNES' },
@@ -17,7 +30,7 @@ const daysOfWeek = [
 ];
 
 interface StudentScheduleViewProps {
-  scheduleData: ScheduleData;
+  scheduleData: ScheduleData | null;
 }
 
 export function StudentScheduleView({ scheduleData }: StudentScheduleViewProps) {
@@ -36,7 +49,7 @@ export function StudentScheduleView({ scheduleData }: StudentScheduleViewProps) 
   };
 
   const currentDayKey = daysOfWeek[selectedDayIndex]?.key as keyof ScheduleData;
-  const currentSchedule = scheduleData[currentDayKey] || [];
+  const currentSchedule = scheduleData ? scheduleData[currentDayKey] || [] : [];
 
   return (
     <Card className="shadow-lg animate-fade-in">
@@ -91,7 +104,7 @@ export function StudentScheduleView({ scheduleData }: StudentScheduleViewProps) 
                           <TableCell colSpan={3} className="text-center text-muted-foreground py-16">
                             <div className="flex flex-col items-center gap-3">
                               <CalendarDays className="h-10 w-10 opacity-50"/>
-                              <span>No tienes clases programadas para este día. ¡Disfruta tu día libre!</span>
+                              <span>No tienes clases programadas para este día.</span>
                             </div>
                           </TableCell>
                       </TableRow>
