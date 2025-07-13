@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from "react";
@@ -5,15 +6,13 @@ import { PageTitle } from "@/components/common/PageTitle";
 import { 
   NotebookText, 
   Search, 
-  Eye, 
-  Download, 
-  Edit, 
-  Trash2,
+  Award,
   Loader2,
   PlusCircle,
   Database,
   Save,
-  Upload
+  Edit,
+  Trash2
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,7 +40,7 @@ interface TeacherCourse {
     nombre: string;
     nivel: 'Primaria' | 'Secundaria';
     grado: number;
-    seccion?: string; // Seccion might be on the course itself
+    seccion?: string;
 }
 
 interface Task {
@@ -78,9 +77,6 @@ export default function TeacherGradesPage() {
   const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
 
-  const [selectedLevel, setSelectedLevel] = useState('');
-  const [selectedGrade, setSelectedGrade] = useState('');
-  const [selectedSection, setSelectedSection] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
   
   const [isLoading, setIsLoading] = useState(true);
@@ -127,6 +123,7 @@ export default function TeacherGradesPage() {
   const fetchTasks = async (courseId: string) => {
     if (!courseId) return;
     setIsSearching(true);
+    setTasks([]);
     try {
       const response = await fetch(`/api/maestros/tareas?courseId=${courseId}`);
       if (!response.ok) {
@@ -142,14 +139,13 @@ export default function TeacherGradesPage() {
       setIsSearching(false);
     }
   };
-
-  const handleSearch = () => {
-    if (selectedCourse) {
-      fetchTasks(selectedCourse);
-    } else {
-      toast({ title: "Seleccione un curso", description: "Por favor, elija un curso para ver las tareas.", variant: "info"});
-    }
-  };
+  
+  // Fetch tasks when selectedCourse changes
+  useEffect(() => {
+      if(selectedCourse) {
+          fetchTasks(selectedCourse);
+      }
+  }, [selectedCourse]);
   
   const handleOpenModal = (mode: 'add' | 'edit', task: Task | null) => {
     setModalMode(mode);
@@ -231,100 +227,44 @@ export default function TeacherGradesPage() {
     }
   };
 
-  const filteredCourses = useMemo(() => {
-    if (!selectedGrade || !selectedSection) return [];
-    return teacherCourses.filter(course => 
-        course.grado.toString() === selectedGrade && 
-        (course.seccion || 'A') === selectedSection && // Assuming default section if not present
-        course.nivel === selectedLevel
-    );
-  }, [teacherCourses, selectedLevel, selectedGrade, selectedSection]);
-
-  useEffect(() => {
-      setSelectedGrade('');
-      setSelectedSection('');
-      setSelectedCourse('');
-      setTasks([]);
-  }, [selectedLevel]);
-
-  useEffect(() => {
-      setSelectedCourse('');
-      setTasks([]);
-  }, [selectedGrade, selectedSection]);
-
-
   return (
     <>
       <div className="space-y-6">
-        <div className="flex justify-between items-center animate-fade-in">
-          <PageTitle title="Tareas" icon={NotebookText} />
-          <Button onClick={() => handleOpenModal('add', null)} disabled={!selectedCourse}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Crear Tarea
-          </Button>
-        </div>
+        <PageTitle title="Tareas y Calificaciones" icon={NotebookText} />
         
-        <Separator />
-
-        <div className="space-y-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-             <div className="grid gap-2">
-              <Label htmlFor="level">Nivel</Label>
-              <Select value={selectedLevel} onValueChange={setSelectedLevel} disabled={isLoading}>
-                  <SelectTrigger id="level">
-                      <SelectValue placeholder={isLoading ? "Cargando..." : "Seleccionar Nivel"}/>
-                  </SelectTrigger>
-                  <SelectContent>
-                      <SelectItem value="Primaria">Primaria</SelectItem>
-                      <SelectItem value="Secundaria">Secundaria</SelectItem>
-                  </SelectContent>
-              </Select>
+        <Card className="shadow-lg animate-fade-in">
+            <CardHeader>
+                <CardTitle>Seleccionar Curso</CardTitle>
+                <CardDescription>Elija un curso para gestionar sus tareas y calificaciones.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="course">Curso</Label>
+                        <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={isLoading}>
+                            <SelectTrigger id="course">
+                                <SelectValue placeholder={isLoading ? "Cargando cursos..." : "Seleccionar un curso"} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {teacherCourses.map(course => (
+                                    <SelectItem key={course.id} value={course.id}>{course.nombre} ({course.nivel} {course.grado}º)</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+        
+        <div className="space-y-4 pt-4 animate-fade-in" style={{ animationDelay: '200ms' }}>
+            <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold">Tareas del Curso</h2>
+                <Button onClick={() => handleOpenModal('add', null)} disabled={!selectedCourse}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Crear Tarea
+                </Button>
             </div>
-             <div className="grid gap-2">
-              <Label htmlFor="grade">Grado</Label>
-              <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
-                  <SelectTrigger id="grade">
-                      <SelectValue placeholder={!selectedLevel ? "Nivel requerido" : "Seleccionar Grado"}/>
-                  </SelectTrigger>
-                  <SelectContent>
-                     {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                     {selectedLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                  </SelectContent>
-              </Select>
-            </div>
-             <div className="grid gap-2">
-              <Label htmlFor="section">Sección</Label>
-              <Select value={selectedSection} onValueChange={setSelectedSection} disabled={!selectedGrade}>
-                  <SelectTrigger id="section">
-                      <SelectValue placeholder={!selectedGrade ? "Grado requerido" : "Sección"}/>
-                  </SelectTrigger>
-                  <SelectContent>
-                      <SelectItem value="A">A</SelectItem>
-                      <SelectItem value="B">B</SelectItem>
-                      <SelectItem value="C">C</SelectItem>
-                  </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-2 lg:col-span-1">
-                <Label htmlFor="course">Curso</Label>
-                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedSection}>
-                    <SelectTrigger id="course">
-                        <SelectValue placeholder={!selectedSection ? "Sección requerida" : "Seleccionar Curso"}/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {filteredCourses.map(course => (
-                            <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <Button onClick={handleSearch} disabled={isSearching || !selectedCourse} className="lg:col-start-4">
-              {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Encontrar
-            </Button>
-          </div>
-          
-          <div className="space-y-4 pt-4">
+            <Separator />
           {isSearching ? (
              <div className="flex justify-center items-center py-10">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -362,10 +302,11 @@ export default function TeacherGradesPage() {
                   <Database className="h-12 w-12 text-accent" />
                 </div>
                 <h3 className="text-lg font-semibold text-foreground">Sin Tareas</h3>
-                <p className="text-sm text-muted-foreground">No se encontraron tareas para el curso seleccionado, o aún no has creado ninguna.</p>
+                <p className="text-sm text-muted-foreground">
+                    {selectedCourse ? 'No se encontraron tareas para este curso. ¡Crea una!' : 'Por favor, seleccione un curso para ver sus tareas.'}
+                </p>
               </div>
           )}
-        </div>
         </div>
       </div>
 
