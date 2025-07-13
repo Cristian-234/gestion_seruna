@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from "react";
@@ -64,6 +65,110 @@ interface StudentForGrading {
   feedback: string;
 }
 
+// Componente de diálogo extraído para evitar re-renderizados no deseados.
+function UploadDialog({
+  open,
+  onOpenChange,
+  selectedTask,
+  setSelectedTask,
+  selectedClassInfo,
+  setSelectedClassInfo,
+  availableClasses,
+  selectedSection,
+  setSelectedSection,
+  availableSections,
+  selectedCourse,
+  setSelectedCourse,
+  availableCourses,
+  onContinue
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  selectedTask: string;
+  setSelectedTask: (value: string) => void;
+  selectedClassInfo: string;
+  setSelectedClassInfo: (value: string) => void;
+  availableClasses: string[];
+  selectedSection: string;
+  setSelectedSection: (value: string) => void;
+  availableSections: string[];
+  selectedCourse: string;
+  setSelectedCourse: (value: string) => void;
+  availableCourses: TeacherCourse[];
+  onContinue: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="h-auto p-6 flex flex-col items-center justify-center space-y-3 rounded-lg shadow-md bg-card hover:bg-muted/50 border-border cursor-pointer">
+          <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-md">
+            <Upload className="h-8 w-8 text-green-600 dark:text-green-400" />
+          </div>
+          <span className="text-lg font-semibold text-foreground">Subir Calificaciones</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Subir resultado</DialogTitle>
+        </DialogHeader>
+        <div className="py-4 space-y-4">
+          <div className="grid gap-2">
+            <Label htmlFor="exam-title">Título de Examen/Tarea</Label>
+            <Input id="exam-title" value={selectedTask} onChange={(e) => setSelectedTask(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="class-select">Grado</Label>
+              <Select value={selectedClassInfo} onValueChange={setSelectedClassInfo}>
+                <SelectTrigger id="class-select">
+                  <SelectValue placeholder="Grado" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableClasses.map(classInfo => (
+                    <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="section-select">Sección</Label>
+              <Select value={selectedSection} onValueChange={setSelectedSection}>
+                <SelectTrigger id="section-select">
+                  <SelectValue placeholder="Sección" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableSections.map(section => (
+                    <SelectItem key={section} value={section}>{section}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="course-select">Curso</Label>
+            <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedSection}>
+              <SelectTrigger id="course-select">
+                <SelectValue placeholder={!selectedSection ? "Sección requerida" : "Seleccionar Curso"} />
+              </SelectTrigger>
+              <SelectContent>
+                {availableCourses.map((course) => (
+                  <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="button" onClick={onContinue}>
+            Continuar <ChevronRight className="ml-2 h-4 w-4" />
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
 export default function TeacherQualificationsPage() {
   const { toast } = useToast();
   const { usuario } = useAuth();
@@ -82,7 +187,7 @@ export default function TeacherQualificationsPage() {
   const [selectedClassInfo, setSelectedClassInfo] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
-  const [selectedTask, setSelectedTask] = useState(''); // To know which task we are grading
+  const [selectedTask, setSelectedTask] = useState('');
 
   useEffect(() => {
     async function fetchTeacherCourses() {
@@ -214,67 +319,6 @@ export default function TeacherQualificationsPage() {
     }
   };
 
-  const UploadDialog = () => {
-    return (
-        <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-            <DialogTitle>Subir resultado</DialogTitle>
-        </DialogHeader>
-        <div className="py-4 space-y-4">
-            <div className="grid gap-2">
-                <Label htmlFor="exam-title">Título de Examen/Tarea</Label>
-                <Input id="exam-title" value={selectedTask} onChange={(e) => setSelectedTask(e.target.value)} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                    <Label htmlFor="class-select">Grado</Label>
-                    <Select value={selectedClassInfo} onValueChange={setSelectedClassInfo}>
-                    <SelectTrigger id="class-select">
-                        <SelectValue placeholder="Grado"/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {availableClasses.map(classInfo => (
-                            <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
-                        ))}
-                    </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="section-select">Sección</Label>
-                    <Select value={selectedSection} onValueChange={setSelectedSection}>
-                    <SelectTrigger id="section-select">
-                        <SelectValue placeholder="Sección"/>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableSections.map(section => (
-                        <SelectItem key={section} value={section}>{section}</SelectItem>
-                      ))}
-                    </SelectContent>
-                    </Select>
-                </div>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="course-select">Curso</Label>
-                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedSection}>
-                <SelectTrigger id="course-select">
-                    <SelectValue placeholder={!selectedSection ? "Sección requerida" : "Seleccionar Curso"} />
-                </SelectTrigger>
-                <SelectContent>
-                    {availableCourses.map((course) => (
-                        <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
-                    ))}
-                </SelectContent>
-                </Select>
-            </div>
-        </div>
-        <DialogFooter>
-            <Button type="button" onClick={handleContinue}>
-            Continuar <ChevronRight className="ml-2 h-4 w-4" />
-            </Button>
-        </DialogFooter>
-        </DialogContent>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -301,17 +345,22 @@ export default function TeacherQualificationsPage() {
               <Separator />
               <CardContent className="flex justify-center items-center py-16">
                   {isLoadingCourses ? <Loader2 className="h-8 w-8 animate-spin" /> : (
-                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button variant="outline" className="h-auto p-6 flex flex-col items-center justify-center space-y-3 rounded-lg shadow-md bg-card hover:bg-muted/50 border-border cursor-pointer">
-                        <div className="p-3 bg-green-100 dark:bg-green-900/40 rounded-md">
-                          <Upload className="h-8 w-8 text-green-600 dark:text-green-400" />
-                        </div>
-                        <span className="text-lg font-semibold text-foreground">Subir Calificaciones</span>
-                      </Button>
-                    </DialogTrigger>
-                    <UploadDialog />
-                  </Dialog>
+                    <UploadDialog
+                      open={isDialogOpen}
+                      onOpenChange={setIsDialogOpen}
+                      selectedTask={selectedTask}
+                      setSelectedTask={setSelectedTask}
+                      selectedClassInfo={selectedClassInfo}
+                      setSelectedClassInfo={setSelectedClassInfo}
+                      availableClasses={availableClasses}
+                      selectedSection={selectedSection}
+                      setSelectedSection={setSelectedSection}
+                      availableSections={availableSections}
+                      selectedCourse={selectedCourse}
+                      setSelectedCourse={setSelectedCourse}
+                      availableCourses={availableCourses}
+                      onContinue={handleContinue}
+                    />
                   )}
               </CardContent>
               <Separator />
