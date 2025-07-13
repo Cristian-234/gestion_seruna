@@ -37,18 +37,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
         
-        // El studentId que llega es el 'identificador' de la tabla de usuarios
-        const [userResult]: any = await conn.query('SELECT id FROM usuarios WHERE identificador = ?', [postStudentId]);
-        
-        if (userResult.length === 0) {
-            return res.status(404).json({ error: 'Usuario no encontrado.' });
-        }
-        const userId = userResult[0].id;
-
+        // Directamente usamos el identificador del estudiante (ej: S123456) como id_usuario en la tabla de permisos
         await conn.query(
           `INSERT INTO solicitudes_permiso (id_usuario, tipo, descripcion, fecha_inicio, fecha_fin, fecha_solicitud, estado)
            VALUES (?, ?, ?, ?, ?, NOW(), 'Pendiente')`,
-          [userId, type, description, startDate, endDate]
+          [postStudentId, type, description, startDate, endDate]
         );
 
         res.status(201).json({ mensaje: 'Solicitud de permiso enviada exitosamente.' });
