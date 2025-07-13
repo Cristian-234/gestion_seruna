@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Book, User } from "lucide-react";
+import { Book, User, CalendarDays } from "lucide-react";
 import type { ScheduleData, ScheduleEntry } from '@/app/student/schedule/page';
 
 const daysOfWeek = [
@@ -21,13 +21,16 @@ interface StudentScheduleViewProps {
 }
 
 export function StudentScheduleView({ scheduleData }: StudentScheduleViewProps) {
-  const [selectedDayIndex, setSelectedDayIndex] = useState(new Date().getDay() - 1); // Monday is 0
+  const [selectedDayIndex, setSelectedDayIndex] = useState(() => {
+    const day = new Date().getDay(); // Sunday = 0, Monday = 1...
+    return day > 0 && day < 6 ? day - 1 : 0; // Default to Monday if it's weekend
+  });
 
   const handleDayChange = (offset: number) => {
     setSelectedDayIndex((prevIndex) => {
-      const newIndex = prevIndex + offset;
-      if (newIndex < 0) return daysOfWeek.length - 1;
-      if (newIndex >= daysOfWeek.length) return 0;
+      let newIndex = prevIndex + offset;
+      if (newIndex < 0) newIndex = daysOfWeek.length - 1;
+      if (newIndex >= daysOfWeek.length) newIndex = 0;
       return newIndex;
     });
   };
@@ -86,7 +89,10 @@ export function StudentScheduleView({ scheduleData }: StudentScheduleViewProps) 
                   ) : (
                       <TableRow>
                           <TableCell colSpan={3} className="text-center text-muted-foreground py-16">
-                              No tienes clases programadas para este día. ¡Disfruta tu día libre!
+                            <div className="flex flex-col items-center gap-3">
+                              <CalendarDays className="h-10 w-10 opacity-50"/>
+                              <span>No tienes clases programadas para este día. ¡Disfruta tu día libre!</span>
+                            </div>
                           </TableCell>
                       </TableRow>
                   )}
