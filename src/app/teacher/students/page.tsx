@@ -79,10 +79,9 @@ export default function TeacherStudentsPage() {
 
   // Fetch teacher's courses
   useEffect(() => {
-    async function fetchTeacherCourses() {
-      if (!usuario?.identificador) return;
+    async function fetchTeacherCourses(teacherId: string) {
       try {
-        const response = await fetch(`/api/maestros/${usuario.identificador}/cursos`);
+        const response = await fetch(`/api/maestros/${teacherId}/cursos`);
         if (response.ok) {
           const data = await response.json();
           setTeacherCourses(data);
@@ -92,10 +91,9 @@ export default function TeacherStudentsPage() {
       }
     }
 
-    // Usar el ID del usuario logueado o el ID de prueba si no está disponible
     const teacherId = usuario?.identificador || LOGGED_IN_TEACHER_ID;
     if (teacherId) {
-        fetchTeacherCourses();
+        fetchTeacherCourses(teacherId);
     }
   }, [usuario]);
   
