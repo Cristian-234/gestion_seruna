@@ -27,20 +27,33 @@ interface Task {
   curso: string;
 }
 
+interface AttendanceSummary {
+    Presente: number;
+    Ausente: number;
+    Tarde: number;
+    Justificado: number;
+}
+
 async function getStudentDashboardData(studentId: string) {
     noStore();
     const conn = await getConnection();
     try {
         const [cursos] = await conn.query(
-            `SELECT c.id, c.nombre, ec.progreso FROM estudiantes_cursos ec JOIN cursos c ON c.id = ec.id_curso WHERE ec.id_estudiante = ?`,
+            `SELECT c.id, c.nombre, ec.progreso, c.descripcion, c.instructor, c.avatar_instructor 
+             FROM estudiantes_cursos ec 
+             JOIN cursos c ON c.id = ec.id_curso 
+             WHERE ec.id_estudiante = ?`,
             [studentId]
         );
+
         const [eventos] = await conn.query(
             `SELECT id, titulo, fecha, tipo FROM eventos_escolares WHERE fecha >= CURDATE() ORDER BY fecha ASC LIMIT 5`
         );
+        
         const [avisos] = await conn.query(
             `SELECT titulo, fecha, remitente FROM comunicados ORDER BY fecha DESC LIMIT 3`
         );
+        
         const [anuncios] = await conn.query(
             `SELECT a.titulo, a.fecha, c.nombre AS remitente 
              FROM anuncios_cursos a
@@ -51,10 +64,12 @@ async function getStudentDashboardData(studentId: string) {
              LIMIT 3`,
             [studentId]
         );
+        
         const [promedioResult]: any[] = await conn.query(
             `SELECT ROUND(AVG(promedio), 2) AS promedio_general FROM notas_bimestre WHERE id_estudiante = ?`,
             [studentId]
         );
+        
         const [tareas] = await conn.query(`
             SELECT t.titulo, t.fecha_entrega, c.nombre AS curso FROM tareas t
             JOIN estudiantes_cursos ec ON t.id_curso = ec.id_curso
@@ -65,12 +80,31 @@ async function getStudentDashboardData(studentId: string) {
             [studentId]
         );
 
+        const [attendanceSummaryResult]: any[] = await conn.query(`
+            SELECT 
+                SUM(CASE WHEN estado = 'Presente' THEN 1 ELSE 0 END) AS Presente,
+                SUM(CASE WHEN estado = 'Ausente' THEN 1 ELSE 0 END) AS Ausente,
+                SUM(CASE WHEN estado = 'Tarde' THEN 1 ELSE 0 END) AS Tarde,
+                SUM(CASE WHEN estado = 'Justificado' THEN 1 ELSE 0 END) AS Justificado
+            FROM registros_asistencia 
+            WHERE id_estudiante = ?`, 
+            [studentId]
+        );
+
+        const attendanceSummary: AttendanceSummary = {
+            Presente: Number(attendanceSummaryResult[0].Presente) || 0,
+            Ausente: Number(attendanceSummaryResult[0].Ausente) || 0,
+            Tarde: Number(attendanceSummaryResult[0].Tarde) || 0,
+            Justificado: Number(attendanceSummaryResult[0].Justificado) || 0,
+        };
+
         return {
             cursos: cursos as Course[],
             eventos: eventos as SchoolEvent[],
             notificaciones: { avisos: avisos as Notice[], anuncios: anuncios as Notice[] },
             promedio: promedioResult[0] || { promedio_general: 0 },
             tareas: tareas as Task[],
+            asistencia: attendanceSummary,
         };
     } finally {
         conn.release();

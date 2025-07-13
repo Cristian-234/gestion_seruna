@@ -46,6 +46,12 @@ interface DashboardData {
     notificaciones: { avisos: Notice[], anuncios: Notice[] };
     promedio: { promedio_general: number };
     tareas: Task[];
+    asistencia: {
+        Presente: number;
+        Ausente: number;
+        Tarde: number;
+        Justificado: number;
+    } | null;
 }
 
 
@@ -94,7 +100,7 @@ export default function StudentDashboardPage() {
         )
     }
 
-    const { cursos = [], eventos = [], notificaciones, promedio, tareas = [] } = data;
+    const { cursos = [], eventos = [], notificaciones, promedio, tareas = [], asistencia } = data;
     const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])]
         .sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
         .slice(0, 4);
@@ -221,7 +227,7 @@ export default function StudentDashboardPage() {
             </section>
             
             <section className="grid grid-cols-1">
-                <StudentAttendanceChart />
+                <StudentAttendanceChart attendanceSummary={asistencia} />
             </section>
 
         </div>

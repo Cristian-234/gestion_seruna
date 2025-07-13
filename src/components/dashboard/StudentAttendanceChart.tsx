@@ -2,32 +2,47 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { AttendanceDoughnutChart } from './AttendanceDoughnutChart';
-import { mockStudentAttendanceStats } from '@/lib/mockData';
+import { AttendanceDoughnutChart, type AttendanceData } from './AttendanceDoughnutChart';
 import type { ChartConfig } from '@/components/ui/chart';
 
 const chartConfig = {
-  presente: { label: "Presente", color: "hsl(var(--chart-1))" },
-  ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
-  tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
-  justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
+  Presente: { label: "Presente", color: "hsl(var(--chart-1))" },
+  Ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
+  Tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
+  Justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
 } satisfies ChartConfig;
 
-const chartData = mockStudentAttendanceStats.map(stat => ({
-  ...stat,
-  status: stat.status,
-}));
+interface StudentAttendanceChartProps {
+    attendanceSummary: {
+        Presente: number;
+        Ausente: number;
+        Tarde: number;
+        Justificado: number;
+    } | null;
+}
 
-export function StudentAttendanceChart() {
+export function StudentAttendanceChart({ attendanceSummary }: StudentAttendanceChartProps) {
+  
+  const chartData: AttendanceData[] = React.useMemo(() => {
+      if (!attendanceSummary) {
+          return Object.keys(chartConfig).map(status => ({ status, students: 0, fill: chartConfig[status as keyof typeof chartConfig].color }));
+      }
+      return Object.entries(attendanceSummary).map(([status, count]) => ({
+          status,
+          students: count,
+          fill: chartConfig[status as keyof typeof chartConfig]?.color || 'hsl(var(--muted))'
+      }));
+  }, [attendanceSummary]);
+
   const totalDays = React.useMemo(() => {
     return chartData.reduce((acc, curr) => acc + curr.students, 0);
-  }, []);
+  }, [chartData]);
   
   const presentPercentage = React.useMemo(() => {
     if (totalDays === 0) return 0;
-    const presentDays = chartData.find(d => d.status === 'presente')?.students || 0;
+    const presentDays = chartData.find(d => d.status === 'Presente')?.students || 0;
     return Math.round((presentDays / totalDays) * 100);
-  }, [totalDays]);
+  }, [chartData, totalDays]);
 
   return (
     <Card className="shadow-lg animate-fade-in">
@@ -47,8 +62,8 @@ export function StudentAttendanceChart() {
             <div className="text-sm text-muted-foreground space-y-2">
                 {chartData.map((item) => (
                     <div key={item.status} className="flex items-center gap-2">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: chartConfig[item.status].color }} />
-                        <span className="text-foreground/80 flex-1">{chartConfig[item.status].label}</span>
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: chartConfig[item.status as keyof typeof chartConfig].color }} />
+                        <span className="text-foreground/80 flex-1">{chartConfig[item.status as keyof typeof chartConfig].label}</span>
                         <span className='font-semibold text-foreground'>{item.students} días</span>
                     </div>
                 ))}
