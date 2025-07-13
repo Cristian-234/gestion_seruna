@@ -53,23 +53,6 @@ interface Task {
   fecha_publicacion: string;
 }
 
-const primaryGrades = [
-  { value: '1', label: '1º de Primaria' },
-  { value: '2', label: '2º de Primaria' },
-  { value: '3', label: '3º de Primaria' },
-  { value: '4', label: '4º de Primaria' },
-  { value: '5', label: '5º de Primaria' },
-  { value: '6', label: '6º de Primaria' },
-];
-
-const secondaryGrades = [
-  { value: '1', label: '1º de Secundaria' },
-  { value: '2', label: '2º de Secundaria' },
-  { value: '3', label: '3º de Secundaria' },
-  { value: '4', label: '4º de Secundaria' },
-  { value: '5', label: '5º de Secundaria' },
-];
-
 export default function TeacherGradesPage() {
   const { toast } = useToast();
   const { usuario } = useAuth();
