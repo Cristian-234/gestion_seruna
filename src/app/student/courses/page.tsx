@@ -1,15 +1,13 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { BookOpenText, ChevronRight } from "lucide-react";
+import { BookOpenText, ChevronRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getConnection } from "@/lib/db";
-import { unstable_noStore as noStore } from 'next/cache';
-
-// NOTE: This page currently uses a mocked student ID. 
-// In a real app, you would get this from the user's session.
-const MOCKED_STUDENT_ID = 'S001'; 
+import { useAuth } from '@/hooks/useAuth';
 
 interface EnrolledCourse {
   id: string;
@@ -20,25 +18,48 @@ interface EnrolledCourse {
   avatar_instructor: string;
 }
 
-async function getEnrolledCourses(studentId: string): Promise<EnrolledCourse[]> {
-  noStore();
-  const conn = await getConnection();
-  try {
-    const [rows] = await conn.query(
-      `SELECT c.id, c.nombre, c.descripcion, c.instructor, c.avatar_instructor, ec.progreso 
-       FROM estudiantes_cursos ec 
-       JOIN cursos c ON c.id = ec.id_curso 
-       WHERE ec.id_estudiante = ?`,
-      [studentId]
-    );
-    return rows as EnrolledCourse[];
-  } finally {
-    conn.release();
-  }
-}
+export default function StudentCoursesPage() {
+  const { usuario } = useAuth();
+  const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-export default async function StudentCoursesPage() {
-  const enrolledCourses = await getEnrolledCourses(MOCKED_STUDENT_ID);
+  useEffect(() => {
+    async function getEnrolledCourses(studentId: string) {
+      if (!studentId) {
+        setIsLoading(false);
+        return;
+      }
+      
+      setIsLoading(true);
+      try {
+        const response = await fetch(`/api/estudiantes/${studentId}/cursos`);
+        if (!response.ok) {
+          throw new Error('No se pudieron cargar los cursos.');
+        }
+        const data: EnrolledCourse[] = await response.json();
+        setEnrolledCourses(data);
+      } catch (error) {
+        console.error(error);
+        setEnrolledCourses([]); // Clear courses on error
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    if (usuario?.identificador) {
+      getEnrolledCourses(usuario.identificador);
+    } else {
+      setIsLoading(false);
+    }
+  }, [usuario]);
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -49,7 +70,7 @@ export default async function StudentCoursesPage() {
       />
       
       {enrolledCourses.length === 0 ? (
-        <Card className="text-center py-12">
+        <Card className="text-center py-12 animate-fade-in shadow-lg">
           <CardHeader>
             <BookOpenText className="mx-auto h-12 w-12 text-muted-foreground" />
             <CardTitle className="mt-4">No estás inscrito en ningún curso</CardTitle>
@@ -57,7 +78,7 @@ export default async function StudentCoursesPage() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
           {enrolledCourses.map(course => (
               <Link href={`/student/courses/${course.id}`} key={course.id} className="block group">
                 <Card className="shadow-lg h-full flex flex-col hover:border-primary transition-all duration-300 transform hover:-translate-y-1 hover:shadow-xl">
