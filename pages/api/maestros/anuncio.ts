@@ -8,7 +8,7 @@ interface AnnouncementRequest {
     title: string;
     body: string;
     sendTo: 'all' | 'class' | 'student';
-    targetId: string; // Could be courseId or studentId
+    targetId: string; // Could be courseId or studentId or teacherId for 'all'
 }
 
 interface CourseAnnouncement extends RowDataPacket {
@@ -68,7 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       case 'POST':
         const { teacherId, title, body, sendTo, targetId } = req.body as AnnouncementRequest;
-        if (!teacherId || !title || !body || !sendTo || (sendTo !== 'all' && !targetId)) {
+        if (!teacherId || !title || !body || !sendTo || !targetId) {
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
 
@@ -85,8 +85,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         } else {
           // This path handles 'all' and 'student'
           const [result] = await conn.query(
-            `INSERT INTO comunicados (titulo, contenido, fecha, remitente, estado) VALUES (?, ?, NOW(), ?, 'informativo')`,
-            [title, body, postTeacherName]
+            `INSERT INTO comunicados (id, titulo, contenido, fecha, remitente, estado) VALUES (?, ?, ?, NOW(), ?, 'informativo')`,
+            [`COM-${Date.now()}`, title, body, postTeacherName]
           );
           const comunicadoId = (result as any).insertId;
           let studentIds: string[] = [];
@@ -94,12 +94,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (sendTo === 'student') {
             studentIds.push(targetId);
           } else if (sendTo === 'all') { // All students of this teacher
+            // In this case, targetId is the teacherId
             const [studentsResult] = await conn.query<RowDataPacket[]>(
               `SELECT DISTINCT ec.id_estudiante 
                FROM estudiantes_cursos ec
                JOIN cursos c ON ec.id_curso = c.id
                WHERE c.id_instructor = ?`,
-              [teacherId]
+              [targetId]
             );
             studentIds = studentsResult.map(row => row.id_estudiante);
           }
