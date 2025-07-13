@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -10,6 +9,8 @@ import {
   UploadCloud,
   CheckCircle2,
   Loader2,
+  ListTodo,
+  History,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -56,9 +57,10 @@ interface Assignment {
     descripcion: string;
     fecha_entrega: string;
     estado_tarea: 'Pendiente' | 'Entregado' | 'Calificado';
-    curso: string;
+    nombre_curso: string;
     estado_entrega: 'Entregado' | 'Calificado' | 'Observado' | null;
     fecha_entregada: string | null;
+    archivo_url: string | null;
     calificacion: number | null;
     comentario_docente: string | null;
 }
@@ -78,7 +80,8 @@ interface CourseDetailTabsProps {
 
 export function CourseDetailTabs({ courseDetails, announcements, studentId }: CourseDetailTabsProps) {
   const { toast } = useToast();
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [pendingAssignments, setPendingAssignments] = useState<Assignment[]>([]);
+  const [submittedAssignments, setSubmittedAssignments] = useState<Assignment[]>([]);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(true);
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [isUploading, setIsUploading] = useState(false);
@@ -87,12 +90,20 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
     async function fetchAssignments() {
       try {
         setIsLoadingAssignments(true);
-        const response = await fetch(`/api/cursos/${courseDetails.id}/tareas`);
+        const response = await fetch(`/api/estudiantes/${studentId}/tareas`);
         if (!response.ok) {
           throw new Error('No se pudieron cargar las tareas.');
         }
         const data = await response.json();
-        setAssignments(data);
+        
+        // Filter tasks for the current course
+        const courseTasks = {
+            pendientes: data.pendientes.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
+            entregadas: data.entregadas.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
+        }
+
+        setPendingAssignments(courseTasks.pendientes);
+        setSubmittedAssignments(courseTasks.entregadas);
       } catch (error) {
         console.error(error);
         toast({
@@ -105,8 +116,10 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
       }
     }
 
-    fetchAssignments();
-  }, [courseDetails.id, toast]);
+    if(studentId){
+      fetchAssignments();
+    }
+  }, [courseDetails.nombre, studentId, toast]);
   
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -127,6 +140,7 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
             description: `Tu archivo para "${assignmentTitle}" ha sido entregado.`,
             variant: "success",
         });
+        // Here you would typically re-fetch assignments or update the state
     }, 1500);
   };
   
@@ -139,6 +153,72 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
     }
     return <Badge variant="destructive">Pendiente</Badge>;
   };
+
+  const AssignmentCard = ({ task, isPending }: { task: Assignment; isPending: boolean }) => (
+    <Card key={task.id_tarea} className="bg-muted/30">
+        <CardHeader className="pb-4">
+            <div className="flex justify-between items-start">
+                <div>
+                    <CardTitle className="text-lg">{task.titulo}</CardTitle>
+                    <CardDescription>
+                        Fecha de entrega: {format(new Date(task.fecha_entrega), "dd 'de' MMMM 'de' yyyy", { locale: es })}
+                    </CardDescription>
+                </div>
+                {getStatusBadge(task)}
+            </div>
+        </CardHeader>
+        <CardContent>
+            <p className="text-sm text-muted-foreground">{task.descripcion}</p>
+             {task.estado_entrega === 'Calificado' && (
+                <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
+                    <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {task.calificacion}/20</h4>
+                    {task.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {task.comentario_docente}</p>}
+                </div>
+            )}
+            {task.estado_entrega === 'Entregado' && (
+                <div className="mt-4 flex items-center gap-2 text-sm text-foreground p-3 bg-blue-500/10 border border-blue-500/20 rounded-md">
+                    <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                    <span>Entregado: {new Date(task.fecha_entregada!).toLocaleString('es-ES')}</span>
+                </div>
+            )}
+        </CardContent>
+        <CardFooter>
+            {isPending && (
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button>
+                            <UploadCloud className="mr-2 h-4 w-4"/>
+                            Subir Tarea
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent onInteractOutside={(e) => { if(isUploading) e.preventDefault(); }}>
+                        <DialogHeader>
+                            <DialogTitle>Subir: {task.titulo}</DialogTitle>
+                        </DialogHeader>
+                        <div className="py-4 space-y-4">
+                            <p className="text-sm text-muted-foreground">Sube tu archivo para completar la tarea. Formatos aceptados: PDF, DOCX, PNG, JPG.</p>
+                            <div className="grid gap-2">
+                                <Label htmlFor="task-file">Archivo de la tarea</Label>
+                                <div className="flex items-center gap-2">
+                                    <Input id="task-file" type="file" className="hidden" onChange={handleFileChange} disabled={isUploading} />
+                                    <Button asChild variant="outline" disabled={isUploading}>
+                                        <Label htmlFor="task-file" className="cursor-pointer font-normal">Seleccionar archivo</Label>
+                                    </Button>
+                                    <span className="text-sm text-muted-foreground truncate">{fileName}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" onClick={() => handleFileUpload(task.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
+                                {isUploading ? "Subiendo..." : "Entregar Tarea"}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
+        </CardFooter>
+    </Card>
+  );
 
   return (
     <Tabs defaultValue="info" className="w-full">
@@ -192,87 +272,41 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
         </TabsContent>
 
         <TabsContent value="tareas" className="mt-6">
-          <Card className="shadow-lg">
-            <CardHeader>
-              <CardTitle>Tareas y Calificaciones</CardTitle>
-              <CardDescription>Aquí encontrarás tus tareas, fechas de entrega y calificaciones.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isLoadingAssignments ? (
-                <div className="flex justify-center items-center py-10">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            {isLoadingAssignments ? (
+                <div className="flex justify-center items-center py-20">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-              ) : assignments.length > 0 ? (
-                assignments.map(assignment => (
-                    <Card key={assignment.id_tarea} className="bg-muted/30">
-                        <CardHeader className="pb-4">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <CardTitle className="text-lg">{assignment.titulo}</CardTitle>
-                                    <CardDescription>
-                                        Fecha de entrega: {format(new Date(assignment.fecha_entrega), "dd 'de' MMMM 'de' yyyy", { locale: es })}
-                                    </CardDescription>
-                                </div>
-                                {getStatusBadge(assignment)}
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-sm text-muted-foreground">{assignment.descripcion}</p>
-                             {assignment.estado_entrega === 'Calificado' && (
-                                <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
-                                    <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {assignment.calificacion}/20</h4>
-                                    {assignment.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.comentario_docente}</p>}
-                                </div>
+            ) : (
+                <div className="space-y-8">
+                    <div>
+                        <h3 className="text-xl font-semibold mb-4 flex items-center gap-2 text-foreground">
+                            <ListTodo className="h-6 w-6 text-primary"/>
+                            Tareas Pendientes
+                        </h3>
+                        <div className="space-y-4">
+                            {pendingAssignments.length > 0 ? (
+                                pendingAssignments.map(task => <AssignmentCard key={task.id_tarea} task={task} isPending={true} />)
+                            ) : (
+                                <p className="text-center text-muted-foreground py-8">¡Felicidades! No tienes tareas pendientes en este curso.</p>
                             )}
-                            {assignment.estado_entrega === 'Entregado' && (
-                                <div className="mt-4 flex items-center gap-2 text-sm text-foreground p-3 bg-blue-500/10 border border-blue-500/20 rounded-md">
-                                    <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                                    <span>Entregado: {new Date(assignment.fecha_entregada!).toLocaleString('es-ES')}</span>
-                                </div>
+                        </div>
+                    </div>
+                    <Separator />
+                    <div>
+                        <h3 className="text-xl font-semibold mb-4 flex items-center gap-2 text-foreground">
+                            <History className="h-6 w-6 text-primary"/>
+                            Historial de Entregas
+                        </h3>
+                        <div className="space-y-4">
+                            {submittedAssignments.length > 0 ? (
+                                submittedAssignments.map(task => <AssignmentCard key={task.id_tarea} task={task} isPending={false} />)
+                            ) : (
+                                <p className="text-center text-muted-foreground py-8">Aún no has entregado ninguna tarea en este curso.</p>
                             )}
-                        </CardContent>
-                        <CardFooter>
-                            {!assignment.estado_entrega && (
-                                <Dialog>
-                                    <DialogTrigger asChild>
-                                        <Button>
-                                            <UploadCloud className="mr-2 h-4 w-4"/>
-                                            Subir Tarea
-                                        </Button>
-                                    </DialogTrigger>
-                                    <DialogContent onInteractOutside={(e) => { if(isUploading) e.preventDefault(); }}>
-                                        <DialogHeader>
-                                            <DialogTitle>Subir: {assignment.titulo}</DialogTitle>
-                                        </DialogHeader>
-                                        <div className="py-4 space-y-4">
-                                            <p className="text-sm text-muted-foreground">Sube tu archivo para completar la tarea. Formatos aceptados: PDF, DOCX, PNG, JPG.</p>
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="task-file">Archivo de la tarea</Label>
-                                                <div className="flex items-center gap-2">
-                                                    <Input id="task-file" type="file" className="hidden" onChange={handleFileChange} disabled={isUploading} />
-                                                    <Button asChild variant="outline" disabled={isUploading}>
-                                                        <Label htmlFor="task-file" className="cursor-pointer font-normal">Seleccionar archivo</Label>
-                                                    </Button>
-                                                    <span className="text-sm text-muted-foreground truncate">{fileName}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <DialogFooter>
-                                            <Button type="button" onClick={() => handleFileUpload(assignment.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
-                                                {isUploading ? "Subiendo..." : "Entregar Tarea"}
-                                            </Button>
-                                        </DialogFooter>
-                                    </DialogContent>
-                                </Dialog>
-                            )}
-                        </CardFooter>
-                    </Card>
-                ))
-              ) : (
-                <p className="text-center text-muted-foreground py-8">No hay tareas para este curso.</p>
-              )}
-            </CardContent>
-          </Card>
+                        </div>
+                    </div>
+                </div>
+            )}
         </TabsContent>
 
         <TabsContent value="anuncios" className="mt-6">
