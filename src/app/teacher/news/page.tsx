@@ -17,15 +17,14 @@ import {
   Filter, 
   Check,
   ClipboardList,
-  Plus,
   Eye,
   Download,
   Edit,
   Trash2,
-  Loader2,
   Users,
-  User,
   BookOpenText,
+  User,
+  Loader2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -35,7 +34,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { useAuth } from '@/hooks/useAuth';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface TeacherCourse {
     id: string;
@@ -53,44 +62,84 @@ interface StudentForTeacher {
   seccion: string;
 }
 
+interface Notice {
+  id: string;
+  titulo: string;
+  contenido: string;
+  fecha: string;
+  remitente: string;
+  tipo: 'Comunicado General' | 'Anuncio de Curso';
+  estado?: string;
+}
 
 export default function TeacherNewsPage() {
   const { toast } = useToast();
   const { usuario } = useAuth();
   
+  // Form state
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
   const [importance, setImportance] = useState('normal');
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  
+  // Announcements board state
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [isLoadingNotices, setIsLoadingNotices] = useState(true);
 
   // Targeting state
   const [sendTo, setSendTo] = useState('all');
-  const [targetId, setTargetId] = useState(''); // Will hold course or student ID
+  const [targetId, setTargetId] = useState('');
 
   // Data for filters
   const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
   const [studentsOfTeacher, setStudentsOfTeacher] = useState<StudentForTeacher[]>([]);
 
-  // Fetch teacher's courses and students
-    useEffect(() => {
-        async function fetchData(teacherId: string) {
-            try {
-                const [coursesRes, studentsRes] = await Promise.all([
-                    fetch(`/api/maestros/${teacherId}/cursos`),
-                    fetch(`/api/maestros/${teacherId}/estudiantes`),
-                ]);
-                if (coursesRes.ok) setTeacherCourses(await coursesRes.json());
-                if (studentsRes.ok) setStudentsOfTeacher(await studentsRes.json());
-            } catch (error) {
-                console.error("Error fetching teacher data:", error);
-                toast({ title: "Error", description: "No se pudieron cargar los datos del docente.", variant: "destructive" });
-            }
-        }
-        if (usuario?.identificador) {
-            fetchData(usuario.identificador);
-        }
-    }, [usuario, toast]);
+  // Fetch data for filters
+  useEffect(() => {
+    async function fetchData(teacherId: string) {
+      try {
+        const [coursesRes, studentsRes] = await Promise.all([
+          fetch(`/api/maestros/${teacherId}/cursos`),
+          fetch(`/api/maestros/${teacherId}/estudiantes`),
+        ]);
+        if (coursesRes.ok) setTeacherCourses(await coursesRes.json());
+        if (studentsRes.ok) setStudentsOfTeacher(await studentsRes.json());
+      } catch (error) {
+        console.error("Error fetching teacher data:", error);
+        toast({ title: "Error", description: "No se pudieron cargar los datos del docente.", variant: "destructive" });
+      }
+    }
+    if (usuario?.identificador) {
+      fetchData(usuario.identificador);
+    }
+  }, [usuario, toast]);
+
+  // Fetch notices for the board
+  async function fetchNotices() {
+    if (!usuario?.identificador) {
+      setIsLoadingNotices(false);
+      return;
+    }
+    setIsLoadingNotices(true);
+    try {
+      const response = await fetch(`/api/maestros/anuncio?teacherId=${usuario.identificador}`);
+      if (!response.ok) {
+        throw new Error('No se pudieron cargar los anuncios.');
+      }
+      const data = await response.json();
+      setNotices(data);
+    } catch (error) {
+      toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+      setNotices([]);
+    } finally {
+      setIsLoadingNotices(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchNotices();
+  }, [usuario]);
 
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,22 +164,22 @@ export default function TeacherNewsPage() {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!usuario?.identificador) {
-        toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive"});
-        return;
+      toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
+      return;
     }
-     if (sendTo !== 'all' && !targetId) {
-        toast({ title: "Falta destinatario", description: "Por favor, seleccione un curso o estudiante específico.", variant: "destructive"});
-        return;
+    if (sendTo !== 'all' && !targetId) {
+      toast({ title: "Falta destinatario", description: "Por favor, seleccione un curso o estudiante específico.", variant: "destructive" });
+      return;
     }
     
     setIsSubmitting(true);
     
     const payload = {
-        teacherId: usuario.identificador,
-        title,
-        body,
-        sendTo,
-        targetId: sendTo === 'all' ? usuario.identificador : targetId // For 'all', we still need teacherId on backend
+      teacherId: usuario.identificador,
+      title,
+      body,
+      sendTo,
+      targetId: sendTo === 'all' ? usuario.identificador : targetId,
     };
 
     try {
@@ -145,13 +194,13 @@ export default function TeacherNewsPage() {
         throw new Error(errorData.error || "No se pudo enviar el aviso.");
       }
 
-      await new Promise(resolve => setTimeout(resolve, 1500));
       toast({
         title: "Aviso enviado",
         description: "El nuevo aviso ha sido publicado.",
         variant: "success",
       });
       handleReset();
+      await fetchNotices(); // Refresh the announcements board
     } catch (error) {
        toast({
         title: "Error al enviar",
@@ -163,39 +212,11 @@ export default function TeacherNewsPage() {
     }
   };
 
-  const notices = [
-    {
-      id: 1,
-      title: 'Aviso de vacaciones',
-      date: '19 de junio de 2024',
-      body: 'Disfruta tus vacaciones',
-      file: { size: '91 KB', type: 'png' },
-      importance: 'normal',
-    },
-    {
-      id: 2,
-      title: 'Título 2',
-      date: '19 de junio de 2024',
-      body: 'Cuerpo 2',
-      file: { size: '7 KB', type: 'png' },
-      importance: 'alta',
-    },
-    {
-      id: 3,
-      title: 'Título del aviso',
-      date: '19 de junio de 2024',
-      body: 'Cuerpo',
-      file: { size: '474 KB', type: 'png' },
-      importance: 'media',
-    },
-  ];
-
   const importanceColors: { [key: string]: string } = {
     normal: 'bg-green-500',
     media: 'bg-yellow-500',
     alta: 'bg-red-500',
   };
-
 
   return (
     <div className="space-y-6">
@@ -222,7 +243,6 @@ export default function TeacherNewsPage() {
             <form id="create-notice-form" onSubmit={handleSubmit}>
               <CardContent className="pt-6 space-y-6">
                 
-                {/* Send To Section */}
                 <div className="grid gap-3 p-4 border rounded-lg bg-muted/30">
                   <Label className="font-semibold text-foreground">Enviar a:</Label>
                   <RadioGroup value={sendTo} onValueChange={setSendTo} className="flex flex-col sm:flex-row gap-4" disabled={isSubmitting}>
@@ -338,45 +358,49 @@ export default function TeacherNewsPage() {
                 <ClipboardList className="h-5 w-5 text-muted-foreground" />
                 <CardTitle className="text-lg">Tablón de anuncios</CardTitle>
               </div>
-              <Button variant="ghost" size="icon">
-                <Plus className="h-5 w-5" />
-              </Button>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {notices.map((notice) => (
-                  <Card key={notice.id} className="flex flex-col justify-between shadow-md hover:shadow-lg transition-shadow bg-muted/20 rounded-lg">
-                    <CardHeader className="p-4 flex flex-row justify-between items-start">
-                      <div>
-                        <CardTitle className="text-base font-medium text-foreground">{notice.title}</CardTitle>
-                        <CardDescription className="text-xs">{notice.date}</CardDescription>
-                      </div>
-                      <span className={`mt-1 h-3.5 w-3.5 rounded-full ${importanceColors[notice.importance]}`}></span>
-                    </CardHeader>
-                    <CardContent className="px-4 pb-4 flex-grow">
-                      <p className="text-sm text-foreground font-medium">{notice.body}</p>
-                    </CardContent>
-                    <Separator />
-                    <CardFooter className="p-2 flex justify-between items-center">
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Button variant="ghost" size="icon" className="h-7 w-7"><Eye className="h-4 w-4"/></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7"><Download className="h-4 w-4"/></Button>
-                        <span>{`${notice.file.size} (${notice.file.type})`}</span>
-                      </div>
-                      <div className="flex items-center">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600 hover:text-green-700"><Edit className="h-4 w-4"/></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive/80"><Trash2 className="h-4 w-4"/></Button>
-                      </div>
-                    </CardFooter>
-                  </Card>
-                ))}
-              </div>
+              {isLoadingNotices ? (
+                <div className="flex justify-center items-center py-20">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : notices.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {notices.map((notice) => (
+                    <Card key={notice.id} className="flex flex-col justify-between shadow-md hover:shadow-lg transition-shadow bg-muted/20 rounded-lg">
+                      <CardHeader className="p-4">
+                        <CardTitle className="text-base font-medium text-foreground">{notice.titulo}</CardTitle>
+                        <CardDescription className="text-xs">
+                          {format(new Date(notice.fecha), "dd 'de' MMMM, yyyy", { locale: es })}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="px-4 pb-4 flex-grow">
+                        <p className="text-sm text-foreground font-medium">{notice.contenido}</p>
+                      </CardContent>
+                      <Separator />
+                      <CardFooter className="p-2 flex justify-between items-center">
+                        <div className="text-xs text-muted-foreground">{notice.remitente}</div>
+                        <div className="flex items-center">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600 hover:text-green-700"><Edit className="h-4 w-4"/></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive/80"><Trash2 className="h-4 w-4"/></Button>
+                        </div>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                 <div className="text-center py-20 text-muted-foreground">
+                    <p>No has publicado ningún anuncio.</p>
+                </div>
+              )}
             </CardContent>
-            <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
-                <Button variant="outline" size="sm">anterior</Button>
-                <Button variant="default" size="sm">1</Button>
-                <Button variant="outline" size="sm">próximo</Button>
-            </CardFooter>
+            {notices.length > 5 && (
+              <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
+                  <Button variant="outline" size="sm">anterior</Button>
+                  <Button variant="default" size="sm">1</Button>
+                  <Button variant="outline" size="sm">próximo</Button>
+              </CardFooter>
+            )}
           </Card>
         </TabsContent>
       </Tabs>
