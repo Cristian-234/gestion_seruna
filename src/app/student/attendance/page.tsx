@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -9,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from '@/hooks/useAuth';
-import type { Course, AttendanceRecord } from '@/lib/mockData';
 import { useToast } from '@/hooks/use-toast';
 import { AttendanceDoughnutChart, type AttendanceData } from '@/components/dashboard/AttendanceDoughnutChart';
 import type { ChartConfig } from '@/components/ui/chart';
@@ -20,6 +20,19 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 
+interface Course {
+  id: string;
+  nombre: string;
+}
+
+interface AttendanceRecord {
+  id: string;
+  fecha: string;
+  estado: "Presente" | "Ausente" | "Tarde" | "Justificado";
+  id_curso: string;
+  nombre_curso: string;
+}
+
 export default function StudentAttendancePage() {
   const { usuario } = useAuth();
   const { toast } = useToast();
@@ -27,41 +40,71 @@ export default function StudentAttendancePage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
   
   const [selectedCourse, setSelectedCourse] = useState('all');
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
   
-  // MOCK DATA - To be replaced with API call
+  // Fetch available courses for the filter
   useEffect(() => {
-    async function fetchData(studentId: string) {
-      setIsLoading(true);
-      // Simulate API call to get courses
-      const courseResponse = await fetch(`/api/estudiantes/${studentId}/cursos`);
-      if(courseResponse.ok) {
-        const courseData = await courseResponse.json();
-        setCourses(courseData);
+    async function fetchCourses(studentId: string) {
+      if (!studentId) return;
+      try {
+        const courseResponse = await fetch(`/api/estudiantes/${studentId}/cursos`);
+        if(courseResponse.ok) {
+          const courseData = await courseResponse.json();
+          setCourses(courseData);
+        }
+      } catch (error) {
+        console.error("Error fetching courses", error);
       }
-      // TODO: Fetch attendance data from new API endpoint
-      // For now, using mock data is commented out as we'll build the API next
-      // setAttendanceRecords(mockAttendance.filter(att => att.studentId === studentId));
-      setIsLoading(false);
     }
-
-    if(usuario?.identificador) {
-      fetchData(usuario.identificador);
-    } else {
-      setIsLoading(false);
+    if (usuario?.identificador) {
+      fetchCourses(usuario.identificador);
     }
   }, [usuario]);
 
+
+  // Fetch attendance data
+  const fetchAttendance = async () => {
+    if (!usuario?.identificador) {
+        setIsLoading(false);
+        return;
+    }
+    setIsSearching(true);
+    try {
+        const query = new URLSearchParams();
+        if (selectedCourse !== 'all') query.append('courseId', selectedCourse);
+        if (startDate) query.append('startDate', startDate.toISOString().split('T')[0]);
+        if (endDate) query.append('endDate', endDate.toISOString().split('T')[0]);
+
+        const response = await fetch(`/api/estudiantes/${usuario.identificador}/asistencia?${query.toString()}`);
+        if (!response.ok) {
+            throw new Error('No se pudo cargar la asistencia.');
+        }
+        const data = await response.json();
+        setAttendanceRecords(data);
+    } catch (error) {
+        toast({
+            title: "Error de Búsqueda",
+            description: "No se pudieron obtener los registros de asistencia.",
+            variant: "destructive"
+        });
+        setAttendanceRecords([]);
+    } finally {
+        setIsLoading(false);
+        setIsSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    // Initial fetch
+    fetchAttendance();
+  }, [usuario]);
+
   const handleSearch = () => {
-    toast({
-      title: 'Búsqueda de Asistencia',
-      description: 'Esta funcionalidad se conectará a la base de datos próximamente.',
-      variant: 'info'
-    });
-    // Placeholder for actual API call
+    fetchAttendance();
   };
 
   const attendanceStats: AttendanceData[] = useMemo(() => {
@@ -73,7 +116,7 @@ export default function StudentAttendancePage() {
     ];
     
     const stats = attendanceRecords.reduce((acc, record) => {
-      const statusKey = record.status.toLowerCase();
+      const statusKey = record.estado.toLowerCase();
       acc[statusKey] = (acc[statusKey] || 0) + 1;
       return acc;
     }, {} as { [key: string]: number });
@@ -122,7 +165,7 @@ export default function StudentAttendancePage() {
         <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
             <div className="grid gap-2 lg:col-span-1">
                 <Label htmlFor="course-select">Curso</Label>
-                <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={isSearching}>
                     <SelectTrigger id="course-select" className="bg-card">
                         <SelectValue placeholder="Seleccionar curso" />
                     </SelectTrigger>
@@ -146,6 +189,7 @@ export default function StudentAttendancePage() {
                               "w-full justify-start text-left font-normal h-10 bg-card",
                               !startDate && "text-muted-foreground"
                           )}
+                           disabled={isSearching}
                       >
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {startDate ? format(startDate, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
@@ -174,6 +218,7 @@ export default function StudentAttendancePage() {
                               "w-full justify-start text-left font-normal h-10 bg-card",
                               !endDate && "text-muted-foreground"
                           )}
+                           disabled={isSearching}
                       >
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {endDate ? format(endDate, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
@@ -191,8 +236,8 @@ export default function StudentAttendancePage() {
               </Popover>
             </div>
 
-            <Button onClick={handleSearch} className="h-10 w-full lg:w-auto">
-                <Search className="mr-2 h-4 w-4"/>
+            <Button onClick={handleSearch} className="h-10 w-full lg:w-auto" disabled={isSearching}>
+                {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4"/>}
                 Buscar
             </Button>
         </CardContent>
@@ -240,9 +285,9 @@ export default function StudentAttendancePage() {
                     {attendanceRecords.length > 0 ? (
                         attendanceRecords.map(record => (
                             <TableRow key={record.id}>
-                                <TableCell>{format(new Date(record.date), "dd 'de' MMM, yyyy", {locale: es})}</TableCell>
-                                <TableCell>{record.courseName}</TableCell>
-                                <TableCell className="text-right">{getStatusBadge(record.status)}</TableCell>
+                                <TableCell>{format(new Date(record.fecha), "dd 'de' MMMM, yyyy", {locale: es})}</TableCell>
+                                <TableCell>{record.nombre_curso}</TableCell>
+                                <TableCell className="text-right">{getStatusBadge(record.estado)}</TableCell>
                             </TableRow>
                         ))
                     ) : (
@@ -250,7 +295,7 @@ export default function StudentAttendancePage() {
                             <TableCell colSpan={3} className="text-center h-24">
                                 <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                                     <Database className="h-8 w-8" />
-                                    <span>No hay registros de asistencia.</span>
+                                    <span>No hay registros de asistencia para los filtros seleccionados.</span>
                                 </div>
                             </TableCell>
                         </TableRow>
@@ -258,7 +303,7 @@ export default function StudentAttendancePage() {
                 </TableBody>
             </Table>
           </CardContent>
-          {attendanceRecords.length > 0 && (
+          {attendanceRecords.length > 5 && (
             <CardFooter className="flex justify-end pt-4 border-t">
               <Button variant="outline">Ver más</Button>
             </CardFooter>
