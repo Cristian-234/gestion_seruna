@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -84,64 +85,104 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
   const [submittedAssignments, setSubmittedAssignments] = useState<Assignment[]>([]);
   const [isLoadingAssignments, setIsLoadingAssignments] = useState(true);
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
+  const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
+
+  async function fetchAssignments() {
+    try {
+      setIsLoadingAssignments(true);
+      const response = await fetch(`/api/estudiantes/${studentId}/tareas`);
+      if (!response.ok) {
+        throw new Error('No se pudieron cargar las tareas.');
+      }
+      const data = await response.json();
+      
+      const courseTasks = {
+          pendientes: data.pendientes.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
+          entregadas: data.entregadas.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
+      }
+
+      setPendingAssignments(courseTasks.pendientes);
+      setSubmittedAssignments(courseTasks.entregadas);
+    } catch (error) {
+      console.error(error);
+      toast({
+        title: "Error",
+        description: "No se pudieron cargar las tareas.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingAssignments(false);
+    }
+  }
 
   useEffect(() => {
-    async function fetchAssignments() {
-      try {
-        setIsLoadingAssignments(true);
-        const response = await fetch(`/api/estudiantes/${studentId}/tareas`);
-        if (!response.ok) {
-          throw new Error('No se pudieron cargar las tareas.');
-        }
-        const data = await response.json();
-        
-        // Filter tasks for the current course
-        const courseTasks = {
-            pendientes: data.pendientes.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
-            entregadas: data.entregadas.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
-        }
-
-        setPendingAssignments(courseTasks.pendientes);
-        setSubmittedAssignments(courseTasks.entregadas);
-      } catch (error) {
-        console.error(error);
-        toast({
-          title: "Error",
-          description: "No se pudieron cargar las tareas.",
-          variant: "destructive",
-        });
-      } finally {
-        setIsLoadingAssignments(false);
-      }
-    }
-
     if(studentId){
       fetchAssignments();
     }
-  }, [courseDetails.nombre, studentId, toast]);
+  }, [courseDetails.nombre, studentId]);
   
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files.length > 0) {
+      setFile(event.target.files[0]);
       setFileName(event.target.files[0].name);
     } else {
+      setFile(null);
       setFileName('Ningún archivo seleccionado');
     }
   };
 
-  const handleFileUpload = (assignmentTitle: string) => {
+  const handleFileUpload = async (taskId: string, taskTitle: string) => {
+    if (!file) {
+      toast({ title: "Sin archivo", description: "Por favor, seleccione un archivo para subir.", variant: "destructive" });
+      return;
+    }
+
     setIsUploading(true);
-    setTimeout(() => {
-        setIsUploading(false);
-        setFileName('Ningún archivo seleccionado');
-        toast({
-            title: "Tarea Subida",
-            description: `Tu archivo para "${assignmentTitle}" ha sido entregado.`,
-            variant: "success",
-        });
-        // Here you would typically re-fetch assignments or update the state
-    }, 1500);
+    
+    try {
+      // En una aplicación real, aquí subirías el archivo a un servicio de almacenamiento (S3, Firebase Storage, etc.)
+      // y obtendrías la URL. Para esta simulación, solo usamos el nombre del archivo.
+      const simulatedFileUrl = `/uploads/${studentId}/${file.name}`;
+
+      const response = await fetch('/api/entregas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id_tarea: taskId,
+          id_estudiante: studentId,
+          archivo_url: simulatedFileUrl,
+          comentario_estudiante: "Entrega del estudiante."
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Error al entregar la tarea.');
+      }
+      
+      toast({
+        title: "Tarea Subida",
+        description: `Tu archivo para "${taskTitle}" ha sido entregado.`,
+        variant: "success",
+      });
+      
+      await fetchAssignments(); // Recargar las tareas para reflejar el cambio de estado
+      setIsSubmitModalOpen(false);
+
+    } catch (error) {
+       toast({
+        title: "Error al Entregar",
+        description: error instanceof Error ? error.message : "No se pudo entregar la tarea.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      setFileName('Ningún archivo seleccionado');
+      setFile(null);
+    }
   };
   
   const getStatusBadge = (task: Assignment) => {
@@ -184,7 +225,7 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
         </CardContent>
         <CardFooter>
             {isPending && (
-                <Dialog>
+                <Dialog open={isSubmitModalOpen} onOpenChange={setIsSubmitModalOpen}>
                     <DialogTrigger asChild>
                         <Button>
                             <UploadCloud className="mr-2 h-4 w-4"/>
@@ -209,7 +250,8 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
                             </div>
                         </div>
                         <DialogFooter>
-                            <Button type="button" onClick={() => handleFileUpload(task.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
+                            <Button type="button" onClick={() => handleFileUpload(task.id_tarea, task.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
+                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
                                 {isUploading ? "Subiendo..." : "Entregar Tarea"}
                             </Button>
                         </DialogFooter>
