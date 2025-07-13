@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,9 +6,11 @@ import { CalendarClock, Loader2 } from "lucide-react";
 import { StudentScheduleView } from "@/components/calendar/StudentScheduleView";
 import { useAuth } from '@/hooks/useAuth';
 import type { ScheduleData } from '@/components/calendar/StudentScheduleView';
+import { useToast } from '@/hooks/use-toast';
 
 export default function StudentSchedulePage() {
     const { usuario } = useAuth();
+    const { toast } = useToast();
     const [scheduleData, setScheduleData] = useState<ScheduleData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -21,7 +22,7 @@ export default function StudentSchedulePage() {
             }
             try {
                 setIsLoading(true);
-                const response = await fetch(`/api/horario/${studentId}`);
+                const response = await fetch(`/api/estudiantes/${studentId}/horario`);
                 if (!response.ok) {
                     throw new Error('No se pudo cargar el horario.');
                 }
@@ -29,6 +30,11 @@ export default function StudentSchedulePage() {
                 setScheduleData(data);
             } catch (error) {
                 console.error(error);
+                toast({
+                  title: "Error al Cargar",
+                  description: "No se pudo obtener tu horario desde el servidor.",
+                  variant: "destructive",
+                });
                 setScheduleData({ lunes: [], martes: [], miercoles: [], jueves: [], viernes: [] }); // Set empty schedule on error
             } finally {
                 setIsLoading(false);
@@ -41,7 +47,7 @@ export default function StudentSchedulePage() {
           setIsLoading(false);
         }
 
-    }, [usuario]);
+    }, [usuario, toast]);
 
 
   return (
