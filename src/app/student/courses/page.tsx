@@ -16,7 +16,7 @@ interface EnrolledCourse {
   progreso: number;
   descripcion: string;
   instructor: string;
-  instructor_avatar: string;
+  avatar_instructor: string;
 }
 
 async function getEnrolledCourses(studentId: string): Promise<EnrolledCourse[]> {
@@ -24,7 +24,7 @@ async function getEnrolledCourses(studentId: string): Promise<EnrolledCourse[]> 
   const conn = await getConnection();
   try {
     const [rows] = await conn.query(
-      `SELECT c.id, c.nombre, c.descripcion, c.instructor, c.instructor_avatar, ec.progreso 
+      `SELECT c.id, c.nombre, c.descripcion, c.instructor, c.avatar_instructor, ec.progreso 
        FROM estudiantes_cursos ec 
        JOIN cursos c ON c.id = ec.id_curso 
        WHERE ec.id_estudiante = ?`,
@@ -64,7 +64,7 @@ export default async function StudentCoursesPage() {
                     <CardTitle className="text-primary text-xl group-hover:underline">{course.nombre}</CardTitle>
                     <CardDescription className="flex items-center gap-2 pt-2">
                        <Avatar className="h-6 w-6">
-                        <AvatarImage src={course.instructor_avatar} alt={course.instructor} data-ai-hint="teacher avatar" />
+                        <AvatarImage src={course.avatar_instructor} alt={course.instructor} data-ai-hint="teacher avatar" />
                         <AvatarFallback>{course.instructor?.substring(0,1) ?? '?'}</AvatarFallback>
                       </Avatar>
                       {course.instructor}

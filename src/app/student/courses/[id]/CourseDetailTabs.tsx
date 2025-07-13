@@ -42,8 +42,9 @@ interface CourseDetails {
   descripcion: string;
   horario: string;
   instructor: string;
+  avatar_instructor: string; // Corrected field
   departamento: string;
-  plan_de_estudios_url: string;
+  url_plan_estudios: string;
 }
 
 interface Assignment {
@@ -143,13 +144,13 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                       <span>{courseDetails.departamento}</span>
                   </div>
               </div>
-              {courseDetails.plan_de_estudios_url && (
+              {courseDetails.url_plan_estudios && (
                 <>
                   <Separator />
                   <div>
                     <h4 className="font-semibold text-foreground mb-3">Plan de Estudio</h4>
                     <Button asChild>
-                      <Link href={courseDetails.plan_de_estudios_url} target="_blank" download>
+                      <Link href={courseDetails.url_plan_estudios} target="_blank" download>
                         <FileDown className="mr-2 h-4 w-4" />
                         Descargar Plan de Estudio
                       </Link>

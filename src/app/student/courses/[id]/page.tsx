@@ -3,19 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   BookOpenText,
-  UserCircle,
-  Clock,
-  FileDown,
 } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { getConnection } from '@/lib/db';
 import { CourseDetailTabs } from './CourseDetailTabs';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -27,8 +17,9 @@ interface CourseDetails {
   descripcion: string;
   horario: string;
   instructor: string;
+  avatar_instructor: string; // Corrected field name
   departamento: string;
-  plan_de_estudios_url: string;
+  url_plan_estudios: string;
 }
 
 interface Assignment {
