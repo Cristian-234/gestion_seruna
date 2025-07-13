@@ -25,7 +25,7 @@ import {
   Loader2,
   Users,
   User,
-  Users2,
+  BookOpenText,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -35,14 +35,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { mockCourses, mockStudents } from '@/lib/mockData';
+import { useAuth } from '@/hooks/useAuth';
 
-// Simula el ID del docente que ha iniciado sesión
-const LOGGED_IN_TEACHER_ID = "T1749005331";
+interface TeacherCourse {
+    id: string;
+    nombre: string;
+    nivel: 'Primaria' | 'Secundaria';
+    grado: number;
+    seccion?: string;
+}
+
+interface StudentForTeacher {
+  id: string;
+  nombre: string;
+  nivel: string;
+  grado: number;
+  seccion: string;
+}
 
 
 export default function TeacherNewsPage() {
   const { toast } = useToast();
+  const { usuario } = useAuth();
+  
   const [importance, setImportance] = useState('normal');
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,59 +66,31 @@ export default function TeacherNewsPage() {
 
   // Targeting state
   const [sendTo, setSendTo] = useState('all');
-  // for sending to a specific student
-  const [selectedClassForStudent, setSelectedClassForStudent] = useState('');
-  const [selectedSectionForStudent, setSelectedSectionForStudent] = useState('');
-  const [selectedStudentId, setSelectedStudentId] = useState('');
-  // for sending to a specific class
-  const [selectedClassId, setSelectedClassId] = useState('');
-  const [selectedSection, setSelectedSection] = useState('');
+  const [targetId, setTargetId] = useState(''); // Will hold course or student ID
 
-  // Get data for the logged in teacher
-  const teacherCourses = useMemo(() => {
-    return mockCourses.filter(course => course.instructorId === LOGGED_IN_TEACHER_ID);
-  }, []);
+  // Data for filters
+  const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
+  const [studentsOfTeacher, setStudentsOfTeacher] = useState<StudentForTeacher[]>([]);
 
-  const studentsOfTeacher = useMemo(() => {
-    const teacherCourseIds = new Set(teacherCourses.map(c => c.id));
-    const studentSet = new Set();
-    mockStudents.forEach(student => {
-        if (student.courses.some(course => teacherCourseIds.has(course.id))) {
-            studentSet.add(student);
+  // Fetch teacher's courses and students
+    useEffect(() => {
+        async function fetchData(teacherId: string) {
+            try {
+                const [coursesRes, studentsRes] = await Promise.all([
+                    fetch(`/api/maestros/${teacherId}/cursos`),
+                    fetch(`/api/maestros/${teacherId}/estudiantes`),
+                ]);
+                if (coursesRes.ok) setTeacherCourses(await coursesRes.json());
+                if (studentsRes.ok) setStudentsOfTeacher(await studentsRes.json());
+            } catch (error) {
+                console.error("Error fetching teacher data:", error);
+                toast({ title: "Error", description: "No se pudieron cargar los datos del docente.", variant: "destructive" });
+            }
         }
-    });
-    return Array.from(studentSet) as typeof mockStudents;
-  }, [teacherCourses]);
-
-  const availableClasses = useMemo(() => {
-    const classSet = new Set(teacherCourses.map(c => c.classId || ''));
-    return Array.from(classSet).filter(Boolean);
-  }, [teacherCourses]);
-  
-  const filteredStudentsForSelection = useMemo(() => {
-    if (sendTo !== 'student' || !selectedClassForStudent || !selectedSectionForStudent) {
-      return [];
-    }
-    return studentsOfTeacher.filter(student => 
-      student.classId === selectedClassForStudent && 
-      student.section === selectedSectionForStudent
-    );
-  }, [studentsOfTeacher, selectedClassForStudent, selectedSectionForStudent, sendTo]);
-
-  // Effect to reset filters when 'sendTo' changes
-  useEffect(() => {
-    setSelectedClassId('');
-    setSelectedSection('');
-    setSelectedClassForStudent('');
-    setSelectedSectionForStudent('');
-    setSelectedStudentId('');
-  }, [sendTo]);
-
-  const classDisplayMapping: { [key: string]: string } = {
-      "5-sec": "5º de Secundaria",
-      "3-sec": "3º de Secundaria",
-      "4-sec": "4º de Secundaria",
-  };
+        if (usuario?.identificador) {
+            fetchData(usuario.identificador);
+        }
+    }, [usuario, toast]);
 
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,34 +107,44 @@ export default function TeacherNewsPage() {
     setImportance('normal');
     setFileName('Ningún archivo seleccionado');
     setSendTo('all');
-    setSelectedStudentId('');
-    setSelectedClassId('');
-    setSelectedSection('');
-    setSelectedClassForStudent('');
-    setSelectedSectionForStudent('');
+    setTargetId('');
     const form = document.getElementById('create-notice-form') as HTMLFormElement;
     if (form) form.reset();
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!usuario?.identificador) {
+        toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive"});
+        return;
+    }
+     if (sendTo !== 'all' && !targetId) {
+        toast({ title: "Falta destinatario", description: "Por favor, seleccione un curso o estudiante específico.", variant: "destructive"});
+        return;
+    }
+    
     setIsSubmitting(true);
     
-    // Log data for backend
-    console.log({
+    const payload = {
+        teacherId: usuario.identificador,
         title,
         body,
-        importance,
-        fileName,
         sendTo,
-        selectedStudentId,
-        selectedClassId,
-        selectedSection,
-        selectedClassForStudent,
-        selectedSectionForStudent,
-    });
+        targetId: sendTo === 'all' ? usuario.identificador : targetId // For 'all', we still need teacherId on backend
+    };
 
     try {
+      const response = await fetch('/api/maestros/anuncio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "No se pudo enviar el aviso.");
+      }
+
       await new Promise(resolve => setTimeout(resolve, 1500));
       toast({
         title: "Aviso enviado",
@@ -158,7 +155,7 @@ export default function TeacherNewsPage() {
     } catch (error) {
        toast({
         title: "Error al enviar",
-        description: "No se pudo enviar el aviso. Por favor, intente de nuevo.",
+        description: (error as Error).message,
         variant: "destructive",
       });
     } finally {
@@ -231,57 +228,29 @@ export default function TeacherNewsPage() {
                   <RadioGroup value={sendTo} onValueChange={setSendTo} className="flex flex-col sm:flex-row gap-4" disabled={isSubmitting}>
                       <div className="flex items-center space-x-2">
                           <RadioGroupItem value="all" id="send-to-all" />
-                          <Label htmlFor="send-to-all" className="flex items-center gap-2"><Users className="h-4 w-4" /> Todos</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="student" id="send-to-student" />
-                          <Label htmlFor="send-to-student" className="flex items-center gap-2"><User className="h-4 w-4" /> Alumno específico</Label>
+                          <Label htmlFor="send-to-all" className="flex items-center gap-2"><Users className="h-4 w-4" /> Todos mis estudiantes</Label>
                       </div>
                       <div className="flex items-center space-x-2">
                           <RadioGroupItem value="class" id="send-to-class" />
-                          <Label htmlFor="send-to-class" className="flex items-center gap-2"><Users2 className="h-4 w-4" /> Clase específica</Label>
+                          <Label htmlFor="send-to-class" className="flex items-center gap-2"><BookOpenText className="h-4 w-4" /> Curso específico</Label>
+                      </div>
+                       <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="student" id="send-to-student" />
+                          <Label htmlFor="send-to-student" className="flex items-center gap-2"><User className="h-4 w-4" /> Alumno específico</Label>
                       </div>
                   </RadioGroup>
 
                   {sendTo === 'student' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 animate-fade-in">
-                        <div className="grid gap-2">
-                            <Label htmlFor="class-for-student-select">Seleccionar Grado</Label>
-                            <Select onValueChange={(value) => {
-                                setSelectedClassForStudent(value);
-                                setSelectedStudentId('');
-                            }} value={selectedClassForStudent} disabled={isSubmitting}>
-                                <SelectTrigger id="class-for-student-select"><SelectValue placeholder="-- Grado --" /></SelectTrigger>
-                                <SelectContent>
-                                    {availableClasses.map(classId => (
-                                        <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="section-for-student-select">Seleccionar Sección</Label>
-                            <Select onValueChange={(value) => {
-                                setSelectedSectionForStudent(value);
-                                setSelectedStudentId('');
-                            }} value={selectedSectionForStudent} disabled={isSubmitting}>
-                                <SelectTrigger id="section-for-student-select"><SelectValue placeholder="-- Sección --" /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="A">A</SelectItem>
-                                    <SelectItem value="B">B</SelectItem>
-                                    <SelectItem value="C">C</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
+                       <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="student-select">Seleccionar Estudiante</Label>
-                            <Select onValueChange={setSelectedStudentId} value={selectedStudentId} disabled={isSubmitting || !selectedClassForStudent || !selectedSectionForStudent}>
+                            <Select onValueChange={setTargetId} disabled={isSubmitting}>
                                 <SelectTrigger id="student-select">
-                                    <SelectValue placeholder={!selectedClassForStudent || !selectedSectionForStudent ? "Primero seleccione grado y sección" : "-- Seleccionar Estudiante --"} />
+                                    <SelectValue placeholder="-- Seleccionar Estudiante --" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {filteredStudentsForSelection.map(student => (
-                                        <SelectItem key={student.id} value={student.id}>{student.name}</SelectItem>
+                                    {studentsOfTeacher.map(student => (
+                                        <SelectItem key={student.id} value={student.id}>{student.nombre} ({student.nivel} {student.grado}º {student.seccion})</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
@@ -290,26 +259,15 @@ export default function TeacherNewsPage() {
                   )}
 
                   {sendTo === 'class' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 animate-fade-in">
+                    <div className="grid grid-cols-1 pt-2 animate-fade-in">
                        <div className="grid gap-2">
-                        <Label htmlFor="class-select">Seleccionar Grado</Label>
-                        <Select onValueChange={setSelectedClassId} disabled={isSubmitting}>
-                          <SelectTrigger id="class-select"><SelectValue placeholder="-- Seleccionar Grado --" /></SelectTrigger>
+                        <Label htmlFor="class-select">Seleccionar Curso</Label>
+                        <Select onValueChange={setTargetId} disabled={isSubmitting}>
+                          <SelectTrigger id="class-select"><SelectValue placeholder="-- Seleccionar Curso --" /></SelectTrigger>
                           <SelectContent>
-                            {availableClasses.map(classId => (
-                                <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
+                            {teacherCourses.map(course => (
+                                <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
                             ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                       <div className="grid gap-2">
-                        <Label htmlFor="section-select">Seleccionar Sección</Label>
-                        <Select onValueChange={setSelectedSection} disabled={isSubmitting}>
-                          <SelectTrigger id="section-select"><SelectValue placeholder="-- Seleccionar Sección --" /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="A">A</SelectItem>
-                            <SelectItem value="B">B</SelectItem>
-                            <SelectItem value="C">C</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -366,7 +324,7 @@ export default function TeacherNewsPage() {
                 <Button variant="outline" type="button" onClick={handleReset} disabled={isSubmitting}>Reiniciar</Button>
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isSubmitting ? 'Enviando...' : 'Correo'}
+                  {isSubmitting ? 'Enviando...' : 'Enviar Anuncio'}
                 </Button>
               </CardFooter>
             </form>
