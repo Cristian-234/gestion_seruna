@@ -35,20 +35,20 @@ import { mockTeachers, type Teacher, mockCourses } from '@/lib/mockData';
 import { useToast } from '@/hooks/use-toast';
 
 const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' },
-  { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' },
-  { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' },
-  { value: '6-pri', label: '6º de Primaria' },
+  { value: '1', label: '1º de Primaria' },
+  { value: '2', label: '2º de Primaria' },
+  { value: '3', label: '3º de Primaria' },
+  { value: '4', label: '4º de Primaria' },
+  { value: '5', label: '5º de Primaria' },
+  { value: '6', label: '6º de Primaria' },
 ];
 
 const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' },
-  { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
+  { value: '1', label: '1º de Secundaria' },
+  { value: '2', label: '2º de Secundaria' },
+  { value: '3', label: '3º de Secundaria' },
+  { value: '4', label: '4º de Secundaria' },
+  { value: '5', label: '5º de Secundaria' },
 ];
 
 
@@ -131,13 +131,12 @@ export default function TeachersPage() {
     setCurrentTeacherId(teacher.id);
   
     const course = mockCourses.find(c => c.name === teacher.relatedSubject);
-    const level = course ? course.level : '';
   
     setFirstName(teacher.firstName);
     setLastName(teacher.lastName);
-    setTeacherLevel(level);
-    setTeacherGrade(teacher.class || '');
-    setTeacherSection(teacher.section || '');
+    setTeacherLevel(course?.level || '');
+    setTeacherGrade(String(course?.grade || ''));
+    setTeacherSection(course?.seccion || '');
     setTeacherCourse(course ? course.id : '');
     setGender(teacher.gender || '');
     setDob(teacher.dob || '');
@@ -160,7 +159,7 @@ export default function TeachersPage() {
       firstName,
       lastName,
       avatarUrl: "https://placehold.co/40x40.png",
-      class: teacherGrade,
+      class: teacherGrade, // Assuming this maps to grade now
       section: teacherSection,
       relatedSubject: courseName,
       gender,
@@ -225,6 +224,15 @@ export default function TeachersPage() {
   const filteredTeachersForStatusModal = teachers.filter(t => 
     `${t.firstName} ${t.lastName}`.toLowerCase().includes(statusSearchTerm.toLowerCase())
   );
+  
+  const availableCourses = useMemo(() => {
+    return mockCourses.filter(course => {
+        const levelMatch = teacherLevel ? course.level === teacherLevel : true;
+        const gradeMatch = teacherGrade ? String(course.grade) === teacherGrade : true;
+        return levelMatch && gradeMatch;
+    });
+}, [teacherLevel, teacherGrade]);
+
 
   return (
     <div className="space-y-6">
@@ -534,7 +542,7 @@ export default function TeachersPage() {
                     <Select onValueChange={setTeacherCourse} value={teacherCourse} disabled={!teacherGrade}>
                       <SelectTrigger><SelectValue placeholder={!teacherGrade ? "Seleccione grado" : "-- Curso --"}/></SelectTrigger>
                       <SelectContent>
-                        {mockCourses.filter(c => c.classId === teacherGrade).map(c => (
+                        {availableCourses.map(c => (
                           <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                         ))}
                       </SelectContent>

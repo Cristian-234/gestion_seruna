@@ -64,16 +64,10 @@ export default function TeacherQualificationsPage() {
   }, []);
 
   const availableClasses = useMemo(() => {
-    const classSet = new Set(teacherCourses.map(c => c.classId || ''));
-    return Array.from(classSet).filter(Boolean);
+    return Array.from(new Set(teacherCourses.map(c => `${c.nivel} - ${c.grade}º`)));
   }, [teacherCourses]);
 
-  const classDisplayMapping: { [key: string]: string } = {
-      "5-sec": "5º de Secundaria",
-      "3-sec": "3º de Secundaria",
-      "4-sec": "4º de Secundaria",
-  };
-  
+
   const studentsOfTeacher = useMemo(() => {
       const studentSet = new Set<Student>();
       const teacherCourseIds = teacherCourses.map(c => c.id);
@@ -85,10 +79,14 @@ export default function TeacherQualificationsPage() {
       return Array.from(studentSet);
   }, [teacherCourses]);
 
-  const handleContinue = (filters: { class: string, section: string, course: string }) => {
+  const handleContinue = (filters: { classInfo: string, section: string, course: string }) => {
     let students = studentsOfTeacher;
-    if (filters.class) {
-      students = students.filter(s => s.classId === filters.class);
+
+    const [level, grade] = filters.classInfo.split(' - ');
+    const gradeNum = grade?.replace('º', '');
+
+    if (level && gradeNum) {
+      students = students.filter(s => s.gradeLevel.includes(level) && s.gradeLevel.includes(gradeNum));
     }
     if (filters.section) {
       students = students.filter(s => s.section === filters.section);
@@ -130,16 +128,16 @@ export default function TeacherQualificationsPage() {
   };
 
   const UploadDialog = () => {
-    const [selectedClass, setSelectedClass] = useState('');
+    const [selectedClassInfo, setSelectedClassInfo] = useState('');
     const [selectedSection, setSelectedSection] = useState('');
     const [selectedCourse, setSelectedCourse] = useState('');
 
     const onContinue = () => {
-        if (!selectedClass || !selectedSection || !selectedCourse) {
+        if (!selectedClassInfo || !selectedSection || !selectedCourse) {
             toast({ title: "Faltan filtros", description: "Por favor, seleccione grado, sección y curso.", variant: "destructive" });
             return;
         }
-        handleContinue({class: selectedClass, section: selectedSection, course: selectedCourse});
+        handleContinue({classInfo: selectedClassInfo, section: selectedSection, course: selectedCourse});
     }
 
     return (
@@ -155,13 +153,13 @@ export default function TeacherQualificationsPage() {
             <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
                 <Label htmlFor="class-select">Grado</Label>
-                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                <Select value={selectedClassInfo} onValueChange={setSelectedClassInfo}>
                 <SelectTrigger id="class-select">
                     <SelectValue placeholder="Grado"/>
                 </SelectTrigger>
                 <SelectContent>
-                    {availableClasses.map(classId => (
-                        <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
+                    {availableClasses.map(classInfo => (
+                        <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
                     ))}
                 </SelectContent>
                 </Select>
@@ -340,8 +338,8 @@ export default function TeacherQualificationsPage() {
                         <SelectValue placeholder="Grado" />
                       </SelectTrigger>
                       <SelectContent>
-                        {availableClasses.map(classId => (
-                            <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
+                        {availableClasses.map(classInfo => (
+                            <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

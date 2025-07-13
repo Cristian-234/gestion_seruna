@@ -22,7 +22,7 @@ const courseFormSchema = z.object({
   name: z.string().min(3, "El nombre del curso es obligatorio."),
   description: z.string().optional(),
   level: z.string({ required_error: "Debe seleccionar un nivel." }).min(1, "Debe seleccionar un nivel."),
-  gradeId: z.string({ required_error: "Debe seleccionar un grado." }).min(1, "Debe seleccionar un grado."),
+  grade: z.string({ required_error: "Debe seleccionar un grado." }).min(1, "Debe seleccionar un grado."),
   section: z.string({ required_error: "Debe seleccionar una sección." }).min(1, "Debe seleccionar una sección."),
   instructorId: z.string({ required_error: "Debe seleccionar un instructor." }).min(1, "Debe seleccionar un instructor."),
   department: z.string().min(3, "El departamento es obligatorio."),
@@ -32,20 +32,20 @@ const courseFormSchema = z.object({
 type CourseFormValues = z.infer<typeof courseFormSchema>;
 
 const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' },
-  { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' },
-  { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' },
-  { value: '6-pri', label: '6º de Primaria' },
+  { value: '1', label: '1º de Primaria' },
+  { value: '2', label: '2º de Primaria' },
+  { value: '3', label: '3º de Primaria' },
+  { value: '4', label: '4º de Primaria' },
+  { value: '5', label: '5º de Primaria' },
+  { value: '6', label: '6º de Primaria' },
 ];
 
 const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' },
-  { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
+  { value: '1', label: '1º de Secundaria' },
+  { value: '2', label: '2º de Secundaria' },
+  { value: '3', label: '3º de Secundaria' },
+  { value: '4', label: '4º de Secundaria' },
+  { value: '5', label: '5º de Secundaria' },
 ];
 
 export default function NewCoursePage() {
@@ -59,7 +59,7 @@ export default function NewCoursePage() {
       name: "",
       description: "",
       level: "",
-      gradeId: "",
+      grade: "",
       section: "",
       instructorId: "",
       department: "",
@@ -130,7 +130,7 @@ export default function NewCoursePage() {
                         <FormLabel>Nivel Educativo</FormLabel>
                         <Select onValueChange={(value) => {
                             field.onChange(value);
-                            form.resetField('gradeId');
+                            form.resetField('grade');
                         }} value={field.value}>
                             <FormControl><SelectTrigger><SelectValue placeholder="-- Seleccionar Nivel --" /></SelectTrigger></FormControl>
                             <SelectContent>
@@ -141,7 +141,7 @@ export default function NewCoursePage() {
                         <FormMessage />
                     </FormItem>
                 )} />
-                <FormField control={form.control} name="gradeId" render={({ field }) => (
+                <FormField control={form.control} name="grade" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Grado</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value} disabled={!selectedLevel}>

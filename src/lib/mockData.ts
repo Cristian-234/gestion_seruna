@@ -18,13 +18,16 @@ export interface Student {
   // Fields to match the form
   dob?: string; // "YYYY-MM-DD"
   gender?: 'masculino' | 'femenino' | 'otro';
-  classId?: string; // "3-sec"
   section?: string; // "A"
   department?: string;
   city?: string;
   guardianEmail?: string;
   guardianAddress?: string;
   guardianDob?: string;
+  
+  // New fields from DB schema
+  nivel?: 'Primaria' | 'Secundaria';
+  grado?: number;
 }
 
 export interface Course {
@@ -37,9 +40,10 @@ export interface Course {
   instructorId?: string;
   instructorAvatar?: string;
   department: string;
-  level: "Primaria" | "Secundaria" | "Ambos";
+  level: "Primaria" | "Secundaria";
+  grade: number;
+  seccion: string;
   syllabusUrl?: string;
-  classId?: string;
 }
 
 export interface AttendanceRecord {
@@ -184,7 +188,8 @@ export const mockStudents: Student[] = [
     guardianContact: "912345678",
     dob: "2008-04-10",
     gender: "femenino",
-    classId: "3-sec",
+    nivel: 'Secundaria',
+    grado: 3,
     section: "A",
     department: "Lima",
     city: "Lima",
@@ -211,7 +216,8 @@ export const mockStudents: Student[] = [
     guardianContact: "912345677",
     dob: "2007-08-22",
     gender: "masculino",
-    classId: "4-sec",
+    nivel: 'Secundaria',
+    grado: 4,
     section: "B",
     department: "Lima",
     city: "Lima",
@@ -238,7 +244,8 @@ export const mockStudents: Student[] = [
     guardianContact: "912345676",
     dob: "2006-11-05",
     gender: "femenino",
-    classId: "5-sec",
+    nivel: 'Secundaria',
+    grado: 5,
     section: "A",
     department: "Lima",
     city: "Lima",
@@ -314,8 +321,9 @@ export const mockCourses: Course[] = [
     instructorAvatar: "https://placehold.co/40x40.png",
     department: "Matemáticas",
     level: "Secundaria",
+    grade: 5,
+    seccion: "A",
     syllabusUrl: "/syllabi/MAT501.pdf",
-    classId: "5-sec",
   },
   {
     id: "C002",
@@ -328,8 +336,9 @@ export const mockCourses: Course[] = [
     instructorAvatar: "https://placehold.co/40x40.png",
     department: "Humanidades",
     level: "Secundaria",
+    grade: 3,
+    seccion: "A",
     syllabusUrl: "/syllabi/HIS301.pdf",
-    classId: "3-sec",
   },
   {
     id: "C003",
@@ -342,8 +351,9 @@ export const mockCourses: Course[] = [
     instructorAvatar: "https://placehold.co/40x40.png",
     department: "Tecnología",
     level: "Secundaria",
+    grade: 4,
+    seccion: "B",
     syllabusUrl: "/syllabi/CS401.pdf",
-    classId: "4-sec",
   },
   {
     id: "C004",
@@ -356,8 +366,9 @@ export const mockCourses: Course[] = [
     instructorAvatar: "https://placehold.co/40x40.png",
     department: "Ciencias Naturales",
     level: "Secundaria",
+    grade: 4,
+    seccion: "C",
     syllabusUrl: "/syllabi/QUM401.pdf",
-    classId: "4-sec",
   },
   {
     id: "C005",
@@ -370,8 +381,9 @@ export const mockCourses: Course[] = [
     instructorAvatar: "https://placehold.co/40x40.png",
     department: "Artes",
     level: "Primaria",
+    grade: 5,
+    seccion: "A",
     syllabusUrl: "/syllabi/ART101.pdf",
-    classId: "5-pri",
   },
 ];
 

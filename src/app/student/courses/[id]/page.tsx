@@ -94,6 +94,6 @@ export default async function CourseDetailPage({ params }: { params: { id: strin
         assignments={assignments} 
         announcements={announcements} 
       />
-    </div>
+     </div>
   );
 }
