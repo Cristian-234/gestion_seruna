@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { ClipboardCheck, Loader2, Search, Database } from "lucide-react";
+import { ClipboardCheck, Loader2, Search, Database, Calendar as CalendarIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,9 @@ import type { ChartConfig } from '@/components/ui/chart';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { DatePickerWithRange } from '@/components/common/DatePickerWithRange';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 
 export default function StudentAttendancePage() {
   const { usuario } = useAuth();
@@ -27,6 +29,8 @@ export default function StudentAttendancePage() {
   const [isLoading, setIsLoading] = useState(true);
   
   const [selectedCourse, setSelectedCourse] = useState('all');
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
   
   // MOCK DATA - To be replaced with API call
   useEffect(() => {
@@ -115,8 +119,8 @@ export default function StudentAttendancePage() {
         <CardHeader>
             <CardTitle>Filtros de Asistencia</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
-            <div className="grid gap-2">
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-end">
+            <div className="grid gap-2 lg:col-span-1">
                 <Label htmlFor="course-select">Curso</Label>
                 <Select value={selectedCourse} onValueChange={setSelectedCourse}>
                     <SelectTrigger id="course-select" className="bg-card">
@@ -131,9 +135,60 @@ export default function StudentAttendancePage() {
                 </Select>
             </div>
             
-            <div className="grid gap-2 lg:col-span-1">
-                 <Label htmlFor="date">Rango de Fechas</Label>
-                 <DatePickerWithRange />
+            <div className="grid gap-2">
+              <Label htmlFor="start-date">Fecha desde</Label>
+              <Popover>
+                  <PopoverTrigger asChild>
+                      <Button
+                          id="start-date"
+                          variant={"outline"}
+                          className={cn(
+                              "w-full justify-start text-left font-normal h-10 bg-card",
+                              !startDate && "text-muted-foreground"
+                          )}
+                      >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {startDate ? format(startDate, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
+                      </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                      <Calendar
+                          mode="single"
+                          selected={startDate}
+                          onSelect={setStartDate}
+                          initialFocus
+                          locale={es}
+                      />
+                  </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="end-date">Fecha hasta</Label>
+              <Popover>
+                  <PopoverTrigger asChild>
+                      <Button
+                          id="end-date"
+                          variant={"outline"}
+                          className={cn(
+                              "w-full justify-start text-left font-normal h-10 bg-card",
+                              !endDate && "text-muted-foreground"
+                          )}
+                      >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {endDate ? format(endDate, "dd/MM/yyyy") : <span>Seleccionar fecha</span>}
+                      </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                      <Calendar
+                          mode="single"
+                          selected={endDate}
+                          onSelect={setEndDate}
+                          initialFocus
+                          locale={es}
+                      />
+                  </PopoverContent>
+              </Popover>
             </div>
 
             <Button onClick={handleSearch} className="h-10 w-full lg:w-auto">

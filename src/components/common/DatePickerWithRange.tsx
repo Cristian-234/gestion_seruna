@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -16,6 +15,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 
+// This component is no longer used in the attendance page,
+// but is kept for potential future use in other parts of the application.
 export function DatePickerWithRange({
   className,
 }: React.HTMLAttributes<HTMLDivElement>) {
