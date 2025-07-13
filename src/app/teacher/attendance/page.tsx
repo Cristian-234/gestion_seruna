@@ -39,6 +39,7 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from '@/hooks/useAuth';
+import { Badge } from '@/components/ui/badge';
 
 interface StudentForTeacher {
   id: string;
@@ -56,6 +57,12 @@ interface TeacherCourse {
     nombre: string;
     nivel: 'Primaria' | 'Secundaria';
     grado: number;
+}
+
+interface AttendanceRecord {
+    id: string;
+    nombre_estudiante: string;
+    estado: 'Presente' | 'Ausente' | 'Tarde' | 'Justificado';
 }
 
 export default function TeacherAttendancePage() {
@@ -77,6 +84,12 @@ export default function TeacherAttendancePage() {
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  
+  // State for showing attendance history
+  const [historyCourse, setHistoryCourse] = useState<string>('');
+  const [historyDate, setHistoryDate] = useState<Date | undefined>(new Date());
+  const [historyRecords, setHistoryRecords] = useState<AttendanceRecord[] | null>(null);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
   // Fetch teacher's courses
   useEffect(() => {
@@ -87,7 +100,8 @@ export default function TeacherAttendancePage() {
           const data = await response.json();
           setTeacherCourses(data);
           if (data.length > 0) {
-            setSelectedCourse(data[0].id); // Select the first course by default
+            setSelectedCourse(data[0].id);
+            setHistoryCourse(data[0].id);
           }
         }
       } catch (error) {
@@ -133,9 +147,8 @@ export default function TeacherAttendancePage() {
         setFilteredStudents(studentsInCourse);
       }
     }
-    // Reset attendance state when list changes
     const initialAttendance = (selectedCourse === 'all' ? allStudents : filteredStudents).reduce((acc, student) => {
-      acc[student.id] = true; // Default to 'Present'
+      acc[student.id] = true;
       return acc;
     }, {} as Record<string, boolean>);
     setAttendance(initialAttendance);
@@ -151,7 +164,7 @@ export default function TeacherAttendancePage() {
       toast({
         title: "Acción requerida",
         description: "Por favor, seleccione un curso específico para guardar la asistencia.",
-        variant: "warning",
+        variant: "destructive",
       });
       return;
     }
@@ -189,6 +202,42 @@ export default function TeacherAttendancePage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleShowHistory = async () => {
+    if (!historyCourse || !historyDate) {
+        toast({ title: "Faltan filtros", description: "Por favor, seleccione un curso y una fecha.", variant: "destructive" });
+        return;
+    }
+    setIsHistoryLoading(true);
+    setHistoryRecords(null);
+    try {
+        const formattedDate = format(historyDate, 'yyyy-MM-dd');
+        const response = await fetch(`/api/asistencia/report?courseId=${historyCourse}&date=${formattedDate}`);
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'No se pudo cargar el historial.');
+        }
+
+        const data = await response.json();
+        setHistoryRecords(data);
+    } catch (error) {
+        toast({ title: "Error", description: error instanceof Error ? error.message : "Error al buscar el historial.", variant: "destructive" });
+        setHistoryRecords([]);
+    } finally {
+        setIsHistoryLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status.toLowerCase()) {
+      case 'presente': return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Presente</Badge>;
+      case 'ausente': return <Badge variant="destructive">Ausente</Badge>;
+      case 'tarde': return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300">Tarde</Badge>;
+      case 'justificado': return <Badge variant="outline">Justificado</Badge>;
+      default: return <Badge>{status}</Badge>;
     }
   };
 
@@ -327,7 +376,7 @@ export default function TeacherAttendancePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end">
                   <div className="grid gap-2">
                     <Label htmlFor="date-course">Curso</Label>
-                    <Select>
+                    <Select value={historyCourse} onValueChange={setHistoryCourse}>
                       <SelectTrigger id="date-course">
                         <SelectValue placeholder="Seleccionar Curso" />
                       </SelectTrigger>
@@ -347,40 +396,69 @@ export default function TeacherAttendancePage() {
                           variant={"outline"}
                           className={cn(
                             "w-full justify-start text-left font-normal",
-                            !date && "text-muted-foreground"
+                            !historyDate && "text-muted-foreground"
                           )}
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
-                          {date ? format(date, "dd/MM/yyyy") : <span>Seleccione una fecha</span>}
+                          {historyDate ? format(historyDate, "dd/MM/yyyy") : <span>Seleccione una fecha</span>}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
-                        <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es}/>
+                        <Calendar mode="single" selected={historyDate} onSelect={setHistoryDate} initialFocus locale={es}/>
                       </PopoverContent>
                     </Popover>
                   </div>
-                  <Button className="w-full md:w-auto">
-                    <Search className="mr-2 h-4 w-4" />
+                  <Button className="w-full md:w-auto" onClick={handleShowHistory} disabled={isHistoryLoading}>
+                    {isHistoryLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                     Encontrar
                   </Button>
                 </div>
               </CardContent>
             </Card>
-
-            <Separator />
             
             <Card className="shadow-lg">
                 <CardHeader>
                   <CardTitle className="text-lg">Hoja de asistencia</CardTitle>
                 </CardHeader>
-                <CardContent>
-                     <div className="flex flex-col items-center justify-center py-16 text-center">
-                        <div className="p-4 bg-accent/20 rounded-full mb-4">
-                            <Database className="h-12 w-12 text-accent" />
-                        </div>
-                        <h3 className="text-lg font-semibold text-foreground">Sin datos</h3>
-                        <p className="text-sm text-muted-foreground">Utilice los filtros de arriba para buscar un registro de asistencia.</p>
-                    </div>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>#</TableHead>
+                                <TableHead>Nombre del estudiante</TableHead>
+                                <TableHead className="text-right">Estado</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {isHistoryLoading ? (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center h-24">
+                                    <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+                                </TableCell>
+                            </TableRow>
+                          ) : historyRecords && historyRecords.length > 0 ? (
+                            historyRecords.map((record, index) => (
+                                <TableRow key={record.id}>
+                                    <TableCell>{index + 1}.</TableCell>
+                                    <TableCell className="font-medium">{record.nombre_estudiante}</TableCell>
+                                    <TableCell className="text-right">{getStatusBadge(record.estado)}</TableCell>
+                                </TableRow>
+                            ))
+                          ) : (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center h-24">
+                                  <div className="flex flex-col items-center justify-center py-10 text-center">
+                                      <div className="p-4 bg-accent/20 rounded-full mb-4">
+                                          <Database className="h-12 w-12 text-accent" />
+                                      </div>
+                                      <h3 className="text-lg font-semibold text-foreground">Sin datos</h3>
+                                      <p className="text-sm text-muted-foreground">Utilice los filtros de arriba para buscar un registro.</p>
+                                  </div>
+                                </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
 
