@@ -1,6 +1,8 @@
+
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
 import { Book, Users, CalendarCheck, Clock, StickyNote, Info, Trash2, Plus, Loader2 } from "lucide-react";
@@ -138,34 +140,42 @@ export default function TeacherDashboardPage() {
 
         return (
             <>
-                <SimpleMetricCard
-                    title="Mis Cursos"
-                    value={metrics?.coursesCount ?? 0}
-                    icon={Book}
-                    iconBgClass="bg-blue-100 dark:bg-blue-500/30"
-                    iconColorClass="text-blue-500 dark:text-blue-300"
-                />
-                <SimpleMetricCard
-                    title="Total de Estudiantes"
-                    value={metrics?.studentsCount ?? 0}
-                    icon={Users}
-                    iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
-                    iconColorClass="text-yellow-500 dark:text-yellow-300"
-                />
-                <SimpleMetricCard
-                    title="Asistencia Hoy"
-                    value={`${metrics?.todayAttendance ?? 0}%`}
-                    icon={CalendarCheck}
-                    iconBgClass="bg-green-100 dark:bg-green-500/30"
-                    iconColorClass="text-green-500 dark:text-green-300"
-                />
-                <SimpleMetricCard
-                    title="Clases de Hoy"
-                    value={metrics?.todayClasses ?? 0}
-                    icon={Clock}
-                    iconBgClass="bg-purple-100 dark:bg-purple-500/30"
-                    iconColorClass="text-purple-500 dark:text-purple-300"
-                />
+                <Link href="/teacher/curriculum" className="block hover:-translate-y-1 transition-transform duration-200">
+                    <SimpleMetricCard
+                        title="Mis Cursos"
+                        value={metrics?.coursesCount ?? 0}
+                        icon={Book}
+                        iconBgClass="bg-blue-100 dark:bg-blue-500/30"
+                        iconColorClass="text-blue-500 dark:text-blue-300"
+                    />
+                </Link>
+                <Link href="/teacher/students" className="block hover:-translate-y-1 transition-transform duration-200">
+                    <SimpleMetricCard
+                        title="Total de Estudiantes"
+                        value={metrics?.studentsCount ?? 0}
+                        icon={Users}
+                        iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
+                        iconColorClass="text-yellow-500 dark:text-yellow-300"
+                    />
+                </Link>
+                <Link href="/teacher/attendance" className="block hover:-translate-y-1 transition-transform duration-200">
+                    <SimpleMetricCard
+                        title="Asistencia Hoy"
+                        value={`${metrics?.todayAttendance ?? 0}%`}
+                        icon={CalendarCheck}
+                        iconBgClass="bg-green-100 dark:bg-green-500/30"
+                        iconColorClass="text-green-500 dark:text-green-300"
+                    />
+                </Link>
+                <Link href="/teacher/schedule" className="block hover:-translate-y-1 transition-transform duration-200">
+                    <SimpleMetricCard
+                        title="Clases de Hoy"
+                        value={metrics?.todayClasses ?? 0}
+                        icon={Clock}
+                        iconBgClass="bg-purple-100 dark:bg-purple-500/30"
+                        iconColorClass="text-purple-500 dark:text-purple-300"
+                    />
+                </Link>
             </>
         );
     }
