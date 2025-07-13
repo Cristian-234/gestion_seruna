@@ -56,7 +56,10 @@ export default function StudentDashboardPage() {
 
     React.useEffect(() => {
         async function fetchData() {
-            if (!usuario?.identificador) return;
+            if (!usuario?.identificador) {
+                setIsLoading(false); // Stop loading if no user
+                return;
+            }
             try {
                 setIsLoading(true);
                 const response = await fetch(`/api/student-dashboard/${usuario.identificador}`);
@@ -67,6 +70,7 @@ export default function StudentDashboardPage() {
                 setData(dashboardData);
             } catch (error) {
                 console.error(error);
+                setData(null); // Set data to null on error
             } finally {
                 setIsLoading(false);
             }
@@ -84,14 +88,16 @@ export default function StudentDashboardPage() {
     
     if (!data) {
         return (
-             <div className="text-center text-muted-foreground">
-                No se pudieron cargar los datos. Por favor, inténtelo de nuevo más tarde.
+             <div className="text-center text-muted-foreground p-8">
+                No se pudieron cargar los datos del panel. Por favor, inténtelo de nuevo más tarde.
             </div>
         )
     }
 
     const { cursos = [], eventos = [], notificaciones, promedio, tareas = [] } = data;
-    const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])].slice(0, 4);
+    const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])]
+        .sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
+        .slice(0, 4);
 
     return (
         <div className="space-y-6 md:space-y-8">

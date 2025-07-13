@@ -9,6 +9,7 @@ import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from '@/hooks/useAuth';
+import { useToast } from "@/hooks/use-toast";
 
 interface Notice {
   id: string;
@@ -22,6 +23,7 @@ interface Notice {
 
 export default function StudentNewsPage() {
   const { usuario } = useAuth();
+  const { toast } = useToast();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -41,7 +43,11 @@ export default function StudentNewsPage() {
         const data: Notice[] = await response.json();
         setNotices(data);
       } catch (error) {
-        console.error(error);
+        toast({
+            title: "Error al cargar avisos",
+            description: "No se pudieron obtener los avisos desde el servidor.",
+            variant: "destructive"
+        })
         setNotices([]);
       } finally {
         setIsLoading(false);
@@ -53,7 +59,7 @@ export default function StudentNewsPage() {
     } else {
       setIsLoading(false);
     }
-  }, [usuario]);
+  }, [usuario, toast]);
   
   const statusMap: { [key: string]: { label: string, color: string } } = {
     urgente: { label: 'Urgente', color: 'bg-red-500/20 text-red-600 border-red-500/30' },
@@ -63,9 +69,11 @@ export default function StudentNewsPage() {
   };
 
   const getSenderIcon = (sender: string) => {
-    if (sender.toLowerCase() === 'administración') {
+    // A simple logic: if sender is 'Administración' or includes common school terms.
+    if (sender.toLowerCase().includes('administración') || sender.toLowerCase().includes('dirección')) {
       return <Building className="h-4 w-4" />;
     }
+    // Otherwise, assume it's a teacher or a specific course announcement
     return <User className="h-4 w-4" />;
   };
   
