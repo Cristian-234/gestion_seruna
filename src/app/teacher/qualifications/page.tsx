@@ -17,7 +17,7 @@ import {
   Loader2
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -26,7 +26,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,7 +63,7 @@ export default function TeacherQualificationsPage() {
   }, []);
 
   const availableClasses = useMemo(() => {
-    return Array.from(new Set(teacherCourses.map(c => `${c.nivel} - ${c.grade}º`)));
+    return Array.from(new Set(teacherCourses.map(c => `${c.nivel} - ${c.grado}º`)));
   }, [teacherCourses]);
 
 
@@ -86,7 +85,10 @@ export default function TeacherQualificationsPage() {
     const gradeNum = grade?.replace('º', '');
 
     if (level && gradeNum) {
-      students = students.filter(s => s.gradeLevel.includes(level) && s.gradeLevel.includes(gradeNum));
+        students = students.filter(s => {
+          const studentGradeLevel = s.nivel ? `${s.nivel} - ${s.grado}º` : '';
+          return studentGradeLevel === filters.classInfo;
+        });
     }
     if (filters.section) {
       students = students.filter(s => s.section === filters.section);
@@ -114,8 +116,6 @@ export default function TeacherQualificationsPage() {
         description: "Las notas han sido registradas exitosamente.",
         variant: "success",
       });
-      // Optionally, you could reset the view here
-      // handleBack();
     } catch (error) {
       toast({
         title: "Error al Guardar",
@@ -251,7 +251,6 @@ export default function TeacherQualificationsPage() {
               </CardContent>
               <Separator />
               <CardFooter className="p-3">
-                {/* Empty footer for spacing */}
               </CardFooter>
             </Card>
           ) : (
@@ -324,76 +323,16 @@ export default function TeacherQualificationsPage() {
            <div className="space-y-6">
             <Card className="shadow-lg">
               <CardHeader>
-                <div className="flex items-center gap-3">
-                  <FileText className="h-5 w-5 text-muted-foreground" />
-                  <CardTitle className="text-lg">Buscar Reportes</CardTitle>
-                </div>
+                <CardTitle className="text-lg">Buscar Reportes</CardTitle>
+                <CardDescription>Esta funcionalidad estará disponible próximamente.</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-                  <div className="grid gap-2">
-                    <Label htmlFor="view-class">Grado</Label>
-                    <Select>
-                      <SelectTrigger id="view-class">
-                        <SelectValue placeholder="Grado" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableClasses.map(classInfo => (
-                            <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="view-section">Sección</Label>
-                    <Select>
-                      <SelectTrigger id="view-section">
-                        <SelectValue placeholder="Sección" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="view-session">Sesión</Label>
-                    <Select defaultValue="2024-25">
-                      <SelectTrigger id="view-session">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="2025-26">2025-26</SelectItem>
-                        <SelectItem value="2024-25">2024-25</SelectItem>
-                        <SelectItem value="2023-24">2023-24</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button className="w-full md:w-auto">
-                    <Search className="mr-2 h-4 w-4" />
-                    Encontrar
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Separator />
-
-            <Card className="shadow-lg">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <FileText className="h-5 w-5 text-muted-foreground" />
-                  <CardTitle className="text-lg">Exámenes</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-col items-center justify-center py-16 text-center">
+                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="p-4 bg-accent/20 rounded-full mb-4">
                     <Database className="h-12 w-12 text-accent" />
                   </div>
                   <h3 className="text-lg font-semibold text-foreground">Sin registro</h3>
-                  <p className="text-sm text-muted-foreground">Utilice los filtros para buscar un reporte de calificaciones.</p>
+                  <p className="text-sm text-muted-foreground">La búsqueda de reportes de calificaciones estará habilitada en una futura actualización.</p>
                 </div>
               </CardContent>
             </Card>

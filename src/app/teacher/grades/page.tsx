@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   NotebookText, 
-  UploadCloud, 
   Search, 
   Eye, 
   Download, 
@@ -13,7 +12,8 @@ import {
   Loader2,
   PlusCircle,
   Database,
-  Save
+  Save,
+  Upload
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ interface TeacherCourse {
     nombre: string;
     nivel: 'Primaria' | 'Secundaria';
     grado: number;
+    seccion?: string; // Seccion might be on the course itself
 }
 
 interface Task {
@@ -53,6 +54,23 @@ interface Task {
   fecha_publicacion: string;
 }
 
+const primaryGrades = [
+  { value: '1', label: '1º de Primaria' },
+  { value: '2', label: '2º de Primaria' },
+  { value: '3', label: '3º de Primaria' },
+  { value: '4', label: '4º de Primaria' },
+  { value: '5', label: '5º de Primaria' },
+  { value: '6', label: '6º de Primaria' },
+];
+
+const secondaryGrades = [
+  { value: '1', label: '1º de Secundaria' },
+  { value: '2', label: '2º de Secundaria' },
+  { value: '3', label: '3º de Secundaria' },
+  { value: '4', label: '4º de Secundaria' },
+  { value: '5', label: '5º de Secundaria' },
+];
+
 export default function TeacherGradesPage() {
   const { toast } = useToast();
   const { usuario } = useAuth();
@@ -60,6 +78,9 @@ export default function TeacherGradesPage() {
   const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
 
+  const [selectedLevel, setSelectedLevel] = useState('');
+  const [selectedGrade, setSelectedGrade] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
   const [selectedCourse, setSelectedCourse] = useState('');
   
   const [isLoading, setIsLoading] = useState(true);
@@ -85,11 +106,6 @@ export default function TeacherGradesPage() {
         if (response.ok) {
           const data = await response.json();
           setTeacherCourses(data);
-          if (data.length > 0) {
-            setSelectedCourse(data[0].id);
-            // Fetch tasks for the first course by default
-            fetchTasks(data[0].id);
-          }
         } else {
             setTeacherCourses([]);
         }
@@ -196,7 +212,6 @@ export default function TeacherGradesPage() {
   };
   
   const handleDeleteTask = async (taskId: string) => {
-    // Simple confirmation for now. A better UX would use a confirmation dialog.
     if (!confirm('¿Estás seguro de que quieres eliminar esta tarea? Esta acción no se puede deshacer.')) return;
     
     try {
@@ -216,77 +231,131 @@ export default function TeacherGradesPage() {
     }
   };
 
+  const filteredCourses = useMemo(() => {
+    if (!selectedGrade || !selectedSection) return [];
+    return teacherCourses.filter(course => 
+        course.grado.toString() === selectedGrade && 
+        (course.seccion || 'A') === selectedSection && // Assuming default section if not present
+        course.nivel === selectedLevel
+    );
+  }, [teacherCourses, selectedLevel, selectedGrade, selectedSection]);
+
+  useEffect(() => {
+      setSelectedGrade('');
+      setSelectedSection('');
+      setSelectedCourse('');
+      setTasks([]);
+  }, [selectedLevel]);
+
+  useEffect(() => {
+      setSelectedCourse('');
+      setTasks([]);
+  }, [selectedGrade, selectedSection]);
+
+
   return (
     <>
       <div className="space-y-6">
         <div className="flex justify-between items-center animate-fade-in">
-          <PageTitle title="Tareas y Calificaciones" icon={NotebookText} />
-          <Button onClick={() => handleOpenModal('add', null)} disabled={!selectedCourse}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Crear Tarea
+          <PageTitle title="Notas" icon={NotebookText} />
+          <Button onClick={() => handleOpenModal('add', null)} disabled={!teacherCourses.length}>
+            <Upload className="mr-2 h-4 w-4" />
+            Cargar Notas
           </Button>
         </div>
         
         <Separator />
 
         <div className="space-y-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-             <div className="grid gap-2 md:col-span-3">
-              <Label htmlFor="course">Curso</Label>
-              <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={isLoading}>
-                  <SelectTrigger id="course">
-                      <SelectValue placeholder={isLoading ? "Cargando cursos..." : "Seleccionar Curso"}/>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+             <div className="grid gap-2">
+              <Label htmlFor="level">Nivel</Label>
+              <Select value={selectedLevel} onValueChange={setSelectedLevel} disabled={isLoading}>
+                  <SelectTrigger id="level">
+                      <SelectValue placeholder={isLoading ? "Cargando..." : "Seleccionar Nivel"}/>
                   </SelectTrigger>
                   <SelectContent>
-                      {teacherCourses.map((course) => (
-                          <SelectItem key={course.id} value={course.id}>{course.nombre} ({course.nivel} {course.grado}º)</SelectItem>
-                      ))}
+                      <SelectItem value="Primaria">Primaria</SelectItem>
+                      <SelectItem value="Secundaria">Secundaria</SelectItem>
                   </SelectContent>
               </Select>
             </div>
-            <Button onClick={handleSearch} disabled={isSearching || !selectedCourse}>
+             <div className="grid gap-2">
+              <Label htmlFor="grade">Grado</Label>
+              <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
+                  <SelectTrigger id="grade">
+                      <SelectValue placeholder={!selectedLevel ? "Nivel requerido" : "Seleccionar Grado"}/>
+                  </SelectTrigger>
+                  <SelectContent>
+                     {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                     {selectedLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                  </SelectContent>
+              </Select>
+            </div>
+             <div className="grid gap-2">
+              <Label htmlFor="section">Sección</Label>
+              <Select value={selectedSection} onValueChange={setSelectedSection} disabled={!selectedGrade}>
+                  <SelectTrigger id="section">
+                      <SelectValue placeholder={!selectedGrade ? "Grado requerido" : "Sección"}/>
+                  </SelectTrigger>
+                  <SelectContent>
+                      <SelectItem value="A">A</SelectItem>
+                      <SelectItem value="B">B</SelectItem>
+                      <SelectItem value="C">C</SelectItem>
+                  </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2 lg:col-span-1">
+                <Label htmlFor="course">Curso</Label>
+                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedSection}>
+                    <SelectTrigger id="course">
+                        <SelectValue placeholder={!selectedSection ? "Sección requerida" : "Seleccionar Curso"}/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {filteredCourses.map(course => (
+                            <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <Button onClick={handleSearch} disabled={isSearching || !selectedCourse} className="lg:col-start-4">
               {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
               Encontrar
             </Button>
           </div>
-
-          <Separator />
           
-          <div className="space-y-4">
+          <div className="space-y-4 pt-4">
           {isSearching ? (
              <div className="flex justify-center items-center py-10">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
              </div>
           ) : tasks.length > 0 ? (
             tasks.map((task) => (
-              <Card key={task.id} className="bg-card shadow-sm w-full max-w-2xl mx-auto overflow-hidden">
-                <CardHeader className="p-4 pb-2">
-                  <div className="flex justify-between items-start">
-                    <CardTitle className="text-lg">{task.titulo}</CardTitle>
-                    <span className={`text-xs font-semibold px-2 py-1 rounded-full ${task.estado === 'Calificado' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                      {task.estado}
-                    </span>
+              <Card key={task.id} className="bg-card shadow-sm w-full mx-auto overflow-hidden">
+                <CardContent className="p-4 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                  <div className="flex-grow">
+                    <h3 className="font-bold text-lg text-foreground">{task.titulo}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Vence: {format(new Date(task.fecha_entrega), "dd 'de' MMMM, yyyy", { locale: es })}
+                    </p>
+                    <p className="text-sm font-semibold text-green-600 dark:text-green-400">
+                      Hazlo a tiempo
+                    </p>
                   </div>
-                  <CardDescription>
-                    Publicado: {format(new Date(task.fecha_publicacion), "dd 'de' MMMM, yyyy", { locale: es })}
-                    <span className="mx-2">|</span>
-                    Vence: {format(new Date(task.fecha_entrega), "dd 'de' MMMM, yyyy", { locale: es })}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-4 pt-0 pb-2">
-                  <p className="text-sm text-muted-foreground">{task.descripcion}</p>
+                  <div className="flex items-center gap-2 text-muted-foreground text-sm">
+                      <Button variant="ghost" size="icon" className="h-8 w-8"><Eye className="h-5 w-5"/></Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8"><Download className="h-5 w-5"/></Button>
+                      <span>7 KB (png)</span>
+                  </div>
+                  <div className="flex items-center sm:border-l sm:pl-4 sm:ml-4 border-t sm:border-t-0 pt-4 sm:pt-0 mt-4 sm:mt-0">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleOpenModal('edit', task)}>
+                      <Edit className="h-5 w-5"/>
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive/80" onClick={() => handleDeleteTask(task.id)}>
+                      <Trash2 className="h-5 w-5"/>
+                    </Button>
+                  </div>
                 </CardContent>
-                <CardFooter className="p-2 flex justify-between items-center border-t bg-muted/30">
-                   <Button variant="outline" size="sm">Ver Entregas</Button>
-                  <div className="flex items-center">
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700" onClick={() => handleOpenModal('edit', task)}>
-                      <Edit className="h-4 w-4"/>
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive/80" onClick={() => handleDeleteTask(task.id)}>
-                      <Trash2 className="h-4 w-4"/>
-                    </Button>
-                  </div>
-                </CardFooter>
               </Card>
             ))
           ) : (
@@ -299,14 +368,6 @@ export default function TeacherGradesPage() {
               </div>
           )}
         </div>
-          
-          {tasks.length > 5 && (
-            <div className="flex justify-end items-center gap-2 pt-4">
-                <Button variant="outline" size="sm">anterior</Button>
-                <Button variant="default" size="sm">1</Button>
-                <Button variant="outline" size="sm">próximo</Button>
-            </div>
-          )}
         </div>
       </div>
 
