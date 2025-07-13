@@ -1,28 +1,91 @@
 
-'use client';
-
-import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { mockNotices } from "@/lib/mockData";
 import { Newspaper, User, Building, Download, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getConnection } from "@/lib/db";
+import { unstable_noStore as noStore } from 'next/cache';
 
-export default function StudentNewsPage() {
-  const [isClient, setIsClient] = useState(false);
+const MOCKED_STUDENT_ID = 'S001';
 
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+interface Notice {
+  id: string;
+  title: string;
+  date: string; 
+  sender: string;
+  status: "urgente" | "informativo" | "normal" | "warning";
+  body?: string;
+  fileName?: string | null;
+}
+
+async function getNoticesForStudent(studentId: string): Promise<Notice[]> {
+  noStore();
+  const conn = await getConnection();
+  try {
+    // 1. Get general announcements
+    const [generalNoticesResult] = await conn.query(
+      `SELECT id, titulo, fecha, remitente, estado, contenido, nombre_archivo FROM comunicados ORDER BY fecha DESC`
+    );
+    const generalNotices = (generalNoticesResult as any[]).map(n => ({
+        id: n.id,
+        title: n.titulo,
+        date: n.fecha,
+        sender: n.remitente,
+        status: n.estado,
+        body: n.contenido,
+        fileName: n.nombre_archivo,
+    }));
+
+    // 2. Get student's courses
+    const [studentCoursesResult] = await conn.query(
+        `SELECT id_curso FROM estudiantes_cursos WHERE id_estudiante = ?`,
+        [studentId]
+    );
+    const courseIds = (studentCoursesResult as any[]).map(c => c.id_curso);
+
+    let courseNotices: Notice[] = [];
+    if (courseIds.length > 0) {
+        // 3. Get announcements for those courses
+        const [courseNoticesResult] = await conn.query(
+        `SELECT a.id, a.titulo, a.fecha, a.contenido, c.nombre AS remitente 
+         FROM anuncios_cursos a
+         JOIN cursos c ON a.id_curso = c.id
+         WHERE a.id_curso IN (?)
+         ORDER BY a.fecha DESC`,
+        [courseIds]
+      );
+      courseNotices = (courseNoticesResult as any[]).map(n => ({
+        id: n.id,
+        title: n.titulo,
+        date: n.fecha,
+        sender: n.remitente,
+        status: "informativo", // Course announcements are informational by default
+        body: n.contenido,
+        fileName: null,
+      }));
+    }
+
+    // 4. Combine and sort
+    const allNotices = [...generalNotices, ...courseNotices];
+    allNotices.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    
+    return allNotices;
+  } finally {
+    conn.release();
+  }
+}
+
+export default async function StudentNewsPage() {
+  const notices = await getNoticesForStudent(MOCKED_STUDENT_ID);
 
   const statusMap: { [key: string]: { label: string, color: string } } = {
     urgente: { label: 'Urgente', color: 'bg-red-500/20 text-red-600 border-red-500/30' },
     informativo: { label: 'Informativo', color: 'bg-blue-500/20 text-blue-600 border-blue-500/30' },
     normal: { label: 'Normal', color: 'bg-green-500/20 text-green-600 border-green-500/30' },
-    warning: { label: 'Advertencia', color: 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30' }
+    advertencia: { label: 'Advertencia', color: 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30' }
   };
 
   const getSenderIcon = (sender: string) => {
@@ -36,13 +99,9 @@ export default function StudentNewsPage() {
     <div className="space-y-6">
       <PageTitle title="Tablón de Anuncios" subtitle="Las últimas noticias y avisos de la institución." icon={Newspaper} />
       
-      {!isClient ? (
-        <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
-      ) : mockNotices.length > 0 ? (
+      {notices.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
-          {mockNotices.map((notice) => (
+          {notices.map((notice) => (
             <Card key={notice.id} className="flex flex-col shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
                 <div className="flex justify-between items-start">
@@ -67,11 +126,11 @@ export default function StudentNewsPage() {
                   <p className="text-sm text-muted-foreground italic">No hay más detalles.</p>
                 )}
               </CardContent>
-              {notice.file && (
+              {notice.fileName && (
                 <CardFooter className="pt-4 border-t">
                   <Button variant="outline" size="sm" className="w-full">
                     <Download className="mr-2 h-4 w-4" />
-                    Descargar Archivo ({notice.file.name})
+                    Descargar Archivo ({notice.fileName})
                   </Button>
                 </CardFooter>
               )}
