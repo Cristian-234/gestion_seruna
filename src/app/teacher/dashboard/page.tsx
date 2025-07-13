@@ -3,8 +3,7 @@
 import * as React from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
-import { mockReminders, type Reminder } from "@/lib/mockData";
-import { Book, Users, CalendarCheck, Clock, StickyNote, Info, Trash2, Plus } from "lucide-react";
+import { Book, Users, CalendarCheck, Clock, StickyNote, Info, Trash2, Plus, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { useAuth } from '@/hooks/useAuth';
 
 const mockUpcomingClasses = [
     { time: '10:00 AM', subject: 'Matemáticas Avanzadas', class: '12 (Comercio)', room: 'Aula 301' },
@@ -32,11 +32,70 @@ const mockRecentNotices = [
     { id: '3', title: 'Recordatorio: Enviar calificaciones finales', date: 'Hace 3 días', category: 'Importante' },
 ]
 
+interface Reminder {
+  id: string;
+  text: string;
+  color?: string; // For the left accent bar
+}
+
+interface DashboardMetrics {
+    coursesCount: number;
+    studentsCount: number;
+    todayAttendance: number;
+    todayClasses: number;
+}
+
 export default function TeacherDashboardPage() {
-    const [reminders, setReminders] = React.useState<Reminder[]>(mockReminders);
+    const { usuario } = useAuth();
+    const [reminders, setReminders] = React.useState<Reminder[]>([]);
     const [isReminderDialogOpen, setIsReminderDialogOpen] = React.useState(false);
     const [newReminderText, setNewReminderText] = React.useState('');
     const [newReminderColor, setNewReminderColor] = React.useState('hsl(var(--primary))');
+
+    const [metrics, setMetrics] = React.useState<DashboardMetrics | null>(null);
+    const [isLoadingMetrics, setIsLoadingMetrics] = React.useState(true);
+    
+    // Fetch dashboard metrics
+    React.useEffect(() => {
+        async function fetchMetrics() {
+            if (!usuario?.identificador) {
+                setIsLoadingMetrics(false);
+                return;
+            }
+            try {
+                const response = await fetch(`/api/teacher-dashboard/${usuario.identificador}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    setMetrics(data);
+                }
+            } catch (error) {
+                console.error("Error fetching dashboard metrics:", error);
+            } finally {
+                setIsLoadingMetrics(false);
+            }
+        }
+        fetchMetrics();
+    }, [usuario]);
+
+
+    // Load reminders from localStorage
+    React.useEffect(() => {
+        if (usuario?.identificador) {
+            const storedReminders = localStorage.getItem(`teacherPendientes_${usuario.identificador}`);
+            if (storedReminders) {
+                setReminders(JSON.parse(storedReminders));
+            }
+        }
+    }, [usuario?.identificador]);
+    
+    // Save reminders to localStorage
+    const saveReminders = (newReminders: Reminder[]) => {
+        if (usuario?.identificador) {
+            localStorage.setItem(`teacherPendientes_${usuario.identificador}`, JSON.stringify(newReminders));
+            setReminders(newReminders);
+        }
+    };
+
 
     const handleAddReminder = (e: React.FormEvent) => {
         e.preventDefault();
@@ -47,51 +106,76 @@ export default function TeacherDashboardPage() {
             text: newReminderText,
             color: newReminderColor,
         };
-        setReminders(prev => [newReminder, ...prev]);
+        const updatedReminders = [newReminder, ...reminders];
+        saveReminders(updatedReminders);
+
         setNewReminderText('');
         setNewReminderColor('hsl(var(--primary))');
         setIsReminderDialogOpen(false);
     };
 
     const handleDeleteReminder = (id: string) => {
-        setReminders(prev => prev.filter(r => r.id !== id));
+        const updatedReminders = reminders.filter(r => r.id !== id);
+        saveReminders(updatedReminders);
     };
 
     const reminderColors = ['hsl(var(--primary))', 'hsl(var(--accent))', 'hsl(var(--destructive))', 'hsl(var(--chart-3))'];
+    
+    const renderMetricCards = () => {
+        if (isLoadingMetrics) {
+            return Array.from({ length: 4 }).map((_, index) => (
+                <Card key={index} className="shadow-md">
+                    <CardContent className="p-4 flex items-center gap-4">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        <div className="space-y-2">
+                             <div className="h-6 w-8 bg-muted rounded-md animate-pulse"></div>
+                             <div className="h-4 w-24 bg-muted rounded-md animate-pulse"></div>
+                        </div>
+                    </CardContent>
+                </Card>
+            ));
+        }
 
-    return (
-        <div className="space-y-6 md:space-y-8">
-            <PageTitle title="Panel del Docente" subtitle="Bienvenido, Juan Docente" />
-
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        return (
+            <>
                 <SimpleMetricCard
                     title="Mis Cursos"
-                    value="4"
+                    value={metrics?.coursesCount ?? 0}
                     icon={Book}
                     iconBgClass="bg-blue-100 dark:bg-blue-500/30"
                     iconColorClass="text-blue-500 dark:text-blue-300"
                 />
                 <SimpleMetricCard
                     title="Total de Estudiantes"
-                    value="87"
+                    value={metrics?.studentsCount ?? 0}
                     icon={Users}
                     iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
                     iconColorClass="text-yellow-500 dark:text-yellow-300"
                 />
                 <SimpleMetricCard
                     title="Asistencia Hoy"
-                    value="95%"
+                    value={`${metrics?.todayAttendance ?? 0}%`}
                     icon={CalendarCheck}
                     iconBgClass="bg-green-100 dark:bg-green-500/30"
                     iconColorClass="text-green-500 dark:text-green-300"
                 />
                 <SimpleMetricCard
                     title="Clases de Hoy"
-                    value="3"
+                    value={metrics?.todayClasses ?? 0}
                     icon={Clock}
                     iconBgClass="bg-purple-100 dark:bg-purple-500/30"
                     iconColorClass="text-purple-500 dark:text-purple-300"
                 />
+            </>
+        );
+    }
+
+    return (
+        <div className="space-y-6 md:space-y-8">
+            <PageTitle title="Panel del Docente" subtitle={`Bienvenido, ${usuario?.primer_nombre || 'Docente'}`} />
+
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+               {renderMetricCards()}
             </section>
 
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -151,7 +235,7 @@ export default function TeacherDashboardPage() {
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
                             <StickyNote className="h-5 w-5 text-muted-foreground" />
-                            <CardTitle className="text-lg">Recordatorios</CardTitle>
+                            <CardTitle className="text-lg">Mi lista de pendientes</CardTitle>
                         </div>
                         <Dialog open={isReminderDialogOpen} onOpenChange={setIsReminderDialogOpen}>
                             <DialogTrigger asChild>
@@ -161,12 +245,12 @@ export default function TeacherDashboardPage() {
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Agregar Recordatorio</DialogTitle>
-                                    <DialogDescription>Escribe un nuevo recordatorio para no olvidar tus tareas.</DialogDescription>
+                                    <DialogTitle>Agregar Pendiente</DialogTitle>
+                                    <DialogDescription>Escribe una nueva tarea para no olvidar tus pendientes.</DialogDescription>
                                 </DialogHeader>
                                 <form id="add-reminder-form" onSubmit={handleAddReminder} className="space-y-4 py-4">
                                     <div className="grid gap-2">
-                                        <Label htmlFor="reminder-text">Texto del Recordatorio</Label>
+                                        <Label htmlFor="reminder-text">Texto del Pendiente</Label>
                                         <Textarea
                                             id="reminder-text"
                                             value={newReminderText}
@@ -213,7 +297,7 @@ export default function TeacherDashboardPage() {
                             ))}
                         </ul>
                         ) : (
-                        <p className="text-sm text-muted-foreground text-center py-10">No hay recordatorios.</p>
+                        <p className="text-sm text-muted-foreground text-center py-10">No hay pendientes.</p>
                         )}
                     </CardContent>
                 </Card>
