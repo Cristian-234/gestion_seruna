@@ -16,16 +16,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'ID de estudiante es requerido.' });
         }
 
-        // Obtener el ID numérico del usuario desde el identificador
-        const [userRows]: any[] = await conn.query(
+        const [userRowsGet]: any[] = await conn.query(
             'SELECT id FROM usuarios WHERE identificador = ?',
             [studentId]
         );
 
-        if (userRows.length === 0) {
+        if (userRowsGet.length === 0) {
             return res.status(404).json({ error: 'Usuario no encontrado.' });
         }
-        const userId = userRows[0].id;
+        const userId = userRowsGet[0].id;
 
         const [rows] = await conn.query(
           'SELECT * FROM solicitudes_permiso WHERE id_usuario = ? ORDER BY fecha_solicitud DESC',
@@ -48,16 +47,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
         
-        // Obtener el ID numérico del usuario desde el identificador
-        const [postUserRows]: any[] = await conn.query(
+        const [userRowsPost]: any[] = await conn.query(
             'SELECT id FROM usuarios WHERE identificador = ?',
             [postStudentId]
         );
         
-        if (postUserRows.length === 0) {
+        if (userRowsPost.length === 0) {
             return res.status(404).json({ error: 'Usuario no encontrado para crear la solicitud.' });
         }
-        const postUserId = postUserRows[0].id;
+        const postUserId = userRowsPost[0].id;
 
         await conn.query(
           `INSERT INTO solicitudes_permiso (id_usuario, tipo, descripcion, fecha_inicio, fecha_fin, fecha_solicitud, estado)
@@ -67,9 +65,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         res.status(201).json({ mensaje: 'Solicitud de permiso enviada exitosamente.' });
         break;
+      
+      case 'DELETE':
+        const { id } = req.body;
+        if (!id) {
+          return res.status(400).json({ error: 'ID de la solicitud es requerido.' });
+        }
+
+        const [deleteResult] = await conn.query(
+            'DELETE FROM solicitudes_permiso WHERE id = ?',
+            [id]
+        );
+
+        if ((deleteResult as any).affectedRows === 0) {
+          return res.status(404).json({ error: 'Solicitud no encontrada o ya eliminada.' });
+        }
+
+        res.status(200).json({ mensaje: 'Solicitud eliminada exitosamente.' });
+        break;
 
       default:
-        res.setHeader('Allow', ['GET', 'POST']);
+        res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
         res.status(405).json({ error: `Método ${req.method} no permitido` });
     }
   } catch (error) {
