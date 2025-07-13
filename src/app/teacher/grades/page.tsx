@@ -257,10 +257,10 @@ export default function TeacherGradesPage() {
     <>
       <div className="space-y-6">
         <div className="flex justify-between items-center animate-fade-in">
-          <PageTitle title="Notas" icon={NotebookText} />
-          <Button onClick={() => handleOpenModal('add', null)} disabled={!teacherCourses.length}>
-            <Upload className="mr-2 h-4 w-4" />
-            Cargar Notas
+          <PageTitle title="Tareas" icon={NotebookText} />
+          <Button onClick={() => handleOpenModal('add', null)} disabled={!selectedCourse}>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Crear Tarea
           </Button>
         </div>
         
@@ -339,15 +339,13 @@ export default function TeacherGradesPage() {
                       Vence: {format(new Date(task.fecha_entrega), "dd 'de' MMMM, yyyy", { locale: es })}
                     </p>
                     <p className="text-sm font-semibold text-green-600 dark:text-green-400">
-                      Hazlo a tiempo
+                      Estado: {task.estado}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                      <Button variant="ghost" size="icon" className="h-8 w-8"><Eye className="h-5 w-5"/></Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8"><Download className="h-5 w-5"/></Button>
-                      <span>7 KB (png)</span>
-                  </div>
                   <div className="flex items-center sm:border-l sm:pl-4 sm:ml-4 border-t sm:border-t-0 pt-4 sm:pt-0 mt-4 sm:mt-0">
+                    <Button variant="outline" size="sm" className="mr-2" onClick={() => toast({description: 'Funcionalidad de calificar próximamente'})}>
+                      <Award className="mr-2 h-4 w-4"/>Calificar
+                    </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleOpenModal('edit', task)}>
                       <Edit className="h-5 w-5"/>
                     </Button>

@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   Award, 
@@ -14,7 +13,8 @@ import {
   ArrowLeft,
   Search,
   Database,
-  Loader2
+  Loader2,
+  MessageSquare
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
@@ -46,72 +46,158 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { mockCourses, mockStudents, type Student } from '@/lib/mockData';
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
-// Simula el ID del docente que ha iniciado sesión
-const LOGGED_IN_TEACHER_ID = "T1749005331";
+interface TeacherCourse {
+    id: string;
+    nombre: string;
+    nivel: 'Primaria' | 'Secundaria';
+    grado: number;
+}
+interface StudentForGrading {
+  id: string;
+  nombre: string;
+  url_avatar: string;
+  // We'll store grades in the component state
+  grade: string;
+  feedback: string;
+}
 
 export default function TeacherQualificationsPage() {
   const { toast } = useToast();
+  const { usuario } = useAuth();
+
   const [isEnteringGrades, setIsEnteringGrades] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [studentsForGrading, setStudentsForGrading] = useState<Student[]>([]);
+  
+  const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
+  const [studentsForGrading, setStudentsForGrading] = useState<StudentForGrading[]>([]);
+  
+  const [isLoadingCourses, setIsLoadingCourses] = useState(true);
+  const [isLoadingStudents, setIsLoadingStudents] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const teacherCourses = useMemo(() => {
-    return mockCourses.filter(course => course.instructorId === LOGGED_IN_TEACHER_ID);
-  }, []);
+  // Filters state
+  const [selectedClassInfo, setSelectedClassInfo] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedCourse, setSelectedCourse] = useState('');
+  const [selectedTask, setSelectedTask] = useState(''); // To know which task we are grading
+
+  useEffect(() => {
+    async function fetchTeacherCourses() {
+      if (!usuario?.identificador) {
+        setIsLoadingCourses(false);
+        return;
+      }
+      try {
+        const response = await fetch(`/api/maestros/${usuario.identificador}/cursos`);
+        if (response.ok) {
+          const data = await response.json();
+          setTeacherCourses(data);
+        }
+      } catch (error) {
+        console.error("Error fetching teacher courses:", error);
+      } finally {
+        setIsLoadingCourses(false);
+      }
+    }
+    fetchTeacherCourses();
+  }, [usuario]);
 
   const availableClasses = useMemo(() => {
     return Array.from(new Set(teacherCourses.map(c => `${c.nivel} - ${c.grado}º`)));
   }, [teacherCourses]);
+  
+  const availableSections = useMemo(() => {
+    if(!selectedClassInfo) return [];
+    // Assuming sections can be inferred or are standard
+    return ["A", "B", "C"];
+  },[selectedClassInfo]);
+
+  const availableCourses = useMemo(() => {
+    if (!selectedClassInfo || !selectedSection) return [];
+     const [level, grade] = selectedClassInfo.split(' - ');
+     return teacherCourses.filter(c => c.nivel === level && c.grado.toString() === grade.replace('º',''));
+  },[teacherCourses, selectedClassInfo, selectedSection]);
 
 
-  const studentsOfTeacher = useMemo(() => {
-      const studentSet = new Set<Student>();
-      const teacherCourseIds = teacherCourses.map(c => c.id);
-      mockStudents.forEach(student => {
-          if (student.courses.some(course => teacherCourseIds.includes(course.id))) {
-              studentSet.add(student);
-          }
-      });
-      return Array.from(studentSet);
-  }, [teacherCourses]);
-
-  const handleContinue = (filters: { classInfo: string, section: string, course: string }) => {
-    let students = studentsOfTeacher;
-
-    const [level, grade] = filters.classInfo.split(' - ');
-    const gradeNum = grade?.replace('º', '');
-
-    if (level && gradeNum) {
-        students = students.filter(s => {
-          const studentGradeLevel = s.nivel ? `${s.nivel} - ${s.grado}º` : '';
-          return studentGradeLevel === filters.classInfo;
-        });
+  const handleContinue = async () => {
+    if (!selectedClassInfo || !selectedSection || !selectedCourse || !selectedTask) {
+        toast({ title: "Faltan filtros", description: "Por favor, seleccione todos los campos.", variant: "destructive" });
+        return;
     }
-    if (filters.section) {
-      students = students.filter(s => s.section === filters.section);
-    }
-    if (filters.course) {
-        students = students.filter(student => student.courses.some(c => c.id === filters.course));
-    }
-    setStudentsForGrading(students);
+    
+    setIsLoadingStudents(true);
     setIsDialogOpen(false);
-    setIsEnteringGrades(true);
+    
+    try {
+        // Fetch students for the selected course
+        const response = await fetch(`/api/maestros/calificaciones?courseId=${selectedCourse}`);
+        if (!response.ok) throw new Error("No se pudieron cargar los estudiantes");
+        
+        const studentsData = await response.json();
+        
+        // Prepare state for grading UI
+        setStudentsForGrading(studentsData.map((student: any) => ({
+            id: student.id,
+            nombre: student.nombre,
+            url_avatar: student.url_avatar,
+            grade: '', // Default empty grade
+            feedback: '', // Default empty feedback
+        })));
+
+        setIsEnteringGrades(true);
+    } catch(error) {
+        toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
+    } finally {
+        setIsLoadingStudents(false);
+    }
   };
 
   const handleBack = () => {
     setIsEnteringGrades(false);
     setStudentsForGrading([]);
+    setSelectedClassInfo('');
+    setSelectedSection('');
+    setSelectedCourse('');
+    setSelectedTask('');
+  };
+
+  const handleGradeChange = (studentId: string, value: string) => {
+    setStudentsForGrading(prev => 
+      prev.map(s => s.id === studentId ? { ...s, grade: value } : s)
+    );
+  };
+  
+  const handleFeedbackChange = (studentId: string, value: string) => {
+    setStudentsForGrading(prev => 
+      prev.map(s => s.id === studentId ? { ...s, feedback: value } : s)
+    );
   };
   
   const handleSaveGrades = async () => {
     setIsSaving(true);
+    
+    const gradesToSubmit = studentsForGrading.map(s => ({
+      studentId: s.id,
+      taskId: selectedTask,
+      grade: s.grade,
+      feedback: s.feedback,
+    }));
+    
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await fetch('/api/maestros/calificaciones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(gradesToSubmit),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Error al guardar calificaciones");
+      }
+
       toast({
         title: "Calificaciones Guardadas",
         description: "Las notas han sido registradas exitosamente.",
@@ -129,18 +215,6 @@ export default function TeacherQualificationsPage() {
   };
 
   const UploadDialog = () => {
-    const [selectedClassInfo, setSelectedClassInfo] = useState('');
-    const [selectedSection, setSelectedSection] = useState('');
-    const [selectedCourse, setSelectedCourse] = useState('');
-
-    const onContinue = () => {
-        if (!selectedClassInfo || !selectedSection || !selectedCourse) {
-            toast({ title: "Faltan filtros", description: "Por favor, seleccione grado, sección y curso.", variant: "destructive" });
-            return;
-        }
-        handleContinue({classInfo: selectedClassInfo, section: selectedSection, course: selectedCourse});
-    }
-
     return (
         <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -148,63 +222,53 @@ export default function TeacherQualificationsPage() {
         </DialogHeader>
         <div className="py-4 space-y-4">
             <div className="grid gap-2">
-            <Label htmlFor="exam-title">Título de Examen</Label>
-            <Input id="exam-title" />
+                <Label htmlFor="exam-title">Título de Examen/Tarea</Label>
+                <Input id="exam-title" value={selectedTask} onChange={(e) => setSelectedTask(e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="class-select">Grado</Label>
+                    <Select value={selectedClassInfo} onValueChange={setSelectedClassInfo}>
+                    <SelectTrigger id="class-select">
+                        <SelectValue placeholder="Grado"/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        {availableClasses.map(classInfo => (
+                            <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
+                        ))}
+                    </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="section-select">Sección</Label>
+                    <Select value={selectedSection} onValueChange={setSelectedSection}>
+                    <SelectTrigger id="section-select">
+                        <SelectValue placeholder="Sección"/>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSections.map(section => (
+                        <SelectItem key={section} value={section}>{section}</SelectItem>
+                      ))}
+                    </SelectContent>
+                    </Select>
+                </div>
+            </div>
             <div className="grid gap-2">
-                <Label htmlFor="class-select">Grado</Label>
-                <Select value={selectedClassInfo} onValueChange={setSelectedClassInfo}>
-                <SelectTrigger id="class-select">
-                    <SelectValue placeholder="Grado"/>
+                <Label htmlFor="course-select">Curso</Label>
+                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedSection}>
+                <SelectTrigger id="course-select">
+                    <SelectValue placeholder={!selectedSection ? "Sección requerida" : "Seleccionar Curso"} />
                 </SelectTrigger>
                 <SelectContent>
-                    {availableClasses.map(classInfo => (
-                        <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
-                    ))}
-                </SelectContent>
-                </Select>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="section-select">Sección</Label>
-                <Select value={selectedSection} onValueChange={setSelectedSection}>
-                <SelectTrigger id="section-select">
-                    <SelectValue placeholder="Sección"/>
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="A">A</SelectItem>
-                    <SelectItem value="B">B</SelectItem>
-                    <SelectItem value="C">C</SelectItem>
-                </SelectContent>
-                </Select>
-            </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-                <Label htmlFor="total-marks">Calificación</Label>
-                <Input id="total-marks" placeholder="20" />
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="passing-marks">Calificaciones aprobatorias</Label>
-                <Input id="passing-marks" placeholder="11" />
-            </div>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="subject-select">Curso</Label>
-                <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                <SelectTrigger id="subject-select">
-                    <SelectValue placeholder="Seleccionar Curso" />
-                </SelectTrigger>
-                <SelectContent>
-                    {teacherCourses.map((course) => (
-                        <SelectItem key={course.id} value={course.id}>{course.name}</SelectItem>
+                    {availableCourses.map((course) => (
+                        <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
                     ))}
                 </SelectContent>
                 </Select>
             </div>
         </div>
         <DialogFooter>
-            <Button type="button" onClick={onContinue}>
+            <Button type="button" onClick={handleContinue}>
             Continuar <ChevronRight className="ml-2 h-4 w-4" />
             </Button>
         </DialogFooter>
@@ -235,8 +299,8 @@ export default function TeacherQualificationsPage() {
                 </Button>
               </CardHeader>
               <Separator />
-              <CardContent>
-                <div className="flex justify-center items-center py-16">
+              <CardContent className="flex justify-center items-center py-16">
+                  {isLoadingCourses ? <Loader2 className="h-8 w-8 animate-spin" /> : (
                   <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
                       <Button variant="outline" className="h-auto p-6 flex flex-col items-center justify-center space-y-3 rounded-lg shadow-md bg-card hover:bg-muted/50 border-border cursor-pointer">
@@ -248,22 +312,19 @@ export default function TeacherQualificationsPage() {
                     </DialogTrigger>
                     <UploadDialog />
                   </Dialog>
-                </div>
+                  )}
               </CardContent>
               <Separator />
-              <CardFooter className="p-3">
-              </CardFooter>
+              <CardFooter className="p-3"></CardFooter>
             </Card>
           ) : (
             <Card className="shadow-lg animate-fade-in">
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <div className="flex items-center gap-3">
                   <FileText className="h-5 w-5 text-muted-foreground" />
-                  <CardTitle className="text-lg">Ingresar Calificaciones</CardTitle>
+                  <CardTitle className="text-lg">Ingresar Calificaciones para: {selectedTask}</CardTitle>
                 </div>
-                <Button variant="ghost" size="icon">
-                  <Filter className="h-4 w-4" />
-                </Button>
+                <Button variant="ghost" size="icon"><Filter className="h-4 w-4" /></Button>
               </CardHeader>
               <Separator />
               <CardContent className="pt-6">
@@ -277,38 +338,52 @@ export default function TeacherQualificationsPage() {
                     Atrás
                   </Button>
                 </div>
+                {isLoadingStudents ? <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div> : (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>#</TableHead>
-                      <TableHead>ID de Estudiante</TableHead>
-                      <TableHead>Nombre</TableHead>
-                      <TableHead className="text-center">Puntuación total</TableHead>
-                      <TableHead className="text-center">Nota</TableHead>
+                      <TableHead>Estudiante</TableHead>
+                      <TableHead className="w-[120px] text-center">Nota ( /20)</TableHead>
+                      <TableHead className="text-center">Retroalimentación</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {studentsForGrading.map((student, index) => (
                         <TableRow key={student.id}>
                             <TableCell className="font-medium">{index + 1}.</TableCell>
-                            <TableCell>{student.id}</TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-3">
                                 <Avatar className="h-9 w-9">
-                                    <AvatarImage src={student.avatarUrl} alt={student.name} data-ai-hint="student avatar" />
-                                    <AvatarFallback>{student.firstName.charAt(0)}{student.lastName.charAt(0)}</AvatarFallback>
+                                    <AvatarImage src={student.url_avatar} alt={student.nombre} data-ai-hint="student avatar" />
+                                    <AvatarFallback>{student.nombre.charAt(0)}</AvatarFallback>
                                 </Avatar>
-                                <span className="font-medium text-foreground">{student.name}</span>
+                                <span className="font-medium text-foreground">{student.nombre}</span>
                                 </div>
                             </TableCell>
-                            <TableCell className="text-center">20</TableCell>
                             <TableCell className="text-center">
-                                <Input type="number" min="0" max="20" placeholder="--" className="w-24 mx-auto" />
+                                <Input 
+                                  type="number" 
+                                  min="0" max="20" 
+                                  placeholder="--" 
+                                  className="w-24 mx-auto text-center"
+                                  value={student.grade}
+                                  onChange={(e) => handleGradeChange(student.id, e.target.value)}
+                                />
+                            </TableCell>
+                            <TableCell>
+                                <Input
+                                  placeholder="Añadir comentario..." 
+                                  className="w-full"
+                                  value={student.feedback}
+                                  onChange={(e) => handleFeedbackChange(student.id, e.target.value)}
+                                />
                             </TableCell>
                         </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+                )}
               </CardContent>
               <CardFooter className="flex justify-end pt-4 mt-4 border-t">
                 <Button onClick={handleSaveGrades} disabled={isSaving} className="bg-green-600 hover:bg-green-700 text-white font-semibold">
