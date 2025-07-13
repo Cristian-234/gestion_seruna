@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -176,7 +177,13 @@ export default function StudentDashboardPage() {
                     </CardContent>
                 </Card>
                 
-                <Card className="shadow-lg animate-fade-in">
+                <div className="space-y-6">
+                    <StudentAttendanceChart attendanceSummary={asistencia} />
+                </div>
+            </section>
+            
+            <section className="grid grid-cols-1">
+                 <Card className="shadow-lg animate-fade-in">
                     <CardHeader>
                         <CardTitle>Próximos Eventos y Avisos</CardTitle>
                         <CardDescription>Mantente al día.</CardDescription>
@@ -224,10 +231,6 @@ export default function StudentDashboardPage() {
                         </div>
                     </CardContent>
                 </Card>
-            </section>
-            
-            <section className="grid grid-cols-1">
-                <StudentAttendanceChart attendanceSummary={asistencia} />
             </section>
 
         </div>
