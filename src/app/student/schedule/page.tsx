@@ -1,10 +1,11 @@
-
 import { PageTitle } from "@/components/common/PageTitle";
 import { CalendarClock } from "lucide-react";
 import { getConnection } from "@/lib/db";
 import { unstable_noStore as noStore } from 'next/cache';
 import { StudentScheduleView } from "@/components/calendar/StudentScheduleView";
 
+// NOTE: This page currently uses a mocked student ID. 
+// In a real app, you would get this from the user's session.
 const MOCKED_STUDENT_ID = 'S001';
 
 export type ScheduleEntry = {

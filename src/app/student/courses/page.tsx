@@ -1,4 +1,3 @@
-
 import { PageTitle } from "@/components/common/PageTitle";
 import { BookOpenText, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -8,7 +7,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getConnection } from "@/lib/db";
 import { unstable_noStore as noStore } from 'next/cache';
 
-const MOCKED_STUDENT_ID = 'S001';
+// NOTE: This page currently uses a mocked student ID. 
+// In a real app, you would get this from the user's session.
+const MOCKED_STUDENT_ID = 'S001'; 
 
 interface EnrolledCourse {
   id: string;

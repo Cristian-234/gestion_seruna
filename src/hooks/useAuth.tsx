@@ -9,6 +9,10 @@ interface Usuario {
   correo: string;
   rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
   tema: 'claro' | 'oscuro';
+  // Add more fields from 'estudiantes' table if needed for display
+  nombre?: string;
+  primer_nombre?: string;
+  url_avatar?: string;
 }
 
 interface AuthContextType {
@@ -27,14 +31,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  // Verificar si hay un usuario guardado en localStorage al cargar
+  // Verify if a user is saved in localStorage on load
   useEffect(() => {
-    const usuarioGuardado = localStorage.getItem('user'); // Changed from 'usuario' to 'user' to match login
+    const usuarioGuardado = localStorage.getItem('user');
     if (usuarioGuardado) {
       try {
         setUsuario(JSON.parse(usuarioGuardado));
       } catch (error) {
-        console.error('Error al parsear usuario guardado:', error);
+        console.error('Error parsing stored user:', error);
         localStorage.removeItem('user');
       }
     }
@@ -42,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (correo: string, contrasena: string): Promise<boolean> => {
+    setIsLoading(true);
     try {
       const response = await fetch('/api/login', {
         method: 'POST',
@@ -54,10 +59,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await response.json();
 
       if (response.ok) {
-        setUsuario(data.usuario);
-        localStorage.setItem('user', JSON.stringify(data.usuario));
+        // Fetch student details if the role is 'estudiante'
+        let fullUsuario = data.usuario;
+        if (data.usuario.rol === 'estudiante') {
+            const studentRes = await fetch(`/api/estudiantes/${data.usuario.identificador}`);
+            if(studentRes.ok) {
+                const studentData = await studentRes.json();
+                fullUsuario = { ...data.usuario, ...studentData };
+            }
+        }
+
+        setUsuario(fullUsuario);
+        localStorage.setItem('user', JSON.stringify(fullUsuario));
         
-        // Redirigir según el rol del usuario
         setTimeout(() => {
           switch (data.usuario.rol) {
             case 'admin':
@@ -71,9 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               router.push('/student/dashboard');
               break;
             default:
-              router.push('/login'); // Fallback to login
+              router.push('/login');
           }
-        }, 1500);
+        }, 500); // Shorter delay for better UX
         
         return true;
       } else {
@@ -81,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error('Error durante el login:', error);
+      setIsLoading(false);
       return false;
     }
   };
@@ -124,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateTheme,
   };
   
-  if (isLoading) {
+  if (isLoading && !usuario) {
     return (
       <div className="w-screen h-screen flex justify-center items-center">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />

@@ -1,10 +1,11 @@
-
 import { PageTitle } from "@/components/common/PageTitle";
 import { Award } from "lucide-react";
 import { getConnection } from "@/lib/db";
 import { unstable_noStore as noStore } from 'next/cache';
 import { GradesView } from "./GradesView";
 
+// NOTE: This page currently uses a mocked student ID. 
+// In a real app, you would get this from the user's session.
 const MOCKED_STUDENT_ID = 'S001';
 
 export interface GradeEntry {
@@ -54,6 +55,7 @@ async function getStudentGrades(studentId: string): Promise<BimesterGrades[]> {
 }
 
 export default async function StudentGradesPage() {
+  // In a real app, you would get the studentId from the session.
   const studentGrades = await getStudentGrades(MOCKED_STUDENT_ID);
   
   return (

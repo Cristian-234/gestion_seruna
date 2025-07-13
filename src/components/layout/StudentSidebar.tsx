@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from 'next/link';
@@ -78,7 +77,7 @@ export function StudentSidebar() {
   const { usuario, logout } = useAuth();
   
   const getInitials = (name: string = '') => {
-    const names = name.split(' ');
+    const names = name ? name.split(' ') : [];
     if (names.length > 1) {
       return `${names[0][0]}${names[1][0]}`;
     }
@@ -107,7 +106,7 @@ export function StudentSidebar() {
       <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
           <Avatar className="h-9 w-9">
-            <AvatarImage src={usuario?.url_avatar} alt={usuario?.nombre} data-ai-hint="student avatar" />
+            <AvatarImage src={usuario?.url_avatar || undefined} alt={usuario?.nombre} data-ai-hint="student avatar" />
             <AvatarFallback>{getInitials(usuario?.nombre)}</AvatarFallback>
           </Avatar>
           <div className="group-data-[collapsible=icon]:hidden">

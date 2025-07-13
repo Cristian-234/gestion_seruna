@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -89,22 +88,21 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
-  async function fetchAssignments() {
+  async function fetchAssignments(id: string) {
+    if (!id) return;
     try {
       setIsLoadingAssignments(true);
-      const response = await fetch(`/api/estudiantes/${studentId}/tareas`);
+      const response = await fetch(`/api/cursos/${id}/tareas?studentId=${studentId}`);
       if (!response.ok) {
         throw new Error('No se pudieron cargar las tareas.');
       }
-      const data = await response.json();
+      const allTasks: Assignment[] = await response.json();
       
-      const courseTasks = {
-          pendientes: data.pendientes.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
-          entregadas: data.entregadas.filter((t: Assignment) => t.nombre_curso === courseDetails.nombre),
-      }
+      const pending = allTasks.filter(t => !t.estado_entrega);
+      const submitted = allTasks.filter(t => t.estado_entrega);
 
-      setPendingAssignments(courseTasks.pendientes);
-      setSubmittedAssignments(courseTasks.entregadas);
+      setPendingAssignments(pending);
+      setSubmittedAssignments(submitted);
     } catch (error) {
       console.error(error);
       toast({
@@ -118,10 +116,8 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
   }
 
   useEffect(() => {
-    if(studentId){
-      fetchAssignments();
-    }
-  }, [courseDetails.nombre, studentId]);
+    fetchAssignments(courseDetails.id);
+  }, [courseDetails.id, studentId]);
   
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -143,8 +139,6 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
     setIsUploading(true);
     
     try {
-      // En una aplicación real, aquí subirías el archivo a un servicio de almacenamiento (S3, Firebase Storage, etc.)
-      // y obtendrías la URL. Para esta simulación, solo usamos el nombre del archivo.
       const simulatedFileUrl = `/uploads/${studentId}/${file.name}`;
 
       const response = await fetch('/api/entregas', {
@@ -169,7 +163,7 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
         variant: "success",
       });
       
-      await fetchAssignments(); // Recargar las tareas para reflejar el cambio de estado
+      await fetchAssignments(courseDetails.id);
       setIsSubmitModalOpen(false);
 
     } catch (error) {
@@ -216,10 +210,10 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
                     {task.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {task.comentario_docente}</p>}
                 </div>
             )}
-            {task.estado_entrega === 'Entregado' && (
+            {task.estado_entrega === 'Entregado' && task.fecha_entregada && (
                 <div className="mt-4 flex items-center gap-2 text-sm text-foreground p-3 bg-blue-500/10 border border-blue-500/20 rounded-md">
                     <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                    <span>Entregado: {new Date(task.fecha_entregada!).toLocaleString('es-ES')}</span>
+                    <span>Entregado: {new Date(task.fecha_entregada).toLocaleString('es-ES')}</span>
                 </div>
             )}
         </CardContent>

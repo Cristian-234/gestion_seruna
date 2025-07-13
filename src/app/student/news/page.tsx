@@ -1,4 +1,3 @@
-
 import { PageTitle } from "@/components/common/PageTitle";
 import { Newspaper, User, Building, Download, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { getConnection } from "@/lib/db";
 import { unstable_noStore as noStore } from 'next/cache';
 
+// NOTE: This page currently uses a mocked student ID. 
+// In a real app, you would get this from the user's session.
 const MOCKED_STUDENT_ID = 'S001';
 
 interface Notice {
@@ -85,7 +86,7 @@ export default async function StudentNewsPage() {
     urgente: { label: 'Urgente', color: 'bg-red-500/20 text-red-600 border-red-500/30' },
     informativo: { label: 'Informativo', color: 'bg-blue-500/20 text-blue-600 border-blue-500/30' },
     normal: { label: 'Normal', color: 'bg-green-500/20 text-green-600 border-green-500/30' },
-    advertencia: { label: 'Advertencia', color: 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30' }
+    warning: { label: 'Advertencia', color: 'bg-yellow-500/20 text-yellow-600 border-yellow-500/30' },
   };
 
   const getSenderIcon = (sender: string) => {

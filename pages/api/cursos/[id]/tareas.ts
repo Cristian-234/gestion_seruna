@@ -3,18 +3,15 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const { id } = req.query; // Este es el id del curso
+  const { id, studentId } = req.query; // Este es el id del curso
 
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  if (!id) {
-    return res.status(400).json({ error: 'ID del curso es requerido' });
+  if (!id || !studentId) {
+    return res.status(400).json({ error: 'ID del curso y del estudiante son requeridos' });
   }
-  
-  // Asumimos un ID de estudiante fijo por ahora. En una app real, vendría de la sesión.
-  const studentId = 'S001'; 
   
   const conn = await getConnection();
   try {
