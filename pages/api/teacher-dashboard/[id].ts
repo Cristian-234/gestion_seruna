@@ -1,3 +1,4 @@
+
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -48,7 +49,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 `SELECT id, nombre, horario, nivel, grado, seccion FROM cursos WHERE id_instructor = ? AND horario LIKE ? ORDER BY horario`,
                 [id, `%${todayDayAbbr}%`]
             );
-            upcomingClasses = todayClassesResult.map((course: any) => {
+            upcomingClasses = todayClassesResult.map((course: any): UpcomingClass => {
                 const timeMatch = course.horario.match(/(\d{2}:\d{2}-\d{2}:\d{2})/);
                 return {
                     id: course.id,
@@ -56,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     subject: course.nombre,
                     classInfo: `${course.nivel} ${course.grado}º ${course.seccion}`,
                 };
-            }).sort((a,b) => a.time.localeCompare(b.time));
+            }).sort((a: UpcomingClass, b: UpcomingClass) => a.time.localeCompare(b.time));
         }
         
         // 4. Get Today's Attendance Percentage
