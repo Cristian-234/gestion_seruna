@@ -2,9 +2,6 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
 
-// Mocked user ID for demonstration. In a real app, this would come from the session.
-const MOCKED_STUDENT_ID = 'S001';
-
 interface Course {
   id: string;
   nombre: string;
@@ -45,7 +42,14 @@ async function getStudentDashboardData(studentId: string) {
             `SELECT titulo, fecha, remitente FROM comunicados ORDER BY fecha DESC LIMIT 3`
         );
         const [anuncios] = await conn.query(
-            `SELECT titulo, fecha FROM anuncios_cursos ORDER BY fecha DESC LIMIT 3`
+            `SELECT a.titulo, a.fecha, c.nombre AS remitente 
+             FROM anuncios_cursos a
+             JOIN estudiantes_cursos ec ON a.id_curso = ec.id_curso
+             JOIN cursos c ON a.id_curso = c.id
+             WHERE ec.id_estudiante = ? 
+             ORDER BY a.fecha DESC 
+             LIMIT 3`,
+            [studentId]
         );
         const [promedioResult]: any[] = await conn.query(
             `SELECT ROUND(AVG(promedio), 2) AS promedio_general FROM notas_bimestre WHERE id_estudiante = ?`,
@@ -54,7 +58,9 @@ async function getStudentDashboardData(studentId: string) {
         const [tareas] = await conn.query(`
             SELECT t.titulo, t.fecha_entrega, c.nombre AS curso FROM estudiantes_cursos ec
             JOIN tareas t ON t.id_curso = ec.id_curso JOIN cursos c ON c.id = t.id_curso
-            WHERE ec.id_estudiante = ? AND t.fecha_entrega >= CURDATE() ORDER BY t.fecha_entrega ASC LIMIT 3`,
+            LEFT JOIN entregas e ON t.id = e.id_tarea AND e.id_estudiante = ec.id_estudiante
+            WHERE ec.id_estudiante = ? AND e.id IS NULL AND t.fecha_entrega >= CURDATE() 
+            ORDER BY t.fecha_entrega ASC LIMIT 3`,
             [studentId]
         );
 

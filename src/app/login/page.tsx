@@ -12,6 +12,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react';
 import loginImg from '@/recursos/login.png';
 import { initialConfig } from '@/lib/config';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const router = useRouter();
   const schoolName = initialConfig.name;
   const { toast } = useToast();
+  const { login } = useAuth();
 
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -28,44 +30,17 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo: email, contrasena: password }),
-      });
+      const success = await login(email, password);
 
-      const data = await response.json();
-
-      if (response.ok) {
+      if (success) {
         toast({
             title: "¡Éxito!",
             description: "Has iniciado sesión correctamente. Redirigiendo...",
             variant: "success",
         });
-
-        // Guardar la información del usuario en localStorage para persistir la sesión
-        localStorage.setItem('user', JSON.stringify(data.usuario));
-        
-        setTimeout(() => {
-            switch (data.usuario.rol) {
-                case 'admin':
-                case 'propietario':
-                    router.push('/admin/dashboard');
-                    break;
-                case 'profesor':
-                    router.push('/teacher/dashboard');
-                    break;
-                case 'estudiante':
-                    router.push('/student/dashboard');
-                    break;
-                default:
-                    // Fallback a una página genérica o al login si el rol no es reconocido
-                    router.push('/login'); 
-            }
-        }, 1500);
-
+        // La redirección es manejada por el hook useAuth
       } else {
-        throw new Error(data.error || 'Error al iniciar sesión');
+         throw new Error('Credenciales inválidas o error del servidor.');
       }
     } catch (error) {
       toast({

@@ -14,9 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { StudentAttendanceChart } from '@/components/dashboard/StudentAttendanceChart';
-
-// Mocked user ID for demonstration. In a real app, this would come from the session.
-const MOCKED_STUDENT_ID = 'S001';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Course {
   id: string;
@@ -53,14 +51,16 @@ interface DashboardData {
 
 
 export default function StudentDashboardPage() {
+    const { usuario } = useAuth();
     const [data, setData] = React.useState<DashboardData | null>(null);
     const [isLoading, setIsLoading] = React.useState(true);
 
     React.useEffect(() => {
         async function fetchData() {
+            if (!usuario?.identificador) return;
             try {
                 setIsLoading(true);
-                const response = await fetch(`/api/student-dashboard/${MOCKED_STUDENT_ID}`);
+                const response = await fetch(`/api/student-dashboard/${usuario.identificador}`);
                 if (!response.ok) {
                     throw new Error('No se pudieron cargar los datos del panel.');
                 }
@@ -73,7 +73,7 @@ export default function StudentDashboardPage() {
             }
         }
         fetchData();
-    }, []);
+    }, [usuario]);
 
     if (isLoading) {
         return (
@@ -96,7 +96,7 @@ export default function StudentDashboardPage() {
 
     return (
         <div className="space-y-6 md:space-y-8">
-            <PageTitle title="Panel del Estudiante" subtitle="¡Bienvenida de nuevo!" />
+            <PageTitle title="Panel del Estudiante" subtitle={`¡Bienvenida de nuevo, ${usuario?.primer_nombre || 'estudiante'}!`} />
 
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">

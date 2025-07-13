@@ -27,6 +27,7 @@ import { Separator } from '@/components/ui/separator';
 import { initialConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import React from 'react';
+import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
   { href: '/student/dashboard', label: 'Panel', icon: LayoutGrid },
@@ -74,6 +75,15 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
 
 export function StudentSidebar() {
   const schoolName = initialConfig.name;
+  const { usuario, logout } = useAuth();
+  
+  const getInitials = (name: string = '') => {
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[1][0]}`;
+    }
+    return name.substring(0, 2);
+  }
 
   return (
     <>
@@ -97,12 +107,12 @@ export function StudentSidebar() {
       <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
           <Avatar className="h-9 w-9">
-            <AvatarImage src="https://placehold.co/40x40.png" alt="Usuario" data-ai-hint="student avatar" />
-            <AvatarFallback>AP</AvatarFallback>
+            <AvatarImage src={usuario?.url_avatar} alt={usuario?.nombre} data-ai-hint="student avatar" />
+            <AvatarFallback>{getInitials(usuario?.nombre)}</AvatarFallback>
           </Avatar>
           <div className="group-data-[collapsible=icon]:hidden">
-            <p className="text-sm font-medium text-sidebar-foreground">Ana Pérez</p>
-            <p className="text-xs text-muted-foreground">ana.perez@example.com</p>
+            <p className="text-sm font-medium text-sidebar-foreground">{usuario?.nombre}</p>
+            <p className="text-xs text-muted-foreground">{usuario?.correo}</p>
           </div>
         </div>
         <Separator className="my-3 bg-sidebar-border" />
@@ -111,10 +121,11 @@ export function StudentSidebar() {
              <SidebarMenuItem className="relative">
                 <SidebarMenuButton
                   asChild
+                  onClick={logout}
                   tooltip={{ children: 'Cerrar Sesión', className:"bg-destructive text-destructive-foreground border-border shadow-md" }}
                   className="justify-start hover:bg-destructive/10 hover:text-destructive group-data-[collapsible=icon]:bg-destructive/20 group-data-[collapsible=icon]:hover:bg-destructive/30 group-data-[collapsible=icon]:text-destructive"
                 >
-                  <Link href="/logout">
+                  <Link href="#">
                     <LogOut className="h-6 w-6 shrink-0" />
                     <span className="group-data-[collapsible=icon]:hidden">Cerrar Sesión</span>
                   </Link>
