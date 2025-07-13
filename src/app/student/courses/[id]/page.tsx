@@ -17,7 +17,7 @@ interface CourseDetails {
   descripcion: string;
   horario: string;
   instructor: string;
-  avatar_instructor: string; // Corrected field name
+  avatar_instructor: string;
   departamento: string;
   url_plan_estudios: string;
 }
@@ -30,7 +30,7 @@ interface Assignment {
   estado: 'Pendiente' | 'Entregado' | 'Calificado';
   calificacion?: number;
   archivo_entregado?: string;
-  feedback?: string;
+  retroalimentacion?: string;
 }
 
 interface CourseAnnouncement {

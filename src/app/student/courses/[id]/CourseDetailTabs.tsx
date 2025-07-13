@@ -34,6 +34,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 interface CourseDetails {
   id: string;
@@ -42,7 +44,7 @@ interface CourseDetails {
   descripcion: string;
   horario: string;
   instructor: string;
-  avatar_instructor: string; // Corrected field
+  avatar_instructor: string;
   departamento: string;
   url_plan_estudios: string;
 }
@@ -55,7 +57,7 @@ interface Assignment {
   estado: 'Pendiente' | 'Entregado' | 'Calificado';
   calificacion?: number;
   archivo_entregado?: string;
-  feedback?: string;
+  retroalimentacion?: string;
 }
 
 interface CourseAnnouncement {
@@ -177,7 +179,7 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                                 <div>
                                     <CardTitle className="text-lg">{assignment.titulo}</CardTitle>
                                     <CardDescription>
-                                        Fecha de entrega: {new Date(assignment.fecha_entrega).toLocaleDateString('es-ES')}
+                                        Fecha de entrega: {format(new Date(assignment.fecha_entrega), "dd 'de' MMMM 'de' yyyy", { locale: es })}
                                     </CardDescription>
                                 </div>
                                 {getStatusBadge(assignment.estado)}
@@ -188,7 +190,7 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                              {assignment.estado === 'Calificado' && (
                                 <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
                                     <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {assignment.calificacion}/20</h4>
-                                    {assignment.feedback && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.feedback}</p>}
+                                    {assignment.retroalimentacion && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {assignment.retroalimentacion}</p>}
                                 </div>
                             )}
                             {assignment.estado === 'Entregado' && assignment.archivo_entregado && (
