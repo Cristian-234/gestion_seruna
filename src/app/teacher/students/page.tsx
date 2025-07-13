@@ -1,13 +1,12 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   Search as SearchIcon,
   ListOrdered,
-  Eye,
+  Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,8 +28,6 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PageTitle } from '@/components/common/PageTitle';
-import { mockStudents, mockCourses } from '@/lib/mockData';
-import type { Student } from '@/lib/mockData';
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -40,71 +37,121 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/hooks/useAuth';
 
+interface StudentForTeacher {
+  id: string;
+  nombre: string;
+  primer_nombre: string;
+  apellido: string;
+  url_avatar: string;
+  correo: string;
+  telefono: string;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
+  seccion: string;
+  nombre_tutor: string;
+}
+
+interface TeacherCourse {
+    id: string;
+    nombre: string;
+    nivel: 'Primaria' | 'Secundaria';
+    grado: number;
+}
 
 // Simula el ID del docente que ha iniciado sesión
 const LOGGED_IN_TEACHER_ID = "T1749005331";
 
 export default function TeacherStudentsPage() {
   const { toast } = useToast();
-  
-  const [allStudents] = useState<Student[]>(mockStudents);
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
-  
+  const { usuario } = useAuth(); // Usamos el hook de autenticación
+
+  const [allStudents, setAllStudents] = useState<StudentForTeacher[]>([]);
+  const [filteredStudents, setFilteredStudents] = useState<StudentForTeacher[]>([]);
+  const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [selectedCourse, setSelectedCourse] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Encuentra los cursos que enseña el docente logueado
-  const teacherCourses = useMemo(() => {
-    return mockCourses.filter(course => course.instructorId === LOGGED_IN_TEACHER_ID);
-  }, []);
-  
-  // Extrae los IDs de los cursos que enseña el docente
-  const teacherCourseIds = useMemo(() => {
-      return teacherCourses.map(course => course.id);
-  }, [teacherCourses]);
+  // Fetch teacher's courses
+  useEffect(() => {
+    async function fetchTeacherCourses() {
+      if (!usuario?.identificador) return;
+      try {
+        const response = await fetch(`/api/maestros/${usuario.identificador}/cursos`);
+        if (response.ok) {
+          const data = await response.json();
+          setTeacherCourses(data);
+        }
+      } catch (error) {
+        console.error("Error fetching teacher courses:", error);
+      }
+    }
 
-  // Filtra la lista de todos los estudiantes para obtener solo los que están en los cursos del docente
-  const studentsOfTeacher = useMemo(() => {
-      // Usamos un Set para evitar duplicados si un estudiante está en varios cursos del mismo profesor
-      const studentSet = new Set<Student>();
-      allStudents.forEach(student => {
-          if (student.courses.some(course => teacherCourseIds.includes(course.id))) {
-              studentSet.add(student);
-          }
-      });
-      return Array.from(studentSet);
-  }, [allStudents, teacherCourseIds]);
+    // Usar el ID del usuario logueado o el ID de prueba si no está disponible
+    const teacherId = usuario?.identificador || LOGGED_IN_TEACHER_ID;
+    if (teacherId) {
+        fetchTeacherCourses();
+    }
+  }, [usuario]);
+  
+  // Fetch teacher's students
+  useEffect(() => {
+    async function fetchStudents() {
+      const teacherId = usuario?.identificador || LOGGED_IN_TEACHER_ID;
+      if (!teacherId) {
+        setIsLoading(false);
+        return;
+      }
+      
+      try {
+        setIsLoading(true);
+        const response = await fetch(`/api/maestros/${teacherId}/estudiantes`);
+        if (response.ok) {
+          const data = await response.json();
+          setAllStudents(data);
+          setFilteredStudents(data);
+        } else {
+          toast({ title: "Error", description: "No se pudieron cargar los estudiantes.", variant: "destructive" });
+        }
+      } catch (error) {
+        toast({ title: "Error de red", description: "No se pudo conectar al servidor.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    fetchStudents();
+  }, [usuario, toast]);
   
   const availableClasses = useMemo(() => {
-    const classSet = new Set(teacherCourses.map(c => c.classId || ''));
-    return Array.from(classSet).filter(Boolean);
+    if (!teacherCourses) return [];
+    const classSet = new Set(teacherCourses.map(c => `${c.nivel} - ${c.grado}º`));
+    return Array.from(classSet);
   }, [teacherCourses]);
-  
-  const classDisplayMapping: { [key: string]: string } = {
-      "5-sec": "5º de Secundaria",
-      "3-sec": "3º de Secundaria",
-      "4-sec": "4º de Secundaria",
-  };
-
 
   const handleSearch = () => {
-    let students = studentsOfTeacher;
+    let students = allStudents;
 
     if (selectedClass !== 'all') {
-      students = students.filter(s => s.classId === selectedClass);
+      const [level, grade] = selectedClass.split(' - ');
+      students = students.filter(s => s.nivel === level && s.grado.toString() === grade.replace('º', ''));
     }
     if (selectedSection !== 'all') {
-      students = students.filter(s => s.section === selectedSection);
+      students = students.filter(s => s.seccion === selectedSection);
     }
     if (selectedCourse !== 'all') {
-      students = students.filter(student => student.courses.some(course => course.id === selectedCourse));
+        // Since we don't have course data per student from this endpoint, we can't filter by course yet.
+        // This functionality can be added by enhancing the API endpoint.
+        toast({ title: "Filtro no disponible", description: "El filtrado por curso específico se implementará pronto.", variant: "info" });
     }
     if (searchTerm) {
       students = students.filter(s => 
-        s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        s.nombre.toLowerCase().includes(searchTerm.toLowerCase()) || 
         s.id.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
@@ -116,11 +163,6 @@ export default function TeacherStudentsPage() {
         variant: "info",
     });
   };
-
-  // Carga inicial de estudiantes
-  useState(() => {
-    setFilteredStudents(studentsOfTeacher);
-  });
 
   return (
     <>
@@ -142,8 +184,8 @@ export default function TeacherStudentsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas mis clases</SelectItem>
-                  {availableClasses.map(classId => (
-                     <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
+                  {availableClasses.map(classInfo => (
+                     <SelectItem key={classInfo} value={classInfo}>{classInfo}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -171,7 +213,7 @@ export default function TeacherStudentsPage() {
                 <SelectContent>
                   <SelectItem value="all">Todos mis cursos</SelectItem>
                   {teacherCourses.map(course => (
-                    <SelectItem key={course.id} value={course.id}>{course.name}</SelectItem>
+                    <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -199,7 +241,7 @@ export default function TeacherStudentsPage() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <ListOrdered className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">Lista de estudiantes</CardTitle>
+            <CardTitle className="text-lg">Lista de estudiantes ({filteredStudents.length})</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -207,13 +249,19 @@ export default function TeacherStudentsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>#</TableHead>
-                <TableHead>Identificación de estudiante</TableHead>
+                <TableHead>ID de estudiante</TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Apoderado</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStudents.length > 0 ? (
+              {isLoading ? (
+                <TableRow>
+                    <TableCell colSpan={4} className="text-center h-24">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+                    </TableCell>
+                </TableRow>
+              ) : filteredStudents.length > 0 ? (
                 filteredStudents.map((student, index) => (
                   <TableRow key={student.id} className="hover:bg-muted/50 transition-colors">
                     <TableCell className="font-medium">{index + 1}.</TableCell>
@@ -221,13 +269,13 @@ export default function TeacherStudentsPage() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
-                          <AvatarImage src={student.avatarUrl} alt={student.name} data-ai-hint="student avatar" />
-                          <AvatarFallback>{student.name.substring(0, 2)}</AvatarFallback>
+                          <AvatarImage src={student.url_avatar} alt={student.nombre} data-ai-hint="student avatar" />
+                          <AvatarFallback>{student.primer_nombre?.substring(0, 1)}{student.apellido?.substring(0, 1)}</AvatarFallback>
                         </Avatar>
-                         <span className="font-medium text-foreground">{student.name}</span>
+                         <span className="font-medium text-foreground">{student.nombre}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{student.guardianName}</TableCell>
+                    <TableCell className="text-muted-foreground">{student.nombre_tutor}</TableCell>
                   </TableRow>
                 ))
               ) : (
@@ -240,7 +288,7 @@ export default function TeacherStudentsPage() {
             </TableBody>
           </Table>
         </CardContent>
-         {filteredStudents.length > 0 && (
+         {filteredStudents.length > 5 && (
             <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
                 <Button variant="outline" size="sm" onClick={() => toast({description: "Ya estás en la primera página."})}>anterior</Button>
                 <Button variant="outline" size="sm" className="bg-primary/10 text-primary border-primary">1</Button>
