@@ -119,6 +119,7 @@ export default function LeavePage() {
           variant: "success"
         });
         
+        // Limpiar el formulario y recargar el historial
         setLeaveType('');
         setDescription('');
         setStartDate(undefined);
@@ -267,7 +268,7 @@ export default function LeavePage() {
                                         <AccordionTrigger className="hover:no-underline">
                                         <div className="flex justify-between items-center w-full pr-4">
                                             <span className="font-medium text-foreground">{request.tipo}</span>
-                                            <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.status])}>
+                                            <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.estado])}>
                                                 {request.estado}
                                             </Badge>
                                         </div>

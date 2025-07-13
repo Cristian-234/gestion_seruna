@@ -37,6 +37,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
         
+        // El studentId que llega es el 'identificador' de la tabla de usuarios
         const [userResult]: any = await conn.query('SELECT id FROM usuarios WHERE identificador = ?', [postStudentId]);
         
         if (userResult.length === 0) {
