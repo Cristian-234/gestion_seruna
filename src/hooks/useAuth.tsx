@@ -139,14 +139,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateTheme,
   };
   
-  if (isLoading && !usuario) {
-    return (
-      <div className="w-screen h-screen flex justify-center items-center">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    )
-  }
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
