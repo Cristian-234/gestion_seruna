@@ -1,11 +1,11 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
+import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   NotebookText, 
-  Search, 
   Award,
   Loader2,
   PlusCircle,
@@ -266,8 +266,10 @@ export default function TeacherGradesPage() {
                     </p>
                   </div>
                   <div className="flex items-center sm:border-l sm:pl-4 sm:ml-4 border-t sm:border-t-0 pt-4 sm:pt-0 mt-4 sm:mt-0">
-                    <Button variant="outline" size="sm" className="mr-2" onClick={() => toast({description: 'Funcionalidad de calificar próximamente'})}>
-                      <Award className="mr-2 h-4 w-4"/>Calificar
+                    <Button asChild variant="outline" size="sm" className="mr-2">
+                        <Link href={`/teacher/grades/${task.id}`}>
+                            <Award className="mr-2 h-4 w-4"/>Calificar
+                        </Link>
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleOpenModal('edit', task)}>
                       <Edit className="h-5 w-5"/>
