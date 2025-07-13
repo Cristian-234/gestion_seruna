@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import {
   Card,
@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Search, FileText, ClipboardCheck, Database, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { Search, ClipboardCheck, Database, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -37,114 +37,168 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { mockStudents, mockCourses, type Student } from '@/lib/mockData';
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/hooks/useAuth';
 
-// Simula el ID del docente que ha iniciado sesión
-const LOGGED_IN_TEACHER_ID = "T1749005331";
+interface StudentForTeacher {
+  id: string;
+  nombre: string;
+  primer_nombre: string;
+  apellido: string;
+  url_avatar: string;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
+  seccion: string;
+}
+
+interface TeacherCourse {
+    id: string;
+    nombre: string;
+    nivel: 'Primaria' | 'Secundaria';
+    grado: number;
+}
 
 export default function TeacherAttendancePage() {
   const { toast } = useToast();
+  const { usuario } = useAuth();
+
   const [date, setDate] = useState<Date | undefined>(new Date());
   
   // State for filters
-  const [selectedClass, setSelectedClass] = useState<string>('all');
-  const [selectedSection, setSelectedSection] = useState<string>('all');
   const [selectedCourse, setSelectedCourse] = useState<string>('all');
   
-  // State for student list
+  // Data state
+  const [teacherCourses, setTeacherCourses] = useState<TeacherCourse[]>([]);
+  const [allStudents, setAllStudents] = useState<StudentForTeacher[]>([]);
+  const [filteredStudents, setFilteredStudents] = useState<StudentForTeacher[]>([]);
+  const [attendance, setAttendance] = useState<Record<string, boolean>>({});
+
+  // Loading states
+  const [isDataLoading, setIsDataLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
-  const [filteredStudents, setFilteredStudents] = useState<Student[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Derivados de la carga académica del docente
-  const teacherCourses = useMemo(() => {
-    return mockCourses.filter(course => course.instructorId === LOGGED_IN_TEACHER_ID);
-  }, []);
-  
-  const teacherCourseIds = useMemo(() => {
-      return teacherCourses.map(course => course.id);
-  }, [teacherCourses]);
-  
-  const studentsOfTeacher = useMemo(() => {
-      const studentSet = new Set<Student>();
-      mockStudents.forEach(student => {
-          if (student.courses.some(course => teacherCourseIds.includes(course.id))) {
-              studentSet.add(student);
+  // Fetch teacher's courses
+  useEffect(() => {
+    async function fetchTeacherCourses(teacherId: string) {
+      try {
+        const response = await fetch(`/api/maestros/${teacherId}/cursos`);
+        if (response.ok) {
+          const data = await response.json();
+          setTeacherCourses(data);
+          if (data.length > 0) {
+            setSelectedCourse(data[0].id); // Select the first course by default
           }
-      });
-      return Array.from(studentSet);
-  }, [teacherCourseIds]);
+        }
+      } catch (error) {
+        console.error("Error fetching teacher courses:", error);
+      }
+    }
 
-  const availableClasses = useMemo(() => {
-    const classSet = new Set(teacherCourses.map(c => c.classId || ''));
-    return Array.from(classSet).filter(Boolean);
-  }, [teacherCourses]);
+    if (usuario?.identificador) {
+        fetchTeacherCourses(usuario.identificador);
+    }
+  }, [usuario]);
 
-  const classDisplayMapping: { [key: string]: string } = {
-      "5-sec": "5º de Secundaria",
-      "3-sec": "3º de Secundaria",
-      "4-sec": "4º de Secundaria",
+  // Fetch all students for the teacher
+  useEffect(() => {
+    async function fetchAllStudents(teacherId: string) {
+      try {
+        const response = await fetch(`/api/maestros/${teacherId}/estudiantes`);
+        if (response.ok) {
+          const data = await response.json();
+          setAllStudents(data);
+        }
+      } catch (error) {
+        console.error("Error fetching students:", error);
+      } finally {
+        setIsDataLoading(false);
+      }
+    }
+     if (usuario?.identificador) {
+        fetchAllStudents(usuario.identificador);
+    } else {
+        setIsDataLoading(false);
+    }
+  }, [usuario]);
+
+  // Filter students when selectedCourse changes
+  useEffect(() => {
+    if (selectedCourse === 'all') {
+      setFilteredStudents(allStudents);
+    } else {
+      const course = teacherCourses.find(c => c.id === selectedCourse);
+      if(course) {
+        const studentsInCourse = allStudents.filter(s => s.nivel === course.nivel && s.grado === course.grado);
+        setFilteredStudents(studentsInCourse);
+      }
+    }
+    // Reset attendance state when list changes
+    const initialAttendance = (selectedCourse === 'all' ? allStudents : filteredStudents).reduce((acc, student) => {
+      acc[student.id] = true; // Default to 'Present'
+      return acc;
+    }, {} as Record<string, boolean>);
+    setAttendance(initialAttendance);
+  }, [selectedCourse, allStudents, teacherCourses]);
+
+
+  const handleAttendanceChange = (studentId: string, isPresent: boolean) => {
+    setAttendance(prev => ({ ...prev, [studentId]: isPresent }));
   };
-
-  const handleSearch = () => {
-    setIsSearching(true);
-    // Simulate API call
-    setTimeout(() => {
-      let students = studentsOfTeacher;
-      if (selectedClass !== 'all') {
-        students = students.filter(s => s.classId === selectedClass);
-      }
-      if (selectedSection !== 'all') {
-        students = students.filter(s => s.section === selectedSection);
-      }
-      if (selectedCourse !== 'all') {
-        students = students.filter(student => student.courses.some(course => course.id === selectedCourse));
-      }
-      
-      setFilteredStudents(students);
-      toast({
-        title: "Búsqueda Realizada",
-        description: `Se encontraron ${students.length} estudiantes.`,
-        variant: "info",
-      });
-      setIsSearching(false);
-    }, 500);
-  };
-  
-  // Initialize with all teacher's students
-  useState(() => {
-    setFilteredStudents(studentsOfTeacher);
-  });
 
   const handleSaveAttendance = async () => {
-    if (filteredStudents.length === 0) {
+    if (filteredStudents.length === 0 || selectedCourse === 'all') {
       toast({
-        title: "Sin estudiantes",
-        description: "No hay estudiantes en la lista para guardar asistencia.",
+        title: "Acción requerida",
+        description: "Por favor, seleccione un curso específico para guardar la asistencia.",
         variant: "warning",
       });
       return;
     }
     setIsSaving(true);
+    
+    const attendanceData = filteredStudents.map(student => ({
+        studentId: student.id,
+        courseId: selectedCourse,
+        date: format(date || new Date(), 'yyyy-MM-dd'),
+        status: attendance[student.id] ? 'Presente' : 'Ausente'
+    }));
+
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await fetch('/api/asistencia', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(attendanceData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Error al guardar la asistencia');
+      }
+
       toast({
         title: "Asistencia Guardada",
-        description: `Se ha guardado la asistencia para ${filteredStudents.length} estudiantes.`,
+        description: `Se ha guardado la asistencia para el curso seleccionado.`,
         variant: "success",
       });
     } catch (error) {
       toast({
         title: "Error al Guardar",
-        description: "No se pudo guardar la asistencia. Intente de nuevo.",
+        description: error instanceof Error ? error.message : "No se pudo guardar la asistencia. Intente de nuevo.",
         variant: "destructive",
       });
     } finally {
       setIsSaving(false);
     }
   };
+
+  if (isDataLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -162,35 +216,7 @@ export default function TeacherAttendancePage() {
                 <CardTitle className="text-lg">Seleccionar clase para la asistencia</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                  <div className="grid gap-2">
-                    <Label htmlFor="class">Grado</Label>
-                    <Select value={selectedClass} onValueChange={setSelectedClass}>
-                      <SelectTrigger id="class">
-                        <SelectValue placeholder="Seleccionar Grado" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todos mis grados</SelectItem>
-                        {availableClasses.map(classId => (
-                          <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="section">Sección</Label>
-                    <Select value={selectedSection} onValueChange={setSelectedSection}>
-                      <SelectTrigger id="section">
-                        <SelectValue placeholder="Seleccionar Sección" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Todas</SelectItem>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                   <div className="grid gap-2">
                     <Label htmlFor="course">Curso</Label>
                     <Select value={selectedCourse} onValueChange={setSelectedCourse}>
@@ -200,15 +226,32 @@ export default function TeacherAttendancePage() {
                       <SelectContent>
                         <SelectItem value="all">Todos mis cursos</SelectItem>
                         {teacherCourses.map(course => (
-                          <SelectItem key={course.id} value={course.id}>{course.name}</SelectItem>
+                          <SelectItem key={course.id} value={course.id}>{course.nombre} ({course.nivel} {course.grado}º)</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-                  <Button className="w-full md:w-auto" onClick={handleSearch} disabled={isSearching}>
-                    {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-                    Encontrar Estudiantes
-                  </Button>
+                   <div className="grid gap-2">
+                    <Label htmlFor="date-take">Fecha de Asistencia</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="date-take"
+                          variant={"outline"}
+                          className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !date && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {date ? format(date, "dd 'de' MMMM, yyyy", {locale: es}) : <span>Seleccione una fecha</span>}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es}/>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -222,9 +265,8 @@ export default function TeacherAttendancePage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>#</TableHead>
-                      <TableHead>Número de rollo</TableHead>
                       <TableHead>Nombre</TableHead>
-                      <TableHead className="text-center">Asistencia</TableHead>
+                      <TableHead className="text-center">Presente / Ausente</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -232,27 +274,31 @@ export default function TeacherAttendancePage() {
                       filteredStudents.map((student, index) => (
                         <TableRow key={student.id}>
                           <TableCell className="font-medium">{index + 1}.</TableCell>
-                          <TableCell>{student.id}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-3">
                               <Avatar className="h-9 w-9">
-                                <AvatarImage src={student.avatarUrl} alt={student.name} data-ai-hint="student avatar" />
-                                <AvatarFallback>{student.firstName.charAt(0)}{student.lastName.charAt(0)}</AvatarFallback>
+                                <AvatarImage src={student.url_avatar} alt={student.nombre} data-ai-hint="student avatar" />
+                                <AvatarFallback>{student.primer_nombre?.charAt(0)}{student.apellido?.charAt(0)}</AvatarFallback>
                               </Avatar>
-                              <span className="font-medium text-foreground">{student.name}</span>
+                              <span className="font-medium text-foreground">{student.nombre}</span>
                             </div>
                           </TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center">
-                                <Switch id={`attendance-${student.id}`} />
+                                <Switch 
+                                  id={`attendance-${student.id}`} 
+                                  checked={attendance[student.id] ?? true}
+                                  onCheckedChange={(checked) => handleAttendanceChange(student.id, checked)}
+                                  aria-label={`Marcar asistencia para ${student.nombre}`}
+                                />
                             </div>
                           </TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={4} className="h-24 text-center">
-                          No se encontraron estudiantes con los filtros seleccionados.
+                        <TableCell colSpan={3} className="h-24 text-center">
+                          Seleccione un curso para ver la lista de estudiantes.
                         </TableCell>
                       </TableRow>
                     )}
@@ -261,7 +307,6 @@ export default function TeacherAttendancePage() {
               </CardContent>
               {filteredStudents.length > 0 && (
                 <CardFooter className="flex justify-end gap-2 pt-4 border-t">
-                    <Button variant="outline">Reiniciar</Button>
                     <Button onClick={handleSaveAttendance} disabled={isSaving}>
                       {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardCheck className="mr-2 h-4 w-4" />}
                       {isSaving ? 'Guardando...' : 'Guardar Asistencia'}
@@ -279,41 +324,26 @@ export default function TeacherAttendancePage() {
                 <CardTitle className="text-lg">Buscar historial de asistencia</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end">
                   <div className="grid gap-2">
-                    <Label htmlFor="date-class">Grado</Label>
+                    <Label htmlFor="date-course">Curso</Label>
                     <Select>
-                      <SelectTrigger id="date-class">
-                        <SelectValue placeholder="Seleccionar Grado" />
+                      <SelectTrigger id="date-course">
+                        <SelectValue placeholder="Seleccionar Curso" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">Todos mis grados</SelectItem>
-                        {availableClasses.map(classId => (
-                          <SelectItem key={classId} value={classId}>{classDisplayMapping[classId] || classId}</SelectItem>
+                        {teacherCourses.map(course => (
+                          <SelectItem key={course.id} value={course.id}>{course.nombre}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="date-section">Sección</Label>
-                    <Select>
-                      <SelectTrigger id="date-section">
-                         <SelectValue placeholder="Seleccionar Sección" />
-                      </SelectTrigger>
-                      <SelectContent>
-                         <SelectItem value="all">Todas</SelectItem>
-                         <SelectItem value="A">A</SelectItem>
-                         <SelectItem value="B">B</SelectItem>
-                         <SelectItem value="C">C</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                    <div className="grid gap-2">
-                    <Label htmlFor="date">Fecha</Label>
+                    <Label htmlFor="date-history">Fecha</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
-                          id="date"
+                          id="date-history"
                           variant={"outline"}
                           className={cn(
                             "w-full justify-start text-left font-normal",
@@ -325,13 +355,7 @@ export default function TeacherAttendancePage() {
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
-                        <Calendar
-                          mode="single"
-                          selected={date}
-                          onSelect={setDate}
-                          initialFocus
-                          locale={es}
-                        />
+                        <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es}/>
                       </PopoverContent>
                     </Popover>
                   </div>
@@ -350,19 +374,6 @@ export default function TeacherAttendancePage() {
                   <CardTitle className="text-lg">Hoja de asistencia</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>#</TableHead>
-                                <TableHead>Número de rollo</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Asistencia</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {/* El estado vacío se muestra a continuación, por lo que no hay filas aquí */}
-                        </TableBody>
-                    </Table>
                      <div className="flex flex-col items-center justify-center py-16 text-center">
                         <div className="p-4 bg-accent/20 rounded-full mb-4">
                             <Database className="h-12 w-12 text-accent" />
