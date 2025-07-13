@@ -227,7 +227,7 @@ export function CourseDetailTabs({ courseDetails, assignments, announcements }: 
                                             </div>
                                         </div>
                                         <DialogFooter>
-                                            <Button type="button" onClick={() => handleFileUpload(assignment.titulo)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
+                                            <Button type="button" onClick={() => handleFileUpload(assignment.title)} disabled={isUploading || fileName === 'Ningún archivo seleccionado'}>
                                                 {isUploading ? "Subiendo..." : "Entregar Tarea"}
                                             </Button>
                                         </DialogFooter>

@@ -1,7 +1,4 @@
 
-'use client';
-
-import { useState } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { Award, Printer, FileDown } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,13 +11,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from '@/components/ui/separator';
 import { getConnection } from "@/lib/db";
 import jsPDF from 'jspdf';
@@ -61,9 +51,9 @@ async function getStudentGrades(studentId: string): Promise<BimesterGrades[]> {
       gradesData.push({
         bimestre: bimester.bimestre,
         grades: grades.map((g: any) => ({
-            courseName: g.nombre_curso,
-            courseCode: g.codigo_curso,
-            finalGrade: g.nota_final
+            nombre_curso: g.nombre_curso,
+            codigo_curso: g.codigo_curso,
+            nota_final: g.nota_final
         })),
         average: parseFloat(bimester.promedio),
       });
@@ -83,7 +73,7 @@ export default async function StudentGradesPage() {
       <div className="space-y-6">
         <PageTitle title="Mis Calificaciones" subtitle="Consulta tu reporte de notas por bimestre." icon={Award}>
             <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={() => window.print()}>
+                <Button variant="outline" onClick={() => window.print()} className="no-print">
                     <Printer className="mr-2 h-4 w-4" />
                     Imprimir
                 </Button>

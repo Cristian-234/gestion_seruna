@@ -1,6 +1,7 @@
 'use client';
-import { useState, useEffect, createContext, useContext } from 'react';
+import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 
 interface Usuario {
   id: number;
@@ -21,20 +22,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
   // Verificar si hay un usuario guardado en localStorage al cargar
   useEffect(() => {
-    const usuarioGuardado = localStorage.getItem('usuario');
+    const usuarioGuardado = localStorage.getItem('user'); // Changed from 'usuario' to 'user' to match login
     if (usuarioGuardado) {
       try {
         setUsuario(JSON.parse(usuarioGuardado));
       } catch (error) {
         console.error('Error al parsear usuario guardado:', error);
-        localStorage.removeItem('usuario');
+        localStorage.removeItem('user');
       }
     }
     setIsLoading(false);
@@ -54,12 +55,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (response.ok) {
         setUsuario(data.usuario);
-        localStorage.setItem('usuario', JSON.stringify(data.usuario));
+        localStorage.setItem('user', JSON.stringify(data.usuario));
         
         // Redirigir según el rol del usuario
         setTimeout(() => {
           switch (data.usuario.rol) {
             case 'admin':
+            case 'propietario':
               router.push('/admin/dashboard');
               break;
             case 'profesor':
@@ -68,11 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             case 'estudiante':
               router.push('/student/dashboard');
               break;
-            case 'propietario':
-              router.push('/admin/dashboard'); // Los propietarios van al dashboard de admin
-              break;
             default:
-              router.push('/dashboard');
+              router.push('/login'); // Fallback to login
           }
         }, 1500);
         
@@ -88,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setUsuario(null);
-    localStorage.removeItem('usuario');
+    localStorage.removeItem('user');
     router.push('/login');
   };
 
@@ -100,13 +99,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ id: usuario.id, tema }),
+          body: JSON.stringify({ identificador: usuario.identificador, tema }),
         });
 
         if (response.ok) {
           const usuarioActualizado = { ...usuario, tema };
           setUsuario(usuarioActualizado);
-          localStorage.setItem('usuario', JSON.stringify(usuarioActualizado));
+          localStorage.setItem('user', JSON.stringify(usuarioActualizado));
         } else {
           console.error('Error al actualizar tema en la base de datos');
         }
@@ -124,6 +123,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     updateTheme,
   };
+  
+  if (isLoading) {
+    return (
+      <div className="w-screen h-screen flex justify-center items-center">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    )
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -134,4 +141,4 @@ export function useAuth() {
     throw new Error('useAuth debe ser usado dentro de un AuthProvider');
   }
   return context;
-} 
+}
