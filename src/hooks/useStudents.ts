@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 
 export interface Student {
@@ -10,12 +11,10 @@ export interface Student {
   telefono: string | null;
   fecha_matricula: string;
   direccion: string | null;
-  nivel_grado: string | null;
   nombre_tutor: string | null;
   contacto_tutor: string | null;
   fecha_nacimiento: string | null;
   genero: 'masculino' | 'femenino' | 'otro' | null;
-  id_clase: string | null;
   seccion: string | null;
   departamento: string | null;
   ciudad: string | null;
@@ -23,6 +22,8 @@ export interface Student {
   direccion_tutor: string | null;
   fecha_nacimiento_tutor: string | null;
   clase_display?: string;
+  nivel?: 'Primaria' | 'Secundaria';
+  grado?: number;
 }
 
 export interface CreateStudentData {

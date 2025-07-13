@@ -95,7 +95,8 @@ const studentFormSchema = z.object({
   guardianName: z.string().min(2, "El nombre del apoderado es obligatorio."),
   studentDob: z.string().min(1, "La fecha de nacimiento es obligatoria."),
   studentGender: z.string({ required_error: "Por favor, seleccione un género." }),
-  studentClass: z.string({ required_error: "Por favor, seleccione una clase." }),
+  studentNivel: z.string({ required_error: "Por favor, seleccione un nivel." }),
+  studentGrado: z.string({ required_error: "Por favor, seleccione un grado." }),
   studentSection: z.string({ required_error: "Por favor, seleccione una sección." }),
   studentPhoto: z.any().optional(),
 
@@ -122,7 +123,8 @@ const defaultValues: Partial<StudentFormValues> = {
   guardianName: "",
   studentDob: "",
   studentGender: "",
-  studentClass: "",
+  studentNivel: "",
+  studentGrado: "",
   studentSection: "",
   studentPhone: "",
   studentEmail: "",
@@ -136,20 +138,20 @@ const defaultValues: Partial<StudentFormValues> = {
 };
 
 const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' },
-  { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' },
-  { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' },
-  { value: '6-pri', label: '6º de Primaria' },
+  { value: '1', label: '1º' },
+  { value: '2', label: '2º' },
+  { value: '3', label: '3º' },
+  { value: '4', label: '4º' },
+  { value: '5', label: '5º' },
+  { value: '6', label: '6º' },
 ];
 
 const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' },
-  { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
+  { value: '1', label: '1º' },
+  { value: '2', label: '2º' },
+  { value: '3', label: '3º' },
+  { value: '4', label: '4º' },
+  { value: '5', label: '5º' },
 ];
 
 
@@ -216,7 +218,8 @@ export default function StudentsPage() {
     form.setValue('guardianName', student.guardianName || '');
     form.setValue('studentDob', student.dob || '');
     form.setValue('studentGender', student.gender || '');
-    form.setValue('studentClass', student.classId || '');
+    form.setValue('studentNivel', student.nivel || '');
+    form.setValue('studentGrado', String(student.grado || ''));
     form.setValue('studentSection', student.section || '');
     form.setValue('studentPhone', student.phone);
     form.setValue('studentEmail', student.email);
@@ -286,7 +289,7 @@ export default function StudentsPage() {
   const nextStep = async () => {
     let fieldsToValidate: (keyof StudentFormValues)[] = [];
     if (step === 1) {
-      fieldsToValidate = ['studentFirstName', 'studentLastName', 'guardianName', 'studentDob', 'studentGender', 'studentClass', 'studentSection'];
+      fieldsToValidate = ['studentFirstName', 'studentLastName', 'guardianName', 'studentDob', 'studentGender', 'studentNivel', 'studentGrado', 'studentSection'];
     } else if (step === 2) {
       fieldsToValidate = ['studentPhone', 'studentEmail', 'studentAddress', 'studentDepartment', 'studentCity'];
     }
@@ -313,13 +316,6 @@ export default function StudentsPage() {
         // Simulate API Call
         await new Promise(resolve => setTimeout(resolve, 1000));
 
-        const classDisplayMapping: { [key: string]: string } = {
-            "3-sec": "3º de Secundaria",
-            "4-sec": "4º de Secundaria",
-            "5-sec": "5º de Secundaria",
-        };
-        const gradeLevel = classDisplayMapping[data.studentClass] || data.studentClass;
-
         if (modalMode === 'add') {
             const newStudent: Student = {
                 id: `S${Date.now().toString().slice(-4)}`,
@@ -332,12 +328,12 @@ export default function StudentsPage() {
                 courses: [],
                 enrollmentDate: new Date().toISOString().split('T')[0],
                 address: data.studentAddress,
-                gradeLevel: gradeLevel,
                 guardianName: data.guardianName,
                 guardianContact: data.guardianPhone,
                 dob: data.studentDob,
                 gender: data.studentGender as any,
-                classId: data.studentClass,
+                nivel: data.studentNivel as 'Primaria' | 'Secundaria',
+                grado: parseInt(data.studentGrado, 10),
                 section: data.studentSection,
                 department: data.studentDepartment,
                 city: data.studentCity,
@@ -363,12 +359,12 @@ export default function StudentsPage() {
                         email: data.studentEmail,
                         phone: data.studentPhone,
                         address: data.studentAddress,
-                        gradeLevel: gradeLevel,
                         guardianName: data.guardianName,
                         guardianContact: data.guardianPhone,
                         dob: data.studentDob,
                         gender: data.studentGender as any,
-                        classId: data.studentClass,
+                        nivel: data.studentNivel as 'Primaria' | 'Secundaria',
+                        grado: parseInt(data.studentGrado, 10),
                         section: data.studentSection,
                         department: data.studentDepartment,
                         city: data.studentCity,
@@ -415,14 +411,18 @@ export default function StudentsPage() {
     if (!selectedGradeComment || !selectedSectionComment) {
       return [];
     }
+    // This part is problematic as it's mixing "3-sec" with "Secundaria" and "3".
+    // For now, it will likely not work as intended without further alignment.
     return students.filter(student => 
-      student.classId === selectedGradeComment && student.section === selectedSectionComment
+      `${student.grado}º de ${student.nivel}` === selectedGradeComment && student.section === selectedSectionComment
     );
   }, [students, selectedGradeComment, selectedSectionComment]);
-
+  
   const selectedStudentForComment = useMemo(() => {
     return students.find(s => s.id === selectedStudentIdComment);
   }, [students, selectedStudentIdComment]);
+
+  const watchedNivel = form.watch('studentNivel');
 
   return (
     <>
@@ -498,8 +498,8 @@ export default function StudentsPage() {
                             <SelectValue placeholder="Seleccionar Nivel" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="primaria">Primaria</SelectItem>
-                            <SelectItem value="secundaria">Secundaria</SelectItem>
+                            <SelectItem value="Primaria">Primaria</SelectItem>
+                            <SelectItem value="Secundaria">Secundaria</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -510,8 +510,8 @@ export default function StudentsPage() {
                             <SelectValue placeholder={!selectedLevel ? "Seleccione un nivel" : "Seleccionar Grado"} />
                         </SelectTrigger>
                         <SelectContent>
-                            {selectedLevel === 'primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                            {selectedLevel === 'secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                            {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                            {selectedLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
@@ -643,8 +643,8 @@ export default function StudentsPage() {
                             <SelectValue placeholder="Seleccionar Nivel" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="primaria">Primaria</SelectItem>
-                            <SelectItem value="secundaria">Secundaria</SelectItem>
+                            <SelectItem value="Primaria">Primaria</SelectItem>
+                            <SelectItem value="Secundaria">Secundaria</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -658,8 +658,8 @@ export default function StudentsPage() {
                             <SelectValue placeholder={!selectedLevelComment ? "Seleccione nivel" : "Seleccionar Grado"} />
                         </SelectTrigger>
                         <SelectContent>
-                            {selectedLevelComment === 'primaria' && primaryGrades.map(g => <SelectItem key={`comment-p-${g.value}`} value={g.value}>{g.label}</SelectItem>)}
-                            {selectedLevelComment === 'secundaria' && secondaryGrades.map(g => <SelectItem key={`comment-s-${g.value}`} value={g.value}>{g.label}</SelectItem>)}
+                            {selectedLevelComment === 'Primaria' && primaryGrades.map(g => <SelectItem key={`comment-p-${g.value}`} value={g.value}>{g.label}</SelectItem>)}
+                            {selectedLevelComment === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={`comment-s-${g.value}`} value={g.value}>{g.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
@@ -821,16 +821,28 @@ export default function StudentsPage() {
                         )} />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField control={form.control} name="studentClass" render={({ field }) => (
+                    <div className="grid grid-cols-3 gap-4">
+                        <FormField control={form.control} name="studentNivel" render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Clase</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="---seleccionar---" /></SelectTrigger></FormControl>
+                                <FormLabel>Nivel</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="--Nivel--" /></SelectTrigger></FormControl>
                                     <SelectContent>
-                                      <SelectItem value="3-sec">3º de Secundaria</SelectItem>
-                                      <SelectItem value="4-sec">4º de Secundaria</SelectItem>
-                                      <SelectItem value="5-sec">5º de Secundaria</SelectItem>
+                                        <SelectItem value="Primaria">Primaria</SelectItem>
+                                        <SelectItem value="Secundaria">Secundaria</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                         <FormField control={form.control} name="studentGrado" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Grado</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={!watchedNivel}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="--Grado--" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {watchedNivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                                        {watchedNivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />

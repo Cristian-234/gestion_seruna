@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -16,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [estudiantes] = await conn.query(`
           SELECT 
             e.*,
-            CONCAT(e.nivel_grado, ' - ', e.seccion) as clase_display
+            CONCAT(e.grado, 'º de ', e.nivel) as clase_display
           FROM estudiantes e
           WHERE e.id = ?
         `, [id]);
@@ -38,6 +39,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         if (!Array.isArray(existingStudent) || existingStudent.length === 0) {
           return res.status(404).json({ error: 'Estudiante no encontrado' });
+        }
+
+        // Remove nivel_grado if it exists, as it's not a real column
+        if ('nivel_grado' in updateData) {
+          delete updateData.nivel_grado;
         }
 
         const updateFields = Object.keys(updateData)
@@ -86,4 +92,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

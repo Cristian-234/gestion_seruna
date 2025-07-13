@@ -94,8 +94,10 @@ export default function EnrollmentPage() {
   }
 
   const availableCourses = useMemo(() => {
-    if (!selectedStudent) return [];
-    return mockCourses.filter(course => course.classId === selectedStudent.classId);
+    if (!selectedStudent || !selectedStudent.nivel || !selectedStudent.grado) return [];
+    return mockCourses.filter(course => 
+        course.level === selectedStudent.nivel && course.grade === selectedStudent.grado
+    );
   }, [selectedStudent]);
   
   const handleCourseToggle = (courseId: string) => {
@@ -156,6 +158,7 @@ export default function EnrollmentPage() {
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 15;
+    const gradeLevelDisplay = selectedStudent.nivel && selectedStudent.grado ? `${selectedStudent.grado}º de ${selectedStudent.nivel}` : 'Grado no especificado';
 
     // Header
     doc.setFont("helvetica", "bold");
@@ -193,7 +196,7 @@ export default function EnrollmentPage() {
     const studentInfo = [
       ["Nombre Completo:", selectedStudent.name],
       ["ID de Estudiante:", selectedStudent.id],
-      ["Grado y Sección:", `${selectedStudent.gradeLevel} - Sección ${selectedStudent.section}`],
+      ["Grado y Sección:", `${gradeLevelDisplay} - Sección ${selectedStudent.section}`],
       ["Fecha de Nacimiento:", new Date(selectedStudent.dob || '').toLocaleDateString('es-ES')],
     ];
     
@@ -330,7 +333,7 @@ export default function EnrollmentPage() {
                   </Avatar>
                   <div>
                     <p className="font-medium">{student.name}</p>
-                    <p className="text-sm text-muted-foreground">{student.id} - {student.gradeLevel}</p>
+                    <p className="text-sm text-muted-foreground">{student.id} - {student.nivel} {student.grado}º</p>
                   </div>
                 </div>
               ))}
@@ -342,7 +345,7 @@ export default function EnrollmentPage() {
           <CardHeader>
             <CardTitle>Cursos para {selectedStudent.name}</CardTitle>
             <CardDescription>
-              Grado: <span className="font-semibold text-primary">{selectedStudent.gradeLevel}</span>. Seleccione los cursos en los que desea matricular al estudiante.
+              Grado: <span className="font-semibold text-primary">{selectedStudent.grado}º de {selectedStudent.nivel}</span>. Seleccione los cursos en los que desea matricular al estudiante.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

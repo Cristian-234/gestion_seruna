@@ -1,30 +1,7 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
-
-interface Estudiante {
-  id: string;
-  nombre: string;
-  primer_nombre: string;
-  apellido: string;
-  url_avatar: string | null;
-  correo: string;
-  telefono: string | null;
-  fecha_matricula: string;
-  direccion: string | null;
-  nivel_grado: string | null;
-  nombre_tutor: string | null;
-  contacto_tutor: string | null;
-  fecha_nacimiento: string | null;
-  genero: 'masculino' | 'femenino' | 'otro' | null;
-  id_clase: string | null;
-  seccion: string | null;
-  departamento: string | null;
-  ciudad: string | null;
-  correo_tutor: string | null;
-  direccion_tutor: string | null;
-  fecha_nacimiento_tutor: string | null;
-}
 
 interface EstudianteInput {
   nombre: string;
@@ -35,7 +12,8 @@ interface EstudianteInput {
   telefono?: string;
   fecha_matricula: string;
   direccion?: string;
-  nivel_grado?: string;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
   nombre_tutor?: string;
   contacto_tutor?: string;
   fecha_nacimiento?: string;
@@ -65,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [estudiantes] = await conn.query(`
           SELECT 
             e.*,
-            CONCAT(e.nivel_grado, ' - ', e.seccion) as clase_display
+            CONCAT(e.grado, 'º de ', e.nivel) as clase_display
           FROM estudiantes e
           ORDER BY e.primer_nombre, e.apellido
         `);
@@ -94,7 +72,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [result] = await conn.query(`
           INSERT INTO estudiantes (
             id, nombre, primer_nombre, apellido, url_avatar, correo, telefono,
-            fecha_matricula, direccion, nivel_grado, nombre_tutor, contacto_tutor,
+            fecha_matricula, direccion, nivel, grado, nombre_tutor, contacto_tutor,
             fecha_nacimiento, genero, seccion, departamento, ciudad,
             correo_tutor, direccion_tutor, fecha_nacimiento_tutor
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -108,7 +86,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           estudianteData.telefono || null,
           estudianteData.fecha_matricula,
           estudianteData.direccion || null,
-          estudianteData.nivel_grado || null,
+          estudianteData.nivel,
+          estudianteData.grado,
           estudianteData.nombre_tutor || null,
           estudianteData.contacto_tutor || null,
           estudianteData.fecha_nacimiento || null,
@@ -142,4 +121,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

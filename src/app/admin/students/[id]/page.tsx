@@ -31,9 +31,11 @@ export default async function StudentProfilePage({ params }: { params: { id: str
     notFound();
   }
 
+  const gradeLevelDisplay = student.nivel && student.grado ? `${student.grado}º de ${student.nivel}` : 'Grado no especificado';
+
   return (
     <div className="space-y-6 animate-fade-in">
-      <PageTitle title={student.name} subtitle={`Perfil del Estudiante - ${student.gradeLevel}`} icon={User}>
+      <PageTitle title={student.name} subtitle={`Perfil del Estudiante - ${gradeLevelDisplay}`} icon={User}>
         <Button variant="outline">
             <Edit className="mr-2 h-4 w-4" /> Editar Perfil
         </Button>
@@ -50,7 +52,7 @@ export default async function StudentProfilePage({ params }: { params: { id: str
               <AvatarFallback className="text-4xl">{student.name.substring(0, 2).toUpperCase()}</AvatarFallback>
             </Avatar>
             <CardTitle className="text-2xl">{student.name}</CardTitle>
-            <CardDescription>{student.id} &bull; {student.gradeLevel}</CardDescription>
+            <CardDescription>{student.id} &bull; {gradeLevelDisplay}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center gap-3">

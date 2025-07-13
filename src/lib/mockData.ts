@@ -11,7 +11,6 @@ export interface Student {
   courses: Array<{ id: string; name: string; progress: number }>;
   enrollmentDate: string;
   address: string;
-  gradeLevel: string; // e.g. "3º de Secundaria"
   guardianName?: string;
   guardianContact?: string;
   
@@ -183,7 +182,6 @@ export const mockStudents: Student[] = [
     ],
     enrollmentDate: "2023-03-01",
     address: "Calle Falsa 123, Miraflores",
-    gradeLevel: "3º de Secundaria",
     guardianName: "Carlos Pérez",
     guardianContact: "912345678",
     dob: "2008-04-10",
@@ -211,7 +209,6 @@ export const mockStudents: Student[] = [
     ],
     enrollmentDate: "2023-03-01",
     address: "Avenida Siempreviva 742, San Isidro",
-    gradeLevel: "4º de Secundaria",
     guardianName: "María García",
     guardianContact: "912345677",
     dob: "2007-08-22",
@@ -239,7 +236,6 @@ export const mockStudents: Student[] = [
     ],
     enrollmentDate: "2022-03-01",
     address: "Boulevard de los Sueños Rotos 45, Barranco",
-    gradeLevel: "5º de Secundaria",
     guardianName: "Elena Rodríguez",
     guardianContact: "912345676",
     dob: "2006-11-05",
