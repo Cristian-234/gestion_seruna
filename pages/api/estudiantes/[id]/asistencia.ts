@@ -28,41 +28,47 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     let query = `
       SELECT 
-        a.id,
-        a.fecha,
-        a.estado,
-        a.id_curso,
-        c.nombre AS nombre_curso
-      FROM asistencia a
-      JOIN cursos c ON a.id_curso = c.id
-      WHERE a.id_estudiante = ?
+        id,
+        fecha,
+        estado,
+        id_curso,
+        nombre_curso
+      FROM registros_asistencia
+      WHERE id_estudiante = ?
     `;
     
     const params: (string | Date)[] = [id];
 
     if (courseId && courseId !== 'all') {
-      query += ' AND a.id_curso = ?';
+      query += ' AND id_curso = ?';
       params.push(courseId as string);
     }
 
     if (startDate && typeof startDate === 'string') {
-      query += ' AND a.fecha >= ?';
+      query += ' AND fecha >= ?';
       params.push(new Date(startDate));
     }
     
     if (endDate && typeof endDate === 'string') {
-        query += ' AND a.fecha <= ?';
+        query += ' AND fecha <= ?';
         params.push(new Date(endDate));
     }
 
-    query += ' ORDER BY a.fecha DESC';
+    query += ' ORDER BY fecha DESC';
     
     const [rows] = await conn.query(query, params);
-    res.status(200).json(rows);
+    
+    // Formatear la fecha para evitar problemas de zona horaria en el cliente
+    const formattedRows = (rows as any[]).map(row => ({
+      ...row,
+      fecha: new Date(row.fecha).toISOString().split('T')[0]
+    }));
+
+    res.status(200).json(formattedRows);
     
   } catch (error) {
     console.error('Error fetching attendance:', error);
-    res.status(500).json({ error: 'Error interno del servidor.' });
+    res.status(500).json({ error: 'Error interno del servidor.', details: (error as Error).message });
   } finally {
     conn.release();
   }

@@ -100,7 +100,11 @@ export default function StudentAttendancePage() {
 
   useEffect(() => {
     // Initial fetch
-    fetchAttendance();
+    if(usuario?.identificador){
+        fetchAttendance();
+    } else {
+        setIsLoading(false);
+    }
   }, [usuario]);
 
   const handleSearch = () => {
