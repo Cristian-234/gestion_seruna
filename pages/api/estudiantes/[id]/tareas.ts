@@ -1,13 +1,13 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import db from '@/lib/db';
+import {getConnection} from '@/lib/db';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id } = req.query;
 
   if (req.method !== 'GET') return res.status(405).end('Método no permitido');
-
+  const conn = await getConnection();
   try {
-    const [rows] = await db.query(`
+    const [rows] = await conn.query(`
       SELECT t.titulo, t.fecha_entrega, t.estado, c.nombre AS curso
       FROM estudiantes_cursos ec
       JOIN tareas t ON t.id_curso = ec.id_curso
@@ -20,5 +20,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.status(200).json(rows);
   } catch (error) {
     res.status(500).json({ error: 'Error al obtener tareas', detalle: error });
+  } finally {
+      conn.release();
   }
 }
