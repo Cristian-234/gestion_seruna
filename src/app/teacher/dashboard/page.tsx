@@ -21,18 +21,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
-
-const mockUpcomingClasses = [
-    { time: '10:00 AM', subject: 'Matemáticas Avanzadas', class: '12 (Comercio)', room: 'Aula 301' },
-    { time: '11:30 AM', subject: 'Historia del Arte', class: '10 (Arte)', room: 'Aula 105' },
-    { time: '02:00 PM', subject: 'Programación Básica', class: '11 (Ciencia)', room: 'Lab C' },
-]
-
-const mockRecentNotices = [
-    { id: '1', title: 'Reunión General de Docentes', date: 'Hace 2 horas', category: 'Reunión' },
-    { id: '2', title: 'Actualización del plan de estudios de Ciencias', date: 'Ayer', category: 'Académico' },
-    { id: '3', title: 'Recordatorio: Enviar calificaciones finales', date: 'Hace 3 días', category: 'Importante' },
-]
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface Reminder {
   id: string;
@@ -40,11 +30,18 @@ interface Reminder {
   color?: string; // For the left accent bar
 }
 
+interface UpcomingClass {
+  id: string;
+  time: string;
+  subject: string;
+  classInfo: string;
+}
+
 interface DashboardMetrics {
     coursesCount: number;
     studentsCount: number;
     todayAttendance: number;
-    todayClasses: number;
+    todayClasses: UpcomingClass[];
 }
 
 export default function TeacherDashboardPage() {
@@ -170,7 +167,7 @@ export default function TeacherDashboardPage() {
                 <Link href="/teacher/schedule" className="block hover:-translate-y-1 transition-transform duration-200">
                     <SimpleMetricCard
                         title="Clases de Hoy"
-                        value={metrics?.todayClasses ?? 0}
+                        value={metrics?.todayClasses.length ?? 0}
                         icon={Clock}
                         iconBgClass="bg-purple-100 dark:bg-purple-500/30"
                         iconColorClass="text-purple-500 dark:text-purple-300"
@@ -179,6 +176,20 @@ export default function TeacherDashboardPage() {
             </>
         );
     }
+    
+    const formatTime = (time: string) => {
+        try {
+            const [hour, minute] = time.split(':');
+            const date = new Date();
+            date.setHours(parseInt(hour, 10), parseInt(minute, 10));
+            return {
+                main: format(date, 'hh:mm'),
+                ampm: format(date, 'a', { locale: es })
+            };
+        } catch {
+            return { main: 'N/A', ampm: '' };
+        }
+    };
 
     return (
         <div className="space-y-6 md:space-y-8">
@@ -189,54 +200,39 @@ export default function TeacherDashboardPage() {
             </section>
 
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <Card className="shadow-lg animate-fade-in">
+                <Card className="shadow-lg animate-fade-in lg:col-span-2">
                     <CardHeader>
                         <CardTitle>Clases de Hoy</CardTitle>
-                        <CardDescription>Su horario para hoy, 24 de Julio de 2024</CardDescription>
+                        <CardDescription>Su horario para hoy, {format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: es })}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {mockUpcomingClasses.length > 0 ? (
+                        {isLoadingMetrics ? (
+                            <div className="flex items-center justify-center py-10">
+                                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                            </div>
+                        ) : metrics && metrics.todayClasses.length > 0 ? (
                             <ul className="space-y-4">
-                                {mockUpcomingClasses.map((item, index) => (
-                                    <li key={index} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
-                                        <div className="flex flex-col items-center justify-center p-2 bg-primary/10 rounded-md w-20">
-                                            <span className="font-bold text-lg text-primary">{item.time.split(' ')[0]}</span>
-                                            <span className="text-xs text-primary/80">{item.time.split(' ')[1]}</span>
-                                        </div>
-                                        <div className="flex-grow">
-                                            <h4 className="font-semibold text-foreground">{item.subject}</h4>
-                                            <p className="text-sm text-muted-foreground">{item.class} - {item.room}</p>
-                                        </div>
-                                        <Button variant="outline" size="sm">Ver Detalles</Button>
-                                    </li>
-                                ))}
+                                {metrics.todayClasses.map((item, index) => {
+                                    const { main: mainTime, ampm } = formatTime(item.time);
+                                    return (
+                                        <li key={index} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
+                                            <div className="flex flex-col items-center justify-center p-2 bg-primary/10 rounded-md w-20">
+                                                <span className="font-bold text-lg text-primary">{mainTime}</span>
+                                                <span className="text-xs text-primary/80 uppercase">{ampm}</span>
+                                            </div>
+                                            <div className="flex-grow">
+                                                <h4 className="font-semibold text-foreground">{item.subject}</h4>
+                                                <p className="text-sm text-muted-foreground">{item.classInfo}</p>
+                                            </div>
+                                            <Button variant="outline" size="sm" asChild>
+                                                <Link href={`/teacher/grades`}>Ver Detalles</Link>
+                                            </Button>
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         ) : (
                             <p className="text-center text-muted-foreground py-8">No tiene clases programadas para hoy.</p>
-                        )}
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-lg animate-fade-in">
-                    <CardHeader>
-                        <CardTitle>Avisos Recientes</CardTitle>
-                        <CardDescription>Manténgase al día con las últimas noticias.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {mockRecentNotices.length > 0 ? (
-                            <ul className="space-y-3">
-                                {mockRecentNotices.map((notice) => (
-                                    <li key={notice.id} className="flex items-start justify-between p-3 rounded-md hover:bg-muted/50">
-                                        <div>
-                                            <p className="font-medium text-foreground">{notice.title}</p>
-                                            <p className="text-xs text-muted-foreground">{notice.date}</p>
-                                        </div>
-                                        <Badge variant="secondary">{notice.category}</Badge>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <p className="text-center text-muted-foreground py-8">No hay avisos recientes.</p>
                         )}
                     </CardContent>
                 </Card>

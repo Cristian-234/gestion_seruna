@@ -2,6 +2,14 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
 import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+interface UpcomingClass {
+  id: string;
+  time: string;
+  subject: string;
+  classInfo: string;
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     noStore();
@@ -31,16 +39,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         );
         const studentsCount = studentsResult[0].count;
         
-        // 3. Get Today's Classes Count
+        // 3. Get Today's Classes
         const dayMapping: { [key: number]: string } = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie' };
         const todayDayAbbr = dayMapping[new Date().getDay()];
-        let todayClasses = 0;
+        let upcomingClasses: UpcomingClass[] = [];
         if (todayDayAbbr) {
             const [todayClassesResult]: any[] = await conn.query(
-                `SELECT COUNT(*) as count FROM cursos WHERE id_instructor = ? AND horario LIKE ?`,
+                `SELECT id, nombre, horario, nivel, grado, seccion FROM cursos WHERE id_instructor = ? AND horario LIKE ? ORDER BY horario`,
                 [id, `%${todayDayAbbr}%`]
             );
-            todayClasses = todayClassesResult[0].count;
+            upcomingClasses = todayClassesResult.map((course: any) => {
+                const timeMatch = course.horario.match(/(\d{2}:\d{2}-\d{2}:\d{2})/);
+                return {
+                    id: course.id,
+                    time: timeMatch ? timeMatch[0].split('-')[0] : 'N/A',
+                    subject: course.nombre,
+                    classInfo: `${course.nivel} ${course.grado}º ${course.seccion}`,
+                };
+            }).sort((a,b) => a.time.localeCompare(b.time));
         }
         
         // 4. Get Today's Attendance Percentage
@@ -59,15 +75,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (attendanceResult.length > 0 && attendanceResult[0].total > 0) {
             todayAttendance = Math.round((attendanceResult[0].presentes / attendanceResult[0].total) * 100);
         } else {
-             // If no records, assume 100% until taken
             todayAttendance = 100;
         }
 
         res.status(200).json({
             coursesCount,
             studentsCount,
-            todayClasses,
-            todayAttendance
+            todayAttendance,
+            todayClasses: upcomingClasses, // Changed from count to actual classes
         });
 
     } catch (error) {
