@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -12,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           c.grado,
           c.seccion
         FROM cursos c
-        WHERE c.nivel IS NOT NULL
+        WHERE c.nivel IS NOT NULL AND c.grado IS NOT NULL AND c.seccion IS NOT NULL
         ORDER BY c.nivel, c.grado, c.seccion
       `;
       
@@ -36,4 +37,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

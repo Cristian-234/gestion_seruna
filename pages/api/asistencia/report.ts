@@ -9,13 +9,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  const { courseId, date } = req.query;
+  const { nivel, grado, seccion, date } = req.query;
 
-  if (!courseId || typeof courseId !== 'string') {
-    return res.status(400).json({ error: 'ID del curso es requerido.' });
-  }
-  if (!date || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return res.status(400).json({ error: 'Fecha es requerida y debe estar en formato YYYY-MM-DD.' });
+  if (!nivel || !grado || !seccion || !date || typeof date !== 'string') {
+    return res.status(400).json({ error: 'Nivel, grado, sección y fecha son requeridos.' });
   }
 
   const conn = await getConnection();
@@ -27,9 +24,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ra.estado
        FROM registros_asistencia ra
        JOIN estudiantes e ON ra.id_estudiante = e.id
-       WHERE ra.id_curso = ? AND ra.fecha = ?
+       JOIN cursos c ON ra.id_curso = c.id
+       WHERE c.nivel = ? AND c.grado = ? AND c.seccion = ? AND ra.fecha = ?
        ORDER BY e.apellido, e.primer_nombre`,
-      [courseId, date]
+      [nivel, grado, seccion, date]
     );
     res.status(200).json(rows);
   } catch (error) {

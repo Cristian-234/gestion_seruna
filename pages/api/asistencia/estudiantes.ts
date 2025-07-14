@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -6,65 +7,42 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   
   try {
     if (req.method === 'GET') {
-      const { curso, nivel, grado, seccion, fecha } = req.query;
+      const { nivel, grado, seccion, fecha } = req.query;
+
+      if (!nivel || !grado || !seccion) {
+        return res.status(400).json({ error: 'Nivel, grado y sección son requeridos.' });
+      }
+
+      const fechaFiltro = fecha || new Date().toISOString().split('T')[0];
+
+      // Primero, encontrar un curso que coincida con los filtros para obtener el id_curso
+      const [cursos]: any[] = await conn.query(
+        `SELECT id FROM cursos WHERE nivel = ? AND grado = ? AND seccion = ? LIMIT 1`,
+        [nivel, grado, seccion]
+      );
+
+      if (cursos.length === 0) {
+        // No hay cursos para esta combinación, por lo tanto no hay estudiantes
+        return res.status(200).json([]);
+      }
+      const courseId = cursos[0].id;
       
-      let query = `
+      // Ahora obtener los estudiantes inscritos en ESE curso
+      const query = `
         SELECT 
           e.id,
           e.primer_nombre,
           e.apellido,
           e.nombre,
           e.url_avatar,
-          e.correo,
-          e.seccion,
-          e.nivel,
-          e.grado,
-          e.departamento,
-          e.ciudad,
-          c.id as id_curso,
-          c.nombre as nombre_curso,
-          c.codigo as codigo_curso,
-          c.horario as horario_curso,
-          c.instructor as instructor_curso,
-          COALESCE(ra.estado, 'Pendiente') as estado_asistencia,
-          ra.id as id_registro_asistencia
+          ec.id_curso
         FROM estudiantes e
         INNER JOIN estudiantes_cursos ec ON e.id = ec.id_estudiante
-        INNER JOIN cursos c ON ec.id_curso = c.id
-        LEFT JOIN (
-          SELECT MIN(id) as id, id_estudiante, id_curso, fecha, estado
-          FROM registros_asistencia
-          WHERE fecha = ?
-          GROUP BY id_estudiante, id_curso, fecha
-        ) ra ON e.id = ra.id_estudiante AND c.id = ra.id_curso AND ra.fecha = ?
-        WHERE 1=1
+        WHERE ec.id_curso = ?
+        ORDER BY e.apellido, e.primer_nombre
       `;
-      const fechaFiltro = fecha || new Date().toISOString().split('T')[0];
-      const params: any[] = [fechaFiltro, fechaFiltro];
       
-      if (curso) {
-        query += ' AND c.id = ?';
-        params.push(curso);
-      }
-      
-      if (nivel) {
-        query += ' AND e.nivel = ?';
-        params.push(nivel);
-      }
-      
-      if (grado) {
-        query += ' AND e.grado = ?';
-        params.push(grado);
-      }
-      
-      if (seccion) {
-        query += ' AND e.seccion = ?';
-        params.push(seccion);
-      }
-      
-      query += ' GROUP BY e.id, c.id ORDER BY e.apellido, e.primer_nombre';
-      
-      const [rows] = await conn.query(query, params);
+      const [rows] = await conn.query(query, [courseId]);
       return res.status(200).json(rows);
     }
     
@@ -75,4 +53,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}
