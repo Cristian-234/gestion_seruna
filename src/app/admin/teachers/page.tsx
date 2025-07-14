@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle, Eye } from "lucide-react";
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle, Eye, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,6 +24,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from '@/components/ui/badge';
@@ -358,17 +363,28 @@ export default function TeachersPage() {
               <div>{`${format(new Date(req.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(req.fecha_fin), 'dd/MM/yy')}`}</div>
               <div className="text-right flex justify-end gap-2 flex-wrap">
                 {req.estado === 'Pendiente' ? (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => setViewingRequest(req)}>
-                      <Eye className="h-4 w-4 mr-2" /> Ver
-                    </Button>
-                    <Button size="sm" variant="outline" className="text-green-600 border-green-600 hover:bg-green-100" onClick={() => handleLeaveRequestAction(req.id, 'Aprobado')}>
-                      <CheckCircle2 className="h-4 w-4 mr-2" /> Aprobar
-                    </Button>
-                    <Button size="sm" variant="outline" className="text-red-600 border-red-600 hover:bg-red-100" onClick={() => handleLeaveRequestAction(req.id, 'Rechazado')}>
-                      <XCircle className="h-4 w-4 mr-2" /> Rechazar
-                    </Button>
-                  </>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Más acciones</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => setViewingRequest(req)}>
+                        <Eye className="mr-2 h-4 w-4" />
+                        Ver Detalles
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req.id, 'Aprobado')} className="text-green-600 focus:text-green-600">
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                        Aprobar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req.id, 'Rechazado')} className="text-red-600 focus:text-red-600">
+                        <XCircle className="mr-2 h-4 w-4" />
+                        Rechazar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 ) : (
                   <Badge variant={req.estado === 'Aprobado' ? 'secondary' : 'destructive'} className={cn(
                     'capitalize',
