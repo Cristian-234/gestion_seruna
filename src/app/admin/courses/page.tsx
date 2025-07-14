@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { BookOpenText, PlusCircle, Search as SearchIcon, Edit, Trash2, Loader2, Clock, Trash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -27,7 +27,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useCoursesList, useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
+import { useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
 import { useTeachers } from '@/hooks/useTeachers';
 import Link from 'next/link';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -39,7 +39,7 @@ type ScheduleEntry = {
 };
 
 export default function CoursesPage() {
-  const { courses, loading, error, fetchCourses } = useCoursesList();
+  const { courses, loading, error, fetchCourses } = useCourses();
   const { createCourse, updateCourse, deleteCourse } = useCourses();
   const { teachers } = useTeachers();
   const [searchTerm, setSearchTerm] = useState('');
@@ -159,7 +159,7 @@ export default function CoursesPage() {
         codigo: courseCode,
         nombre: courseName,
         descripcion: courseDescription || undefined,
-        horario: JSON.stringify(schedule),
+        horario: schedule.map(s => `${s.day} ${s.startTime}-${s.endTime}`).join(', '), // Convert schedule to string
         instructor: instructor ? `${instructor.primer_nombre} ${instructor.apellido}` : undefined,
         id_instructor: courseInstructorId === 'none' ? undefined : courseInstructorId || undefined,
         cantidad_estudiantes_matriculados: 0,
@@ -214,6 +214,90 @@ export default function CoursesPage() {
     if (level.toLowerCase() === 'secundaria') return 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300';
     return 'bg-muted text-muted-foreground';
   };
+  
+  const renderCoursesTable = (coursesToRender: Course[]) => {
+    return (
+        <div className="border-t">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Código</TableHead>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Nivel</TableHead>
+                <TableHead>Departamento</TableHead>
+                <TableHead>Instructor</TableHead>
+                <TableHead>Capacidad</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow><TableCell colSpan={7} className="text-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto"/></TableCell></TableRow>
+              ) : coursesToRender.length > 0 ? (
+                coursesToRender.map((course) => (
+                  <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
+                    <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
+                    <TableCell>
+                      <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
+                        {course.nombre}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className={levelBadgeColor(course.nivel)}>
+                        {course.nivel || 'No asignado'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
+                    <TableCell>
+                      <span className="text-sm">
+                        {course.cantidad_estudiantes_matriculados}/{course.capacidad}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button asChild size="sm" variant="outline" className="mr-2">
+                        <Link href={`/admin/courses/${course.id}`}>
+                          Ver
+                        </Link>
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={() => handleOpenModal('edit', course)}
+                        className="mr-2"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="destructive"
+                        onClick={() => handleDelete(course)}
+                        disabled={deletingId === course.id}
+                      >
+                        {deletingId === course.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                 <TableRow>
+                      <TableCell colSpan={7} className="text-center h-24">
+                       {searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados para este nivel.'}
+                      </TableCell>
+                  </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+    );
+  };
+
 
   if (error) {
     return (
@@ -258,7 +342,7 @@ export default function CoursesPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <Tabs defaultValue="todos" className="w-full">
             <div className="px-6">
               <TabsList className="grid w-full grid-cols-3 mx-auto max-w-sm mb-4">
                 <TabsTrigger value="todos">Todos</TabsTrigger>
@@ -266,87 +350,27 @@ export default function CoursesPage() {
                 <TabsTrigger value="secundaria">Secundaria</TabsTrigger>
               </TabsList>
             </div>
-            <TabsContent value={activeTab}>
-                {loading ? (
-                  <div className="p-6 text-center">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-                    <p>Cargando cursos...</p>
-                  </div>
-                ) : (
-                  <div className="border-t">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Código</TableHead>
-                          <TableHead>Nombre</TableHead>
-                          <TableHead>Nivel</TableHead>
-                          <TableHead>Departamento</TableHead>
-                          <TableHead>Instructor</TableHead>
-                          <TableHead>Capacidad</TableHead>
-                          <TableHead className="text-right">Acciones</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredCourses.map((course) => (
-                          <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
-                            <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
-                            <TableCell>
-                              <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
-                                {course.nombre}
-                              </Link>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary" className={levelBadgeColor(course.nivel)}>
-                                {course.nivel || 'No asignado'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
-                            <TableCell>
-                              <span className="text-sm">
-                                {course.cantidad_estudiantes_matriculados}/{course.capacidad}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button asChild size="sm" variant="outline" className="mr-2">
-                                <Link href={`/admin/courses/${course.id}`}>
-                                  Ver
-                                </Link>
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                onClick={() => handleOpenModal('edit', course)}
-                                className="mr-2"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant="destructive"
-                                onClick={() => handleDelete(course)}
-                                disabled={deletingId === course.id}
-                              >
-                                {deletingId === course.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-                {!loading && filteredCourses.length === 0 && (
-                  <p className="p-6 text-center text-muted-foreground">
-                    {searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados para este nivel.'}
-                  </p>
-                )}
+            <TabsContent value="todos">
+              {renderCoursesTable(courses.filter(course =>
+                (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
+              ))}
+            </TabsContent>
+            <TabsContent value="primaria">
+              {renderCoursesTable(courses.filter(course => 
+                course.nivel === 'Primaria' && (
+                  (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                  (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
+                )
+              ))}
+            </TabsContent>
+            <TabsContent value="secundaria">
+              {renderCoursesTable(courses.filter(course => 
+                course.nivel === 'Secundaria' && (
+                  (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                  (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
+                )
+              ))}
             </TabsContent>
           </Tabs>
         </CardContent>
@@ -434,25 +458,12 @@ export default function CoursesPage() {
 
             <div>
               <Label htmlFor="courseInstructorId">Instructor</Label>
-              <Select value={courseInstructorId} onValueChange={setCourseInstructorId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar instructor" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Sin instructor</SelectItem>
-                  {teachers && teachers.length > 0 ? (
-                    teachers.map((teacher) => (
-                      <SelectItem key={teacher.id} value={teacher.id}>
-                        {teacher.primer_nombre} {teacher.apellido}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <SelectItem value="loading" disabled>
-                      Cargando profesores...
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+               <Input 
+                  id="courseInstructorId"
+                  value={courseInstructorId} 
+                  onChange={e => setCourseInstructorId(e.target.value)} 
+                  placeholder="Ej: Dr. Eduardo López"
+                />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
