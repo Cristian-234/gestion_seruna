@@ -5,22 +5,20 @@ import { getConnection } from '@/lib/db';
 const parseSchedule = (scheduleString: string | null) => {
   if (!scheduleString) return [];
   
-  // Example format: "Lun, Mié 10:00-11:30, Vie 08:00-09:00"
-  // Or: "Mar 09:00-10:00, Jue 09:00-10:00"
   const entries: { dia: string; hora_inicio: string; hora_fin: string }[] = [];
   const parts = scheduleString.split(',').map(s => s.trim());
 
   parts.forEach(part => {
-    const timeMatch = part.match(/(\d{2}:\d{2}-\d{2}:\d{2})/);
-    if (timeMatch) {
-      const timeRange = timeMatch[0];
-      const [hora_inicio, hora_fin] = timeRange.split('-');
-      const daysPart = part.replace(timeRange, '').trim();
-      const days = daysPart.split(' ').filter(Boolean);
-      
-      days.forEach(dia => {
-        entries.push({ dia, hora_inicio, hora_fin });
-      });
+    // Looks for a day abbreviation (Lun, Mar, Mié, Jue, Vie, Sab, Dom)
+    const dayMatch = part.match(/(Lun|Mar|Mié|Jue|Vie|Sáb|Dom)/i);
+    // Looks for a time range (HH:mm-HH:mm)
+    const timeMatch = part.match(/(\d{2}:\d{2})-(\d{2}:\d{2})/);
+
+    if (dayMatch && timeMatch) {
+      const dia = dayMatch[0];
+      const hora_inicio = timeMatch[1];
+      const hora_fin = timeMatch[2];
+      entries.push({ dia, hora_inicio, hora_fin });
     }
   });
 
@@ -32,13 +30,13 @@ const getFullDayName = (abbr: string) => {
     const map: {[key: string]: string} = {
         'Lun': 'Lunes',
         'Mar': 'Martes',
-        'Mié': 'Miercoles',
+        'Mié': 'Miércoles',
         'Jue': 'Jueves',
         'Vie': 'Viernes',
         'Sáb': 'Sábado',
         'Dom': 'Domingo'
     };
-    return map[abbr] || abbr;
+    return map[abbr as keyof typeof map] || abbr;
 };
 
 
