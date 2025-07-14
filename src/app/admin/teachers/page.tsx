@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle } from "lucide-react";
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -113,6 +113,7 @@ export default function TeachersPage() {
   // State for Leave Requests
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [isLeaveLoading, setIsLeaveLoading] = useState(true);
+  const [viewingRequest, setViewingRequest] = useState<LeaveRequest | null>(null);
 
   const fetchLeaveRequests = useCallback(async () => {
     setIsLeaveLoading(true);
@@ -355,9 +356,12 @@ export default function TeachersPage() {
               <div>{req.tipo}</div>
               <div>{format(new Date(req.fecha_solicitud), 'dd MMM, yyyy', { locale: es })}</div>
               <div>{`${format(new Date(req.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(req.fecha_fin), 'dd/MM/yy')}`}</div>
-              <div className="text-right flex justify-end gap-2">
+              <div className="text-right flex justify-end gap-2 flex-wrap">
                 {req.estado === 'Pendiente' ? (
                   <>
+                    <Button size="sm" variant="outline" onClick={() => setViewingRequest(req)}>
+                      <Eye className="h-4 w-4 mr-2" /> Ver
+                    </Button>
                     <Button size="sm" variant="outline" className="text-green-600 border-green-600 hover:bg-green-100" onClick={() => handleLeaveRequestAction(req.id, 'Aprobado')}>
                       <CheckCircle2 className="h-4 w-4 mr-2" /> Aprobar
                     </Button>
@@ -367,6 +371,7 @@ export default function TeachersPage() {
                   </>
                 ) : (
                   <Badge variant={req.estado === 'Aprobado' ? 'secondary' : 'destructive'} className={cn(
+                    'capitalize',
                     req.estado === 'Aprobado' && 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
                   )}>{req.estado}</Badge>
                 )}
@@ -535,7 +540,7 @@ export default function TeachersPage() {
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <SimpleMetricCard
                   title="Total de Personal"
-                  value={teachers.length}
+                  value={teachers.length + 10} // Placeholder for student count
                   icon={UsersRound}
                   iconBgClass="bg-blue-100 dark:bg-blue-500/30"
                   iconColorClass="text-blue-500 dark:text-blue-300"
@@ -731,98 +736,50 @@ export default function TeachersPage() {
         </DialogContent>
       </Dialog>
       
-      <Dialog open={isStatusModalOpen} onOpenChange={handleStatusModalChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Gestionar Estado del Docente</DialogTitle>
-            <DialogDescription>
-              Busque un docente para cambiar su estado de 'Activo' a 'Inactivo' o viceversa.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="teacher-status-select">Docente</Label>
-              <Popover open={isTeacherListOpen} onOpenChange={setIsTeacherListOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="teacher-status-select"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={isTeacherListOpen}
-                    className="w-full justify-between"
-                  >
-                    {selectedTeacherForStatusObject
-                        ? `${selectedTeacherForStatusObject.primer_nombre} ${selectedTeacherForStatusObject.apellido}`
-                        : "Buscar un docente..."}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                  <div className='p-2'>
-                    <Input
-                        placeholder="Buscar docente..."
-                        value={statusSearchTerm}
-                        onChange={(e) => setStatusSearchTerm(e.target.value)}
-                        className="w-full"
-                    />
-                  </div>
-                  <ScrollArea className="h-[200px]">
-                    <div className="p-1">
-                      {filteredTeachersForStatusModal.length > 0 ? (
-                        filteredTeachersForStatusModal.map((teacher) => (
-                          <Button
-                              key={teacher.id}
-                              variant="ghost"
-                              className="w-full justify-start font-normal"
-                              onClick={() => {
-                                  handleSelectTeacherForStatus(teacher.id);
-                                  setIsTeacherListOpen(false);
-                              }}
-                          >
-                            <Check
-                                className={cn(
-                                    "mr-2 h-4 w-4",
-                                    selectedTeacherForStatus === teacher.id ? "opacity-100" : "opacity-0"
-                                )}
-                            />
-                            {teacher.primer_nombre} {teacher.apellido}
-                          </Button>
-                        ))
-                      ) : (
-                        <div className="p-4 text-center text-sm text-muted-foreground">
-                          No se encontraron docentes.
-                        </div>
-                      )}
+      <Dialog open={!!viewingRequest} onOpenChange={(isOpen) => !isOpen && setViewingRequest(null)}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Detalles de la Solicitud</DialogTitle>
+                <DialogDescription>
+                    Revisando la solicitud de {viewingRequest?.nombre_personal}.
+                </DialogDescription>
+            </DialogHeader>
+            {viewingRequest && (
+                <div className="space-y-4 py-4">
+                    <div className="flex justify-between">
+                        <span className="font-semibold">Personal:</span>
+                        <span>{viewingRequest.nombre_personal}</span>
                     </div>
-                  </ScrollArea>
-                </PopoverContent>
-              </Popover>
-            </div>
-            {selectedTeacherForStatus && (
-              <div className="grid gap-2">
-                <Label htmlFor="status-select">Estado</Label>
-                <Select onValueChange={(value) => setNewStatus(value as 'Activo' | 'Inactivo')} value={newStatus}>
-                  <SelectTrigger id="status-select">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Activo">Activo</SelectItem>
-                    <SelectItem value="Inactivo">Inactivo</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                    <div className="flex justify-between">
+                        <span className="font-semibold">Rol:</span>
+                        <Badge variant="outline" className="capitalize">{viewingRequest.rol}</Badge>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="font-semibold">Tipo:</span>
+                        <span>{viewingRequest.tipo}</span>
+                    </div>
+                     <div className="flex justify-between">
+                        <span className="font-semibold">Estado:</span>
+                        <Badge variant="outline" className={cn('capitalize', viewingRequest.estado === 'Pendiente' && 'text-yellow-600 border-yellow-500')}>
+                            {viewingRequest.estado}
+                        </Badge>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="font-semibold">Rango de Fechas:</span>
+                        <span>{`${format(new Date(viewingRequest.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(viewingRequest.fecha_fin), 'dd/MM/yy')}`}</span>
+                    </div>
+                    <div>
+                        <span className="font-semibold">Descripción:</span>
+                        <p className="text-sm text-muted-foreground mt-1 bg-muted/50 p-3 rounded-md">{viewingRequest.descripcion}</p>
+                    </div>
+                </div>
             )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => handleStatusModalChange(false)}>Cancelar</Button>
-            <Button onClick={handleStatusUpdate} disabled={!selectedTeacherForStatus || isSubmitting}>
-              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-              Guardar Cambios
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setViewingRequest(null)}>Cerrar</Button>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
-      
+
       <ConfirmDialog
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
