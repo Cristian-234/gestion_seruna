@@ -1,4 +1,3 @@
-
 "use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -55,7 +54,6 @@ const managementNav = [
 const academicNav = [
   { href: '/admin/calendar', label: 'Horario', icon: CalendarClock },
   { href: '/admin/curriculum', label: 'Programas de estudio', icon: LibraryBig },
-  { href: '/admin/grades', label: 'Retroalimentación', icon: MessageSquare },
   { href: '/admin/qualifications', label: 'Calificaciones', icon: Award },
 ];
 
