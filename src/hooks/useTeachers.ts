@@ -10,29 +10,13 @@ export interface Teacher {
   direccion: string | null;
   fecha_nacimiento: string | null;
   genero: string | null;
-  clase: string | null;
   seccion: string | null;
   materia_relacionada: string | null;
   contacto_referencia: string | null;
   relacion_referencia: string | null;
   estado: 'Activo' | 'Inactivo';
-  grado?: number; // <-- agregado
-  nivel?: string; // <-- agregado
-  // Campos adicionales para compatibilidad con el frontend
-  firstName?: string;
-  lastName?: string;
-  avatarUrl?: string;
-  status?: string;
-  classDisplay?: string;
-  section?: string;
-  relatedSubject?: string;
-  gender?: string;
-  dob?: string;
-  phoneNumber?: string;
-  email?: string;
-  address?: string;
-  refContact?: string;
-  refRelationship?: string;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
   clase_display?: string;
 }
 
@@ -45,12 +29,13 @@ export interface CreateTeacherData {
   direccion?: string;
   fecha_nacimiento?: string;
   genero?: string;
-  clase?: string;
   seccion?: string;
   materia_relacionada?: string;
   contacto_referencia?: string;
   relacion_referencia?: string;
   estado?: 'Activo' | 'Inactivo';
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
 }
 
 export const useTeachers = () => {
@@ -69,50 +54,7 @@ export const useTeachers = () => {
       }
       
       const data = await response.json();
-      console.log('Respuesta cruda de la API de profesores:', data);
-      if (Array.isArray(data) && data.length > 0) {
-        console.log('Primer objeto recibido:', data[0]);
-      }
-      
-      // Mapear los datos de la API a la estructura exacta del schema.sql
-      const mappedTeachers: Teacher[] = data.map((profesor: any) => ({
-        // Campos exactos del schema
-        id: profesor.id,
-        primer_nombre: profesor.primer_nombre || '',
-        apellido: profesor.apellido || '',
-        url_avatar: profesor.url_avatar || null,
-        correo: profesor.correo || '',
-        numero_telefono: profesor.numero_telefono || null,
-        direccion: profesor.direccion || null,
-        fecha_nacimiento: profesor.fecha_nacimiento || null,
-        genero: profesor.genero || null,
-        clase: profesor.clase || null,
-        seccion: profesor.seccion || null,
-        materia_relacionada: profesor.materia_relacionada || null,
-        contacto_referencia: profesor.contacto_referencia || null,
-        relacion_referencia: profesor.relacion_referencia || null,
-        estado: profesor.estado || 'Activo',
-        grado: profesor.grado, // <-- agregado
-        nivel: profesor.nivel, // <-- agregado
-        // Campos adicionales para compatibilidad con el frontend
-        firstName: profesor.primer_nombre || '',
-        lastName: profesor.apellido || '',
-        avatarUrl: profesor.url_avatar || '/default-avatar.png',
-        status: profesor.estado || 'Activo',
-        classDisplay: profesor.clase_display || '',
-        section: profesor.seccion || '',
-        relatedSubject: profesor.materia_relacionada || '',
-        gender: profesor.genero || '',
-        dob: profesor.fecha_nacimiento || '',
-        phoneNumber: profesor.numero_telefono || '',
-        email: profesor.correo || '',
-        address: profesor.direccion || '',
-        refContact: profesor.contacto_referencia || '',
-        refRelationship: profesor.relacion_referencia || '',
-        clase_display: profesor.clase_display || '',
-      }));
-      
-      setTeachers(mappedTeachers);
+      setTeachers(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
     } finally {
@@ -138,8 +80,6 @@ export const useTeachers = () => {
       }
 
       const result = await response.json();
-      
-      // Recargar la lista de maestros después de crear uno nuevo
       await fetchTeachers();
       
       return result;
@@ -167,8 +107,6 @@ export const useTeachers = () => {
       }
 
       const result = await response.json();
-      
-      // Recargar la lista de maestros después de actualizar
       await fetchTeachers();
       
       return result;
@@ -192,8 +130,6 @@ export const useTeachers = () => {
       }
 
       const result = await response.json();
-      
-      // Recargar la lista de maestros después de eliminar
       await fetchTeachers();
       
       return result;

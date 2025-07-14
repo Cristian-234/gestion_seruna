@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, Hourglass, FileText as NoLeavesIcon, UserCog, ChevronRight, ChevronsUpDown, Check } from "lucide-react";
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,7 +16,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
 import {
   Dialog,
   DialogContent,
@@ -30,15 +30,10 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { mockTeachers } from '@/lib/mockData';
-import type { Teacher } from '@/hooks/useTeachers';
+import type { Teacher, CreateTeacherData } from '@/hooks/useTeachers';
 import { useToast } from '@/hooks/use-toast';
 import { useTeachers } from '@/hooks/useTeachers';
-import { useClasses } from '@/hooks/useClasses';
-import { useSubjects } from '@/hooks/useSubjects';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useCourses } from '@/hooks/useCourses';
-import { generateUniqueId } from '@/lib/idGenerator';
 
 const primaryGrades = [
   { value: '1', label: '1º de Primaria' },
@@ -57,13 +52,9 @@ const secondaryGrades = [
   { value: '5', label: '5º de Secundaria' },
 ];
 
-
 export default function TeachersPage() {
   const { toast } = useToast();
   const { teachers, loading, error, fetchTeachers, createTeacher, updateTeacher, deleteTeacher } = useTeachers();
-  const { classes, loading: classesLoading } = useClasses();
-  const { subjects, loading: subjectsLoading } = useSubjects();
-  const { courses, loading: coursesLoading } = useCourses();
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal and form state
@@ -73,19 +64,19 @@ export default function TeachersPage() {
   const [formStep, setFormStep] = useState(1);
   
   // Form fields state
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [teacherLevel, setTeacherLevel] = useState('');
-  const [teacherGrade, setTeacherGrade] = useState('');
-  const [teacherSection, setTeacherSection] = useState('');
-  const [teacherCourse, setTeacherCourse] = useState('');
-  const [gender, setGender] = useState('');
-  const [dob, setDob] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
-  const [refContact, setRefContact] = useState('');
-  const [refRelationship, setRefRelationship] = useState('');
+  const [primer_nombre, setPrimerNombre] = useState('');
+  const [apellido, setApellido] = useState('');
+  const [nivel, setNivel] = useState('');
+  const [grado, setGrado] = useState('');
+  const [seccion, setSeccion] = useState('');
+  const [materia_relacionada, setMateriaRelacionada] = useState('');
+  const [genero, setGenero] = useState('');
+  const [fecha_nacimiento, setFechaNacimiento] = useState('');
+  const [numero_telefono, setNumeroTelefono] = useState('');
+  const [correo, setCorreo] = useState('');
+  const [direccion, setDireccion] = useState('');
+  const [contacto_referencia, setContactoReferencia] = useState('');
+  const [relacion_referencia, setRelacionReferencia] = useState('');
 
   // State for status management modal
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
@@ -98,77 +89,46 @@ export default function TeachersPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [teacherToDelete, setTeacherToDelete] = useState<Teacher | null>(null);
   
-  // State for editing teacher data
-  const [teacherToEdit, setTeacherToEdit] = useState<Teacher | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-
-  // useEffect para establecer los valores del formulario cuando se selecciona un profesor para editar
   useEffect(() => {
-    if (teacherToEdit && modalMode === 'edit') {
-      // Formatear la fecha para el input de tipo date
-      let formattedDob = '';
-      if (teacherToEdit.fecha_nacimiento) {
-        try {
-          const date = new Date(teacherToEdit.fecha_nacimiento);
-          if (!isNaN(date.getTime())) {
-            formattedDob = date.toISOString().split('T')[0]; // Convierte a YYYY-MM-DD
-          }
-        } catch (error) {
-          console.error('Error formateando fecha:', error);
-        }
+    if (modalMode === 'edit' && currentTeacherId) {
+      const teacherToEdit = teachers.find(t => t.id === currentTeacherId);
+      if (teacherToEdit) {
+        setPrimerNombre(teacherToEdit.primer_nombre || '');
+        setApellido(teacherToEdit.apellido || '');
+        setNivel(teacherToEdit.nivel || '');
+        setGrado(teacherToEdit.grado?.toString() || '');
+        setSeccion(teacherToEdit.seccion || '');
+        setMateriaRelacionada(teacherToEdit.materia_relacionada || '');
+        setGenero(teacherToEdit.genero || '');
+        setFechaNacimiento(teacherToEdit.fecha_nacimiento ? new Date(teacherToEdit.fecha_nacimiento).toISOString().split('T')[0] : '');
+        setNumeroTelefono(teacherToEdit.numero_telefono || '');
+        setCorreo(teacherToEdit.correo || '');
+        setDireccion(teacherToEdit.direccion || '');
+        setContactoReferencia(teacherToEdit.contacto_referencia || '');
+        setRelacionReferencia(teacherToEdit.relacion_referencia || '');
       }
-
-      setFirstName(teacherToEdit.primer_nombre || '');
-      setLastName(teacherToEdit.apellido || '');
-
-      // Reconstruir el valor de Grado
-      const nivel = teacherToEdit.nivel || 'Primaria';
-      setTeacherLevel(nivel);
-      const grado = teacherToEdit.grado ? `${teacherToEdit.grado}-${nivel === 'Primaria' ? 'pri' : 'sec'}` : '';
-      setTeacherGrade(grado);
-
-      setTeacherSection(teacherToEdit.seccion || '');
-
-      // Buscar el curso asignado por nombre o id
-      let cursoId = '';
-      if (teacherToEdit.materia_relacionada) {
-        const curso = courses.find(c => c.nombre === teacherToEdit.materia_relacionada || c.id === teacherToEdit.materia_relacionada);
-        if (curso) cursoId = curso.id;
-      }
-      setTeacherCourse(cursoId);
-
-      setGender(teacherToEdit.genero || '');
-      setDob(formattedDob);
-      setPhoneNumber(teacherToEdit.numero_telefono || '');
-      setEmail(teacherToEdit.correo || '');
-      setAddress(teacherToEdit.direccion || '');
-      setRefContact(teacherToEdit.contacto_referencia || '');
-      setRefRelationship(teacherToEdit.relacion_referencia || '');
     }
-  }, [teacherToEdit, modalMode, courses]);
+  }, [modalMode, currentTeacherId, teachers]);
 
-  useEffect(() => {
-    console.log('teacherGrade:', teacherGrade);
-    console.log('courses con id_clase:', courses.map(c => ({ nombre: c.nombre, id_clase: c.id_clase })));
-  }, [teacherGrade, courses]);
 
   const resetForm = () => {
     setFormStep(1);
-    setFirstName('');
-    setLastName('');
-    setTeacherLevel('');
-    setTeacherGrade('');
-    setTeacherSection('');
-    setTeacherCourse('');
-    setGender('');
-    setDob('');
-    setPhoneNumber('');
-    setEmail('');
-    setAddress('');
-    setRefContact('');
-    setRefRelationship('');
+    setPrimerNombre('');
+    setApellido('');
+    setNivel('');
+    setGrado('');
+    setSeccion('');
+    setMateriaRelacionada('');
+    setGenero('');
+    setFechaNacimiento('');
+    setNumeroTelefono('');
+    setCorreo('');
+    setDireccion('');
+    setContactoReferencia('');
+    setRelacionReferencia('');
     setCurrentTeacherId(null);
-    setTeacherToEdit(null);
   };
   
   const handleModalChange = (open: boolean) => {
@@ -193,87 +153,46 @@ export default function TeachersPage() {
   };
 
   const handleOpenEditModal = (teacher: Teacher) => {
-    // Establecer el modo y el profesor a editar
+    resetForm();
     setModalMode('edit');
     setCurrentTeacherId(teacher.id);
-    setTeacherToEdit(teacher);
-  
-    setFormStep(1);
     setIsModalOpen(true);
   };
   
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const courseName = courses.find(c => c.id === teacherCourse)?.nombre || '';
-    const teacherDataPayload = {
-      firstName,
-      lastName,
-      avatarUrl: "https://placehold.co/40x40.png",
-      class: teacherGrade, // Assuming this maps to grade now
-      section: teacherSection,
-      relatedSubject: courseName,
-      gender,
-      dob,
-      phoneNumber,
-      email,
-      address,
-      refContact,
-      refRelationship
+    setIsSubmitting(true);
+    
+    const teacherDataPayload: CreateTeacherData = {
+      primer_nombre,
+      apellido,
+      correo,
+      numero_telefono,
+      direccion,
+      fecha_nacimiento,
+      genero,
+      nivel: nivel as 'Primaria' | 'Secundaria',
+      grado: parseInt(grado),
+      seccion,
+      materia_relacionada,
+      contacto_referencia,
+      relacion_referencia,
+      estado: 'Activo'
     };
 
-    if (modalMode === 'add') {
-      try {
-        // Generar identificador único de 10 cifras para profesor
-        const identificador = generateUniqueId('T');
-
-        const teacherData = {
-          primer_nombre: firstName,
-          apellido: lastName,
-          correo: email,
-          url_avatar: "default_user.png",
-          numero_telefono: phoneNumber,
-          direccion: address,
-          fecha_nacimiento: dob,
-          genero: gender,
-          nivel: teacherLevel,  
-          grado: parseInt(teacherGrade.split('-')[0]),  
-          seccion: teacherSection,
-          materia_relacionada: courseName,
-          contacto_referencia: refContact,
-          relacion_referencia: refRelationship,
-          estado: "Activo" as const
-        };
-
-        await createTeacher(teacherData);
-        toast({ title: "Docente Agregado", description: `Se ha registrado a ${teacherData.primer_nombre} ${teacherData.apellido}.`, variant: "success"});
-        handleModalChange(false);
-      } catch (error) {
-        toast({ title: "Error", description: "No se pudo agregar el docente.", variant: "destructive"});
+    try {
+      if (modalMode === 'add') {
+        await createTeacher(teacherDataPayload);
+        toast({ title: "Docente Agregado", description: `Se ha registrado a ${primer_nombre} ${apellido}.`, variant: "success"});
+      } else if (currentTeacherId) {
+        await updateTeacher(currentTeacherId, teacherDataPayload);
+        toast({ title: "Docente Actualizado", description: `Se han guardado los cambios para ${primer_nombre} ${apellido}.` });
       }
-    } else if (currentTeacherId) {
-      try {
-        const updateData = {
-          primer_nombre: firstName,
-          apellido: lastName,
-          correo: email,
-          url_avatar: "default_user.png",
-          numero_telefono: phoneNumber,
-          direccion: address,
-          fecha_nacimiento: dob,
-          genero: gender,
-          clase: teacherGrade,
-          seccion: teacherSection,
-          materia_relacionada: courseName,
-          contacto_referencia: refContact,
-          relacion_referencia: refRelationship
-        };
-
-        await updateTeacher(currentTeacherId, updateData);
-        toast({ title: "Docente Actualizado", description: `Se han guardado los cambios para ${updateData.primer_nombre} ${updateData.apellido}.` });
-        handleModalChange(false);
-      } catch (error) {
-        toast({ title: "Error", description: "No se pudo actualizar el docente.", variant: "destructive"});
-      }
+      handleModalChange(false);
+    } catch (error) {
+      toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo guardar el docente.", variant: "destructive"});
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -287,16 +206,16 @@ export default function TeachersPage() {
 
   const handleStatusUpdate = async () => {
     if (!selectedTeacherForStatus) return;
-    
+    setIsSubmitting(true);
     try {
-      const newStatusValue = newStatus === 'Activo' ? 'Activo' : 'Inactivo';
-      await updateTeacher(selectedTeacherForStatus, { estado: newStatusValue });
-      
+      await updateTeacher(selectedTeacherForStatus, { estado: newStatus });
       const updatedTeacher = teachers.find(t => t.id === selectedTeacherForStatus);
       toast({ title: "Estado Actualizado", description: `El estado de ${updatedTeacher?.primer_nombre} ha sido cambiado a ${newStatus}.` });
       handleStatusModalChange(false);
     } catch (error) {
-      toast({ title: "Error", description: "No se pudo actualizar el estado del docente.", variant: "destructive"});
+      toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo actualizar el estado del docente.", variant: "destructive"});
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -311,13 +230,13 @@ export default function TeachersPage() {
     try {
       await deleteTeacher(teacherToDelete.id);
       toast({ title: "Docente Eliminado", description: `${teacherToDelete.primer_nombre} ${teacherToDelete.apellido} ha sido eliminado correctamente.` });
+    } catch (error) {
+      toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo eliminar el docente.", variant: "destructive"});
+    } finally {
       setIsDeleteDialogOpen(false);
       setTeacherToDelete(null);
-    } catch (error) {
-      toast({ title: "Error", description: "No se pudo eliminar el docente.", variant: "destructive"});
     }
   };
-
 
   const filteredTeachers = teachers.filter(teacher => 
     `${teacher.primer_nombre} ${teacher.apellido}`.toLowerCase().includes(searchTerm.toLowerCase())
@@ -328,42 +247,18 @@ export default function TeachersPage() {
     `${t.primer_nombre} ${t.apellido}`.toLowerCase().includes(statusSearchTerm.toLowerCase())
   );
 
-  // Mostrar estado de carga
   if (loading) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight animate-fade-in">
-          Maestro
-        </h1>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">Cargando maestros...</p>
-          </div>
-        </div>
+      <div className="flex justify-center items-center h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
-  // Mostrar estado de error
   if (error) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight animate-fade-in">
-          Maestro
-        </h1>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <p className="text-destructive mb-4">Error al cargar los maestros</p>
-            <p className="text-muted-foreground mb-4">{error}</p>
-            <Button onClick={fetchTeachers} variant="outline">
-              Reintentar
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
+    return <div className="text-center text-destructive">Error: {error}</div>;
   }
+
 
   return (
     <div className="space-y-6">
@@ -443,7 +338,7 @@ export default function TeachersPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[50px]">#</TableHead>
-                    <TableHead>Identificación del profesor</TableHead>
+                    <TableHead>ID del Profesor</TableHead>
                     <TableHead>Nombre</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead className="text-right">Acción</TableHead>
@@ -495,7 +390,7 @@ export default function TeachersPage() {
                 </p>
               )}
             </CardContent>
-            {filteredTeachers.length > 0 && (
+            {filteredTeachers.length > 5 && (
                 <CardFooter className="flex justify-end items-center gap-2 pt-4">
                     <Button variant="outline" size="sm">anterior</Button>
                     <Button variant="outline" size="sm" className="bg-primary/10 text-primary border-primary">1</Button>
@@ -509,111 +404,9 @@ export default function TeachersPage() {
           <Card className="shadow-lg">
             <CardHeader>
               <CardTitle className="text-2xl">Los Profesores Que Se Van</CardTitle>
-              <CardDescription>Gestión de licencias y hojas de los profesores.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <SimpleMetricCard
-                  title="Total de profesores"
-                  value={teachers.length}
-                  icon={UsersRound}
-                  iconBgClass="bg-blue-100 dark:bg-blue-500/30"
-                  iconColorClass="text-blue-500 dark:text-blue-300"
-                />
-                <SimpleMetricCard
-                  title="Licencias Aprobadas"
-                  value="0"
-                  icon={Hourglass}
-                  iconBgClass="bg-green-100 dark:bg-green-500/30"
-                  iconColorClass="text-green-500 dark:text-green-300"
-                />
-                <SimpleMetricCard
-                  title="Hojas pendientes"
-                  value="0"
-                  icon={Hourglass}
-                  iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
-                  iconColorClass="text-yellow-500 dark:text-yellow-300"
-                />
-                <SimpleMetricCard
-                  title="Hojas rechazadas"
-                  value="0"
-                  icon={Hourglass}
-                  iconBgClass="bg-red-100 dark:bg-red-500/30"
-                  iconColorClass="text-red-500 dark:text-red-300"
-                />
-              </section>
-
-              <Tabs defaultValue="pendientes" className="w-full">
-                <TabsList className="grid w-full grid-cols-3 sm:max-w-md bg-background p-1 rounded-md">
-                  <TabsTrigger 
-                    value="pendientes" 
-                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
-                  >
-                    Hojas pendientes
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="aprobadas"
-                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
-                  >
-                    Licencias Aprobadas
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="rechazadas"
-                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
-                  >
-                    Hojas rechazadas
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="pendientes" className="mt-6">
-                  <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay hojas pendientes para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
-                <TabsContent value="aprobadas" className="mt-6">
-                   <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay licencias aprobadas para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
-                <TabsContent value="rechazadas" className="mt-6">
-                   <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay hojas rechazadas para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
-              </Tabs>
+            <CardContent>
+              <p className="text-muted-foreground">Funcionalidad en desarrollo.</p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -621,158 +414,119 @@ export default function TeachersPage() {
 
       <Dialog open={isModalOpen} onOpenChange={handleModalChange}>
         <DialogContent className="sm:max-w-lg">
-          {formStep === 1 && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{modalMode === 'add' ? 'Detalles del profesor' : 'Editar Detalles del Profesor'}</DialogTitle>
-                <DialogDescription>
-                  {modalMode === 'add' 
-                    ? 'Complete la información básica del docente.' 
-                    : 'Modifique la información del docente según sea necesario.'
-                  }
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="name">Nombre completo</Label>
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{modalMode === 'add' ? 'Detalles del profesor' : 'Editar Detalles del Profesor'}</DialogTitle>
+              <DialogDescription>
+                Paso {formStep} de 2 - {formStep === 1 ? 'Información Personal' : 'Información de Contacto'}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
+              {formStep === 1 && (
+                <div className="space-y-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="name">Nombre completo</Label>
+                    <div className="grid grid-cols-2 gap-4">
+                      <Input id="primer_nombre" placeholder="Nombres" value={primer_nombre} onChange={e => setPrimerNombre(e.target.value)} required />
+                      <Input id="apellido" placeholder="Apellidos" value={apellido} onChange={e => setApellido(e.target.value)} required />
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
-                    <Input id="first-name" placeholder="Nombres" value={firstName} onChange={e => setFirstName(e.target.value)} required />
-                    <Input id="last-name" placeholder="Apellidos" value={lastName} onChange={e => setLastName(e.target.value)} required />
+                    <div className="grid gap-2">
+                      <Label htmlFor="level">Nivel</Label>
+                      <Select onValueChange={setNivel} value={nivel}>
+                        <SelectTrigger><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Primaria">Primaria</SelectItem>
+                          <SelectItem value="Secundaria">Secundaria</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="grade">Grado</Label>
+                      <Select onValueChange={setGrado} value={grado} disabled={!nivel}>
+                        <SelectTrigger><SelectValue placeholder={!nivel ? "Seleccione nivel" : "-- Grado --"}/></SelectTrigger>
+                        <SelectContent>
+                          {nivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                          {nivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="level">Nivel</Label>
-                    <Select onValueChange={(value) => {
-                      setTeacherLevel(value);
-                      setTeacherGrade('');
-                      setTeacherCourse('');
-                    }} value={teacherLevel}>
-                      <SelectTrigger><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Primaria">Primaria</SelectItem>
-                        <SelectItem value="Secundaria">Secundaria</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="grade">Grado</Label>
-                    <Select onValueChange={(value) => {
-                      setTeacherGrade(value);
-                      setTeacherCourse('');
-                    }} value={teacherGrade} disabled={!teacherLevel}>
-                      <SelectTrigger><SelectValue placeholder={!teacherLevel ? "Seleccione nivel" : "-- Grado --"}/></SelectTrigger>
-                      <SelectContent>
-                        {teacherLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                        {teacherLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="section">Sección</Label>
-                    <Select onValueChange={setTeacherSection} value={teacherSection}>
-                      <SelectTrigger><SelectValue placeholder="-- Sección --"/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="section">Sección</Label>
+                      <Select onValueChange={setSeccion} value={seccion}>
+                        <SelectTrigger><SelectValue placeholder="-- Sección --"/></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="A">A</SelectItem>
+                          <SelectItem value="B">B</SelectItem>
+                          <SelectItem value="C">C</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                       <Label htmlFor="materia_relacionada">Materia Asignada</Label>
+                       <Input id="materia_relacionada" placeholder="Ej: Matemáticas" value={materia_relacionada} onChange={e => setMateriaRelacionada(e.target.value)} />
+                    </div>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="course">Curso Asignado</Label>
-                    <Select onValueChange={setTeacherCourse} value={teacherCourse} disabled={!teacherGrade}>
-                      <SelectTrigger><SelectValue placeholder={!teacherGrade ? "Seleccione grado" : "-- Curso --"}/></SelectTrigger>
-                      <SelectContent>
-                      {courses.filter(c => {
-                        
-                        if (teacherGrade) {
-                          return c.id_clase === teacherGrade;
-                        }
-                        
-                        return false;
-                      }).map(c => (
-                        <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>
-                      ))}
-                      </SelectContent>
-                    </Select>
+                     <Label htmlFor="genero">Género</Label>
+                     <Select onValueChange={setGenero} value={genero}>
+                        <SelectTrigger id="genero"><SelectValue placeholder="Seleccionar género"/></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="masculino">Masculino</SelectItem>
+                            <SelectItem value="femenino">Femenino</SelectItem>
+                            <SelectItem value="otro">Otro</SelectItem>
+                        </SelectContent>
+                     </Select>
+                  </div>
+                   <div className="grid gap-2">
+                    <Label htmlFor="fecha_nacimiento">Fecha de nacimiento</Label>
+                     <Input id="fecha_nacimiento" type="date" value={fecha_nacimiento} onChange={(e) => setFechaNacimiento(e.target.value)} />
                   </div>
                 </div>
-
-                <div className="grid gap-2">
-                   <Label htmlFor="gender">Género</Label>
-                   <Select onValueChange={setGender} value={gender}>
-                      <SelectTrigger id="gender"><SelectValue placeholder="Seleccionar género"/></SelectTrigger>
-                      <SelectContent>
-                          <SelectItem value="masculino">Masculino</SelectItem>
-                          <SelectItem value="femenino">Femenino</SelectItem>
-                          <SelectItem value="otro">Otro</SelectItem>
-                      </SelectContent>
-                   </Select>
+              )}
+               {formStep === 2 && (
+                 <div className="space-y-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="numero_telefono">Número de celular</Label>
+                        <Input id="numero_telefono" type="tel" maxLength={9} placeholder="987654321" value={numero_telefono} onChange={e => setNumeroTelefono(e.target.value.replace(/\D/g, ''))} required />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="correo">Correo electrónico</Label>
+                        <Input id="correo" type="email" placeholder="Ej: docente@ejemplo.com" value={correo} onChange={e => setCorreo(e.target.value)} required />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="direccion">Dirección</Label>
+                        <Input id="direccion" placeholder="Ej: Av. Principal 123, Ciudad" value={direccion} onChange={e => setDireccion(e.target.value)} />
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="contacto_referencia">Contacto de referencia</Label>
+                        <Input id="contacto_referencia" type="tel" maxLength={9} placeholder="912345678" value={contacto_referencia} onChange={e => setContactoReferencia(e.target.value.replace(/\D/g, ''))} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="relacion_referencia">Parentesco</Label>
+                        <Input id="relacion_referencia" placeholder="Ej: Esposa, Hermano, etc." value={relacion_referencia} onChange={e => setRelacionReferencia(e.target.value)} />
+                    </div>
                 </div>
-                 <div className="grid gap-2">
-                  <Label htmlFor="dob">Fecha de nacimiento</Label>
-                   <Input
-                    id="dob"
-                    type="date"
-                    value={dob}
-                    onChange={(e) => setDob(e.target.value)}
-                    className="bg-card"
-                    placeholder="YYYY-MM-DD"
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button onClick={() => setFormStep(2)}>
-                  Próximo <ChevronRight className="ml-2 h-4 w-4" />
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-           {formStep === 2 && (
-             <>
-              <DialogHeader>
-                <DialogTitle>Detalles de Contacto y Acceso</DialogTitle>
-                <DialogDescription>
-                  Esta información será utilizada para las credenciales de acceso del docente.
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit}>
-                  <div className="space-y-4 py-4">
-                      <div className="grid gap-2">
-                          <Label htmlFor="phone">Número de celular</Label>
-                          <Input id="phone" type="tel" maxLength={9} placeholder="987654321" value={phoneNumber} onChange={e => setPhoneNumber(e.target.value.replace(/\D/g, ''))} required />
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="email">Correo electrónico</Label>
-                          <Input id="email" type="email" placeholder="Ej: docente@ejemplo.com" value={email} onChange={e => setEmail(e.target.value)} required />
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="address">Dirección</Label>
-                          <Input id="address" placeholder="Ej: Av. Principal 123, Ciudad" value={address} onChange={e => setAddress(e.target.value)} />
-                      </div>
-                       <div className="grid gap-2">
-                          <Label htmlFor="ref-contact">Contacto de referencia</Label>
-                          <Input id="ref-contact" type="tel" maxLength={9} placeholder="912345678" value={refContact} onChange={e => setRefContact(e.target.value.replace(/\D/g, ''))} />
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="ref-relationship">Parentesco</Label>
-                          <Input id="ref-relationship" placeholder="Ej: Esposa, Hermano, etc." value={refRelationship} onChange={e => setRefRelationship(e.target.value)} />
-                      </div>
-                  </div>
-                  <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setFormStep(1)}>Atrás</Button>
-                      <Button type="submit">
-                        {modalMode === 'add' ? 'Guardar Maestro' : 'Guardar Cambios'}
-                      </Button>
-                  </DialogFooter>
-              </form>
-             </>
-          )}
+              )}
+            </div>
+            
+            <DialogFooter className="pt-4 mt-4 border-t">
+              {formStep === 1 && <Button type="button" onClick={() => setFormStep(2)}>Siguiente <ChevronRight className="ml-2 h-4 w-4" /></Button>}
+              {formStep === 2 && (
+                <>
+                  <Button type="button" variant="outline" onClick={() => setFormStep(1)}>Atrás</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                    {modalMode === 'add' ? 'Guardar Maestro' : 'Guardar Cambios'}
+                  </Button>
+                </>
+              )}
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
       
@@ -860,12 +614,14 @@ export default function TeachersPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => handleStatusModalChange(false)}>Cancelar</Button>
-            <Button onClick={handleStatusUpdate} disabled={!selectedTeacherForStatus}>Guardar Cambios</Button>
+            <Button onClick={handleStatusUpdate} disabled={!selectedTeacherForStatus || isSubmitting}>
+              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+              Guardar Cambios
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Confirmación de eliminación */}
+      
       <ConfirmDialog
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
