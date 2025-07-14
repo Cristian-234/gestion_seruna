@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 const noticeStatusColors: Record<string, string> = {
@@ -61,6 +62,13 @@ export default function DashboardPage() {
   const [isReminderDialogOpen, setIsReminderDialogOpen] = React.useState(false);
   const [newReminderText, setNewReminderText] = React.useState('');
   const [newReminderColor, setNewReminderColor] = React.useState('hsl(var(--primary))');
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    // This effect runs only on the client, after hydration
+    setIsLoading(false);
+  }, []);
+
 
   const handleAddReminder = (e: React.FormEvent) => {
       e.preventDefault();
@@ -145,7 +153,13 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {mockNotices.length > 0 ? (
+             {isLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : mockNotices.length > 0 ? (
               <ul className="space-y-3">
                 {mockNotices.map((notice) => (
                   <li key={notice.id} className="flex items-center justify-between p-3 rounded-md hover:bg-muted/50 transition-colors">
