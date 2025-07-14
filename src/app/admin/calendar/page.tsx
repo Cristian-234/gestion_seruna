@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { CalendarClock, Search, Loader2 } from "lucide-react";
 import {
@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -53,8 +52,8 @@ const daysOfWeek = [
   { key: 'Sábado', abbr: ['Sáb', 'Sab'] },
 ];
 
-const primaryGrades = Array.from({ length: 6 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º de Primaria` }));
-const secondaryGrades = Array.from({ length: 5 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º de Secundaria` }));
+const primaryGrades = Array.from({ length: 6 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º` }));
+const secondaryGrades = Array.from({ length: 5 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º` }));
 
 export default function SchedulePage() {
   const { toast } = useToast();
@@ -76,14 +75,15 @@ export default function SchedulePage() {
     
     courses.forEach(course => {
       if (course.horario) {
+        // Example: "Lun, Mié 10:00-11:30" or "Mar 09:00-10:00, Jue 09:00-10:00"
         const scheduleEntries = course.horario.split(',').map(s => s.trim());
         scheduleEntries.forEach(entry => {
-          const parts = entry.match(/(\w+)\s+([\d]{2}:[\d]{2}-[\d]{2}:[\d]{2})/);
+          const parts = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{2}:[\d]{2}-[\d]{2}:[\d]{2})/);
           if (parts) {
             const dayAbbr = parts[1];
             const time = parts[2];
             
-            const dayInfo = daysOfWeek.find(d => d.abbr.includes(dayAbbr));
+            const dayInfo = daysOfWeek.find(d => d.abbr.some(a => dayAbbr.startsWith(a)));
             if (dayInfo) {
               groupedByDay[dayInfo.key].push({
                 time,
@@ -91,6 +91,21 @@ export default function SchedulePage() {
                 instructor: course.instructor || 'Por asignar',
               });
             }
+          } else {
+             // Handle cases like "Lun 08:00-09:00"
+             const singleDayMatch = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{1,2}:[\d]{2}-[\d]{1,2}:[\d]{2})/);
+             if(singleDayMatch) {
+                const dayAbbr = singleDayMatch[1];
+                const time = singleDayMatch[2];
+                const dayInfo = daysOfWeek.find(d => d.abbr.some(a => dayAbbr.startsWith(a)));
+                if(dayInfo) {
+                    groupedByDay[dayInfo.key].push({
+                        time,
+                        subject: course.nombre,
+                        instructor: course.instructor || 'Por asignar',
+                    });
+                }
+             }
           }
         });
       }
@@ -109,11 +124,21 @@ export default function SchedulePage() {
       return;
     }
     setLoading(true);
+    setShowSchedule(false);
     try {
       const params = new URLSearchParams({ nivel: selectedLevel, grado: selectedGrade, seccion: selectedSection });
       const res = await fetch(`/api/horarios?${params.toString()}`);
-      if (!res.ok) throw new Error("No se pudo obtener el horario.");
+      
+      if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || "No se pudo obtener el horario.");
+      }
+      
       const data: CourseSchedule[] = await res.json();
+      
+      if (data.length === 0) {
+        toast({ title: 'Sin resultados', description: 'No se encontraron cursos para los filtros seleccionados.', variant: 'default' });
+      }
       
       processSchedules(data);
       setShowSchedule(true);
@@ -137,7 +162,9 @@ export default function SchedulePage() {
   const currentDayKey = daysOfWeek[selectedDayIndex].key;
   const currentSchedule = schedulesByDay[currentDayKey] || [];
   
-  const gradeLabel = [...primaryGrades, ...secondaryGrades].find(g => g.value === displayFilters.grade)?.label;
+  const gradeLabel = selectedLevel === 'Primaria' 
+    ? primaryGrades.find(g => g.value === displayFilters.grade)?.label 
+    : secondaryGrades.find(g => g.value === displayFilters.grade)?.label;
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -171,7 +198,7 @@ export default function SchedulePage() {
               <Label htmlFor="grade">Grado</Label>
               <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
                 <SelectTrigger id="grade" className="w-full sm:w-[200px]">
-                  <SelectValue placeholder={!selectedLevel ? "Seleccione un nivel" : "-- Grado --"} />
+                  <SelectValue placeholder={!selectedLevel ? "Seleccione nivel" : "-- Grado --"} />
                 </SelectTrigger>
                 <SelectContent>
                   {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
@@ -204,7 +231,7 @@ export default function SchedulePage() {
         <Card className="shadow-lg animate-fade-in">
           <CardHeader>
             <Badge className="w-fit text-base font-semibold px-4 py-1.5 bg-muted text-muted-foreground hover:bg-muted">
-              {gradeLabel ? `${gradeLabel} - Sección ${displayFilters.section}` : 'Horario'}
+              {displayFilters.level} - {gradeLabel} Grado - Sección {displayFilters.section}
             </Badge>
           </CardHeader>
           <CardContent>
@@ -254,3 +281,4 @@ export default function SchedulePage() {
     </div>
   );
 }
+
