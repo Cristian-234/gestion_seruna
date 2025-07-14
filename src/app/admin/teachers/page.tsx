@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon } from "lucide-react";
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,6 +37,21 @@ import { useTeachers } from '@/hooks/useTeachers';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useCourses } from '@/hooks/useCourses';
 import type { Course } from '@/hooks/useCourses';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+interface LeaveRequest {
+  id: number;
+  tipo: string;
+  fecha_solicitud: string;
+  fecha_inicio: string;
+  fecha_fin: string;
+  estado: 'Pendiente' | 'Aprobado' | 'Rechazado';
+  descripcion: string;
+  nombre_personal: string;
+  rol: 'estudiante' | 'profesor';
+}
+
 
 const primaryGrades = [
   { value: '1', label: '1º de Primaria' },
@@ -94,6 +109,29 @@ export default function TeachersPage() {
   const [teacherToDelete, setTeacherToDelete] = useState<Teacher | null>(null);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // State for Leave Requests
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [isLeaveLoading, setIsLeaveLoading] = useState(true);
+
+  const fetchLeaveRequests = useCallback(async () => {
+    setIsLeaveLoading(true);
+    try {
+      const response = await fetch('/api/admin/leave-requests');
+      if (!response.ok) throw new Error("No se pudieron cargar las solicitudes.");
+      const data = await response.json();
+      setLeaveRequests(data);
+    } catch (err) {
+      toast({ title: "Error", description: (err as Error).message, variant: "destructive" });
+    } finally {
+      setIsLeaveLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchLeaveRequests();
+  }, [fetchLeaveRequests]);
+
 
   useEffect(() => {
     if (modalMode === 'edit' && currentTeacherId) {
@@ -259,6 +297,35 @@ export default function TeachersPage() {
     `${t.primer_nombre} ${t.apellido}`.toLowerCase().includes(statusSearchTerm.toLowerCase())
   );
 
+  const handleLeaveRequestAction = async (id: number, newStatus: 'Aprobado' | 'Rechazado') => {
+    try {
+      const response = await fetch('/api/admin/leave-requests', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, estado: newStatus })
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Error al actualizar la solicitud');
+      }
+      toast({ title: 'Éxito', description: `La solicitud ha sido ${newStatus.toLowerCase()}.` });
+      fetchLeaveRequests();
+    } catch (err) {
+      toast({ title: "Error", description: (err as Error).message, variant: "destructive" });
+    }
+  };
+
+  const leaveRequestsByStatus = useMemo(() => {
+    return leaveRequests.reduce((acc, req) => {
+      const status = req.estado;
+      if (!acc[status]) {
+        acc[status] = [];
+      }
+      acc[status].push(req);
+      return acc;
+    }, {} as Record<string, LeaveRequest[]>);
+  }, [leaveRequests]);
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[calc(100vh-200px)]">
@@ -270,6 +337,52 @@ export default function TeachersPage() {
   if (error) {
     return <div className="text-center text-destructive">Error: {error}</div>;
   }
+
+  const LeaveRequestList = ({ requests }: { requests: LeaveRequest[] }) => {
+    return (
+      <div className="border rounded-lg p-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
+          <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
+          <div className="md:col-span-1">TIPO DE LICENCIA</div>
+          <div className="md:col-span-1">FECHA DE SOLICITUD</div>
+          <div className="md:col-span-1">RANGO DE FECHAS</div>
+          <div className="md:col-span-1 text-right">ACCIÓN</div>
+        </div>
+        {requests.length > 0 ? (
+          requests.map(req => (
+            <div key={req.id} className="grid grid-cols-1 md:grid-cols-5 gap-4 py-3 border-b last:border-b-0 text-sm items-center">
+              <div className="font-medium text-foreground">{req.nombre_personal || 'N/A'}</div>
+              <div>{req.tipo}</div>
+              <div>{format(new Date(req.fecha_solicitud), 'dd MMM, yyyy', { locale: es })}</div>
+              <div>{`${format(new Date(req.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(req.fecha_fin), 'dd/MM/yy')}`}</div>
+              <div className="text-right flex justify-end gap-2">
+                {req.estado === 'Pendiente' ? (
+                  <>
+                    <Button size="sm" variant="outline" className="text-green-600 border-green-600 hover:bg-green-100" onClick={() => handleLeaveRequestAction(req.id, 'Aprobado')}>
+                      <CheckCircle2 className="h-4 w-4 mr-2" /> Aprobar
+                    </Button>
+                    <Button size="sm" variant="outline" className="text-red-600 border-red-600 hover:bg-red-100" onClick={() => handleLeaveRequestAction(req.id, 'Rechazado')}>
+                      <XCircle className="h-4 w-4 mr-2" /> Rechazar
+                    </Button>
+                  </>
+                ) : (
+                  <Badge variant={req.estado === 'Aprobado' ? 'secondary' : 'destructive'} className={cn(
+                    req.estado === 'Aprobado' && 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
+                  )}>{req.estado}</Badge>
+                )}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="text-center py-12">
+            <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+            <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
+            <p className="text-sm text-muted-foreground">No hay solicitudes para mostrar en esta categoría.</p>
+          </div>
+        )}
+      </div>
+    );
+  };
 
 
   return (
@@ -416,12 +529,12 @@ export default function TeachersPage() {
           <Card className="shadow-lg">
             <CardHeader>
               <CardTitle className="text-2xl">Los Profesores Que Se Van</CardTitle>
-              <CardDescription>Gestión de licencias y hojas de los profesores.</CardDescription>
+              <CardDescription>Gestión de licencias y hojas de los profesores y estudiantes.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <SimpleMetricCard
-                  title="Total de profesores"
+                  title="Total de Personal"
                   value={teachers.length}
                   icon={UsersRound}
                   iconBgClass="bg-blue-100 dark:bg-blue-500/30"
@@ -429,21 +542,21 @@ export default function TeachersPage() {
                 />
                 <SimpleMetricCard
                   title="Licencias Aprobadas"
-                  value="0"
+                  value={leaveRequestsByStatus['Aprobado']?.length ?? 0}
                   icon={Hourglass}
                   iconBgClass="bg-green-100 dark:bg-green-500/30"
                   iconColorClass="text-green-500 dark:text-green-300"
                 />
                 <SimpleMetricCard
-                  title="Hojas pendientes"
-                  value="0"
+                  title="Solicitudes Pendientes"
+                  value={leaveRequestsByStatus['Pendiente']?.length ?? 0}
                   icon={Hourglass}
                   iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
                   iconColorClass="text-yellow-500 dark:text-yellow-300"
                 />
                 <SimpleMetricCard
-                  title="Hojas rechazadas"
-                  value="0"
+                  title="Solicitudes Rechazadas"
+                  value={leaveRequestsByStatus['Rechazado']?.length ?? 0}
                   icon={Hourglass}
                   iconBgClass="bg-red-100 dark:bg-red-500/30"
                   iconColorClass="text-red-500 dark:text-red-300"
@@ -472,54 +585,21 @@ export default function TeachersPage() {
                   </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="pendientes" className="mt-6">
-                  <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay hojas pendientes para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
-                <TabsContent value="aprobadas" className="mt-6">
-                   <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay licencias aprobadas para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
-                <TabsContent value="rechazadas" className="mt-6">
-                   <div className="border rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
-                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
-                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
-                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
-                      <div className="md:col-span-1">RANGO DE FECHAS</div>
-                      <div className="md:col-span-1 text-right">ACCIÓN</div>
-                    </div>
-                    <div className="text-center py-12">
-                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
-                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
-                      <p className="text-sm text-muted-foreground">No hay hojas rechazadas para mostrar.</p>
-                    </div>
-                  </div>
-                </TabsContent>
+                {isLeaveLoading ? (
+                    <div className="text-center py-12"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>
+                ) : (
+                    <>
+                        <TabsContent value="pendientes" className="mt-6">
+                            <LeaveRequestList requests={leaveRequestsByStatus['Pendiente'] || []} />
+                        </TabsContent>
+                        <TabsContent value="aprobadas" className="mt-6">
+                            <LeaveRequestList requests={leaveRequestsByStatus['Aprobado'] || []} />
+                        </TabsContent>
+                        <TabsContent value="rechazadas" className="mt-6">
+                            <LeaveRequestList requests={leaveRequestsByStatus['Rechazado'] || []} />
+                        </TabsContent>
+                    </>
+                )}
               </Tabs>
             </CardContent>
           </Card>
