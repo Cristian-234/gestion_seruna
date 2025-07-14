@@ -27,7 +27,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
+import { useCourses, useCoursesList, type Course, type CreateCourseData } from '@/hooks/useCourses';
 import { useTeachers } from '@/hooks/useTeachers';
 import Link from 'next/link';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
