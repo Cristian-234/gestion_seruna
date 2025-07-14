@@ -1,12 +1,13 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Card,
   CardContent,
   CardHeader,
   CardFooter,
+  CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -26,147 +27,128 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
-import { CalendarClock, Search, Edit, Save, XCircle } from 'lucide-react';
+import { CalendarClock, Search, Edit, Save, XCircle, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { PageTitle } from '@/components/common/PageTitle';
+import { useSchedule, type Schedule } from '@/hooks/useSchedule';
+import { useToast } from '@/hooks/use-toast';
 
-type SchedulePeriod = {
-  start: string;
-  end: string;
-  subject: string;
-};
-
-type ScheduleBreak = {
-  type: 'break';
-  name: string;
-};
-
-type ScheduleItem = SchedulePeriod | ScheduleBreak;
-
-
-const initialScheduleData: { [key: string]: ScheduleItem[] } = {
-  lunes: [
-    { start: '07:00', end: '08:00', subject: 'Hindi' },
-    { start: '08:00', end: '09:00', subject: 'Inglés' },
-    { start: '09:00', end: '10:00', subject: 'Matemáticas' },
-    { start: '10:00', end: '11:00', subject: 'Hindi' },
-    { start: '11:00', end: '12:00', subject: 'Inglés' },
-    { type: 'break', name: 'ALMUERZO' },
-    { start: '12:00', end: '13:00', subject: 'Comercio' },
-    { start: '13:00', end: '14:00', subject: 'Comercio' },
-    { start: '14:00', end: '15:00', subject: 'Hindi' },
-  ],
-  martes: [
-    { start: '07:00', end: '08:00', subject: 'Ciencias' },
-    { start: '08:00', end: '09:00', subject: 'Educación Física' },
-    { start: '09:00', end: '10:00', subject: 'Matemáticas' },
-    { start: '10:00', end: '11:00', subject: 'Historia' },
-    { start: '11:00', end: '12:00', subject: 'Geografía' },
-    { type: 'break', name: 'ALMUERZO' },
-    { start: '12:00', end: '13:00', subject: 'Inglés' },
-    { start: '13:00', end: '14:00', subject: 'Inglés' },
-    { start: '14:00', end: '15:00', subject: 'Arte' },
-  ],
-  miercoles: [
-    { start: '07:00', end: '08:00', subject: 'Hindi' },
-    { start: '08:00', end: '09:00', subject: 'Inglés' },
-    { start: '09:00', end: '10:00', subject: 'Matemáticas' },
-    { start: '10:00', end: '11:00', subject: 'Hindi' },
-    { start: '11:00', end: '12:00', subject: 'Inglés' },
-    { type: 'break', name: 'ALMUERZO' },
-    { start: '12:00', end: '13:00', subject: 'Comercio' },
-    { start: '13:00', end: '14:00', subject: 'Comercio' },
-    { start: '14:00', end: '15:00', subject: 'Hindi' },
-  ],
-  jueves: [
-    { start: '07:00', end: '08:00', subject: 'Ciencias' },
-    { start: '08:00', end: '09:00', subject: 'Educación Física' },
-    { start: '09:00', end: '10:00', subject: 'Matemáticas' },
-    { start: '10:00', end: '11:00', subject: 'Historia' },
-    { start: '11:00', end: '12:00', subject: 'Geografía' },
-    { type: 'break', name: 'ALMUERZO' },
-    { start: '12:00', end: '13:00', subject: 'Inglés' },
-    { start: '13:00', end: '14:00', subject: 'Inglés' },
-    { start: '14:00', end: '15:00', subject: 'Arte' },
-  ],
-  viernes: [
-    { start: '07:00', end: '08:00', subject: 'Hindi' },
-    { start: '08:00', end: '09:00', subject: 'Inglés' },
-    { start: '09:00', end: '10:00', subject: 'Matemáticas' },
-    { start: '10:00', end: '11:00', subject: 'Hindi' },
-    { start: '11:00', end: '12:00', subject: 'Inglés' },
-    { type: 'break', name: 'ALMUERZO' },
-    { start: '12:00', end: '13:00', subject: 'Comercio' },
-    { start: '13:00', end: '14:00', subject: 'Comercio' },
-    { start: '14:00', end: '15:00', subject: 'Música' },
-  ],
-};
+type ScheduleItem = Schedule;
 
 const daysOfWeek = [
-  { key: 'lunes', label: 'LUNES' },
-  { key: 'martes', label: 'MARTES' },
-  { key: 'miercoles', label: 'MIÉRCOLES' },
-  { key: 'jueves', label: 'JUEVES' },
-  { key: 'viernes', label: 'VIERNES' },
+  { key: 'Lunes', label: 'LUNES' },
+  { key: 'Martes', label: 'MARTES' },
+  { key: 'Miercoles', label: 'MIÉRCOLES' },
+  { key: 'Jueves', label: 'JUEVES' },
+  { key: 'Viernes', label: 'VIERNES' },
 ];
 
 const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' },
-  { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' },
-  { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' },
-  { value: '6-pri', label: '6º de Primaria' },
+  { value: '1', label: '1º de Primaria' },
+  { value: '2', label: '2º de Primaria' },
+  { value: '3', label: '3º de Primaria' },
+  { value: '4', label: '4º de Primaria' },
+  { value: '5', label: '5º de Primaria' },
+  { value: '6', label: '6º de Primaria' },
 ];
 
 const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' },
-  { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
+  { value: '1', label: '1º de Secundaria' },
+  { value: '2', label: '2º de Secundaria' },
+  { value: '3', label: '3º de Secundaria' },
+  { value: '4', label: '4º de Secundaria' },
+  { value: '5', label: '5º de Secundaria' },
 ];
 
-
 export default function SchedulePage() {
+  const { schedules, loading, error, fetchSchedules, updateSchedule } = useSchedule();
+  const { toast } = useToast();
+
   const [showSchedule, setShowSchedule] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [schedules, setSchedules] = useState(initialScheduleData);
-  const [tempSchedules, setTempSchedules] = useState(initialScheduleData);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [selectedLevel, setSelectedLevel] = useState('');
+  const [schedulesByDay, setSchedulesByDay] = useState<Record<string, ScheduleItem[]>>({});
+  const [tempSchedules, setTempSchedules] = useState<Record<string, ScheduleItem[]>>({});
+  
+  const [selectedLevel, setSelectedLevel] = useState<'Primaria' | 'Secundaria' | ''>('');
   const [selectedGrade, setSelectedGrade] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
 
-  const [displayFilters, setDisplayFilters] = useState({ grade: '', section: '' });
+  const [displayFilters, setDisplayFilters] = useState({ level: '', grade: '', section: '' });
 
-  const handleFind = () => {
+  const processSchedules = useCallback((scheduleList: Schedule[]) => {
+      const groupedByDay: Record<string, ScheduleItem[]> = {};
+      daysOfWeek.forEach(day => groupedByDay[day.key] = []);
+
+      scheduleList.forEach(schedule => {
+          if (groupedByDay[schedule.dia]) {
+              groupedByDay[schedule.dia].push(schedule);
+          }
+      });
+      
+      daysOfWeek.forEach(day => {
+        groupedByDay[day.key].sort((a,b) => a.hora_inicio.localeCompare(b.hora_inicio));
+      });
+      
+      setSchedulesByDay(groupedByDay);
+  }, []);
+
+  const handleFind = async () => {
+    if (!selectedLevel || !selectedGrade || !selectedSection) {
+      toast({ title: 'Filtros incompletos', description: 'Por favor seleccione nivel, grado y sección.', variant: 'destructive' });
+      return;
+    }
+    await fetchSchedules({ nivel: selectedLevel, grado: selectedGrade, seccion: selectedSection });
     setShowSchedule(true);
-    setDisplayFilters({ grade: selectedGrade, section: selectedSection });
+    setDisplayFilters({ level: selectedLevel, grade: selectedGrade, section: selectedSection });
   };
-  
+
+  useEffect(() => {
+    processSchedules(schedules);
+  }, [schedules, processSchedules]);
+
   const handleEdit = () => {
-    setTempSchedules(schedules);
+    setTempSchedules(JSON.parse(JSON.stringify(schedulesByDay))); // Deep copy
     setIsEditing(true);
   };
   
-  const handleSave = () => {
-    setSchedules(tempSchedules);
-    setIsEditing(false);
-    console.log("Horario guardado:", tempSchedules);
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+        const updatedSchedules: Schedule[] = Object.values(tempSchedules).flat();
+        
+        // This is a simple approach. A more robust way would be to track changes
+        // and only send updated/new/deleted items to the backend.
+        for (const schedule of updatedSchedules) {
+            const originalSchedule = schedules.find(s => s.id === schedule.id);
+            if (JSON.stringify(originalSchedule) !== JSON.stringify(schedule)) {
+                await updateSchedule(schedule.id, schedule);
+            }
+        }
+        
+        toast({ title: "Horario Guardado", description: "Los cambios se han guardado correctamente."});
+        await handleFind(); // Refetch data
+        setIsEditing(false);
+    } catch(err) {
+        toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
+    } finally {
+        setIsSaving(false);
+    }
   };
   
   const handleCancel = () => {
     setIsEditing(false);
   };
   
-  const handleScheduleChange = (dayKey: string, itemIndex: number, field: keyof SchedulePeriod, value: string) => {
+  const handleScheduleChange = (dayKey: string, itemIndex: number, field: keyof Schedule, value: string) => {
     setTempSchedules(prev => {
         const newSchedules = { ...prev };
         const daySchedule = [...newSchedules[dayKey]];
         const updatedItem = { ...daySchedule[itemIndex], [field]: value };
-        daySchedule[itemIndex] = updatedItem as SchedulePeriod;
+        daySchedule[itemIndex] = updatedItem;
         newSchedules[dayKey] = daySchedule;
         return newSchedules;
     });
@@ -183,25 +165,19 @@ export default function SchedulePage() {
   };
 
   const currentDayKey = daysOfWeek[selectedDayIndex].key;
-  const currentSchedule = (isEditing ? tempSchedules[currentDayKey] : schedules[currentDayKey]) || [];
+  const currentSchedule = (isEditing ? tempSchedules[currentDayKey] : schedulesByDay[currentDayKey]) || [];
 
   const gradeLabel = [...primaryGrades, ...secondaryGrades].find(g => g.value === displayFilters.grade)?.label;
 
   return (
     <div className="space-y-8 animate-fade-in">
-      <div>
-        <div className="flex items-center gap-3">
-            <CalendarClock className="h-7 w-7 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold text-foreground">Horario</h1>
-        </div>
-        <Separator className="mt-4" />
-      </div>
+      <PageTitle title="Horario de Clases" subtitle="Gestione los horarios de las diferentes clases." icon={CalendarClock} />
 
       <Card className="shadow-lg">
         <CardHeader>
             <h2 className="text-lg font-semibold flex items-center gap-2">
-                <CalendarClock className="h-5 w-5" />
-                Horario
+                <Search className="h-5 w-5" />
+                Buscar Horario
             </h2>
         </CardHeader>
         <CardContent>
@@ -209,15 +185,15 @@ export default function SchedulePage() {
             <div className="grid gap-1.5 flex-grow sm:flex-grow-0">
               <Label htmlFor="level">Nivel</Label>
               <Select value={selectedLevel} onValueChange={(value) => {
-                  setSelectedLevel(value);
+                  setSelectedLevel(value as any);
                   setSelectedGrade('');
               }} disabled={isEditing}>
                 <SelectTrigger id="level" className="w-full sm:w-[200px]">
                   <SelectValue placeholder="-- Nivel --" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="primaria">Primaria</SelectItem>
-                  <SelectItem value="secundaria">Secundaria</SelectItem>
+                  <SelectItem value="Primaria">Primaria</SelectItem>
+                  <SelectItem value="Secundaria">Secundaria</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -228,8 +204,8 @@ export default function SchedulePage() {
                   <SelectValue placeholder={!selectedLevel ? "Seleccione un nivel" : "-- Grado --"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {selectedLevel === 'primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                  {selectedLevel === 'secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                  {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                  {selectedLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -246,8 +222,8 @@ export default function SchedulePage() {
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full sm:w-auto" onClick={handleFind} disabled={isEditing || !selectedGrade || !selectedSection}>
-              <Search className="mr-2 h-4 w-4" />
+            <Button className="w-full sm:w-auto" onClick={handleFind} disabled={isEditing || !selectedGrade || !selectedSection || loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
               Encontrar
             </Button>
           </div>
@@ -279,52 +255,52 @@ export default function SchedulePage() {
             <Table>
               <TableHeader>
                 <TableRow className="border-b-amber-500 hover:bg-transparent">
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Inicio del periodo</TableHead>
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Fin del período</TableHead>
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Sujeto</TableHead>
+                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Inicio</TableHead>
+                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Fin</TableHead>
+                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Materia</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {currentSchedule.map((item, index) =>
-                  item.type === 'break' ? (
+                  (item as any).type === 'break' ? (
                     <TableRow key={index} className="hover:bg-transparent">
                       <TableCell colSpan={3} className="text-center font-semibold bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 py-3">
-                        {item.name}
+                        {(item as any).name}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    <TableRow key={index}>
+                    <TableRow key={item.id}>
                       <TableCell>
                         {isEditing ? (
                            <Input 
-                            value={(item as SchedulePeriod).start} 
-                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'start', e.target.value)}
+                            value={item.hora_inicio} 
+                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'hora_inicio', e.target.value)}
                             className="bg-background/50"
                            />
                         ) : (
-                          (item as SchedulePeriod).start
+                          item.hora_inicio
                         )}
                       </TableCell>
                       <TableCell>
                         {isEditing ? (
                            <Input 
-                            value={(item as SchedulePeriod).end} 
-                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'end', e.target.value)}
+                            value={item.hora_fin} 
+                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'hora_fin', e.target.value)}
                             className="bg-background/50"
                            />
                         ) : (
-                          (item as SchedulePeriod).end
+                          item.hora_fin
                         )}
                       </TableCell>
                        <TableCell>
                         {isEditing ? (
                            <Input 
-                            value={(item as SchedulePeriod).subject} 
-                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'subject', e.target.value)}
+                            value={item.materia} 
+                            onChange={(e) => handleScheduleChange(currentDayKey, index, 'materia', e.target.value)}
                             className="bg-background/50"
                            />
                         ) : (
-                          (item as SchedulePeriod).subject
+                          item.materia
                         )}
                       </TableCell>
                     </TableRow>
@@ -336,8 +312,9 @@ export default function SchedulePage() {
           <CardFooter className="flex justify-between items-center pt-6 mt-4 border-t">
             {isEditing ? (
                 <div className="flex gap-2">
-                    <Button onClick={handleSave} className="bg-green-600 text-white hover:bg-green-700 font-semibold shadow-md">
-                        <Save className="mr-2 h-4 w-4" /> Guardar
+                    <Button onClick={handleSave} className="bg-green-600 text-white hover:bg-green-700 font-semibold shadow-md" disabled={isSaving}>
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        Guardar
                     </Button>
                     <Button variant="outline" onClick={handleCancel}>
                         <XCircle className="mr-2 h-4 w-4" /> Cancelar
@@ -350,7 +327,7 @@ export default function SchedulePage() {
             )}
             <div className="text-right">
                 <p className="text-xs text-muted-foreground">Última edición por usted</p>
-                <p className="text-xs text-muted-foreground">10 de junio de 2024</p>
+                <p className="text-xs text-muted-foreground">{new Date().toLocaleDateString('es-ES')}</p>
             </div>
           </CardFooter>
         </Card>
