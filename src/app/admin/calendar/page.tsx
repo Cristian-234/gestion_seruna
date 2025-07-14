@@ -26,7 +26,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Separator } from '@/components/ui/separator';
 import { CalendarClock, Search, Edit, Save, XCircle, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -44,22 +43,9 @@ const daysOfWeek = [
   { key: 'Viernes', label: 'VIERNES' },
 ];
 
-const primaryGrades = [
-  { value: '1', label: '1º de Primaria' },
-  { value: '2', label: '2º de Primaria' },
-  { value: '3', label: '3º de Primaria' },
-  { value: '4', label: '4º de Primaria' },
-  { value: '5', label: '5º de Primaria' },
-  { value: '6', label: '6º de Primaria' },
-];
+const primaryGrades = Array.from({ length: 6 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º de Primaria` }));
+const secondaryGrades = Array.from({ length: 5 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º de Secundaria` }));
 
-const secondaryGrades = [
-  { value: '1', label: '1º de Secundaria' },
-  { value: '2', label: '2º de Secundaria' },
-  { value: '3', label: '3º de Secundaria' },
-  { value: '4', label: '4º de Secundaria' },
-  { value: '5', label: '5º de Secundaria' },
-];
 
 export default function SchedulePage() {
   const { schedules, loading, error, fetchSchedules, updateSchedule } = useSchedule();
@@ -90,7 +76,9 @@ export default function SchedulePage() {
       });
       
       daysOfWeek.forEach(day => {
-        groupedByDay[day.key].sort((a,b) => a.hora_inicio.localeCompare(b.hora_inicio));
+        if(groupedByDay[day.key]) {
+          groupedByDay[day.key].sort((a,b) => a.hora_inicio.localeCompare(b.hora_inicio));
+        }
       });
       
       setSchedulesByDay(groupedByDay);
@@ -105,10 +93,13 @@ export default function SchedulePage() {
     setShowSchedule(true);
     setDisplayFilters({ level: selectedLevel, grade: selectedGrade, section: selectedSection });
   };
-
+  
   useEffect(() => {
-    processSchedules(schedules);
+    if (schedules) {
+      processSchedules(schedules);
+    }
   }, [schedules, processSchedules]);
+
 
   const handleEdit = () => {
     setTempSchedules(JSON.parse(JSON.stringify(schedulesByDay))); // Deep copy
@@ -120,8 +111,6 @@ export default function SchedulePage() {
     try {
         const updatedSchedules: Schedule[] = Object.values(tempSchedules).flat();
         
-        // This is a simple approach. A more robust way would be to track changes
-        // and only send updated/new/deleted items to the backend.
         for (const schedule of updatedSchedules) {
             const originalSchedule = schedules.find(s => s.id === schedule.id);
             if (JSON.stringify(originalSchedule) !== JSON.stringify(schedule)) {
@@ -240,7 +229,7 @@ export default function SchedulePage() {
           <CardContent>
             <div className="flex items-center justify-between border rounded-md p-1 bg-muted/50 mb-6">
               <Button variant="ghost" className="text-muted-foreground" onClick={() => handleDayChange(-1)} disabled={isEditing}>
-                anterior
+                Anterior
               </Button>
               <div className="flex-grow text-center">
                  <Button variant="default" className="w-32 shadow-md" disabled={isEditing}>
@@ -248,7 +237,7 @@ export default function SchedulePage() {
                  </Button>
               </div>
               <Button variant="ghost" className="text-muted-foreground" onClick={() => handleDayChange(1)} disabled={isEditing}>
-                próximo
+                Siguiente
               </Button>
             </div>
 
@@ -261,14 +250,8 @@ export default function SchedulePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {currentSchedule.map((item, index) =>
-                  (item as any).type === 'break' ? (
-                    <TableRow key={index} className="hover:bg-transparent">
-                      <TableCell colSpan={3} className="text-center font-semibold bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 py-3">
-                        {(item as any).name}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
+                {currentSchedule.length > 0 ? (
+                  currentSchedule.map((item, index) => (
                     <TableRow key={item.id}>
                       <TableCell>
                         {isEditing ? (
@@ -304,7 +287,11 @@ export default function SchedulePage() {
                         )}
                       </TableCell>
                     </TableRow>
-                  )
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={3} className="h-24 text-center">No hay clases programadas para este día.</TableCell>
+                  </TableRow>
                 )}
               </TableBody>
             </Table>
@@ -325,10 +312,6 @@ export default function SchedulePage() {
                     <Edit className="mr-2 h-4 w-4" /> Editar
                 </Button>
             )}
-            <div className="text-right">
-                <p className="text-xs text-muted-foreground">Última edición por usted</p>
-                <p className="text-xs text-muted-foreground">{new Date().toLocaleDateString('es-ES')}</p>
-            </div>
           </CardFooter>
         </Card>
       )}

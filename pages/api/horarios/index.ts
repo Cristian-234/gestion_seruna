@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -6,7 +7,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET': {
-        const [horarios] = await conn.query('SELECT * FROM horarios ORDER BY dia, hora_inicio');
+        const { nivel, grado, seccion } = req.query;
+        let query = 'SELECT * FROM horarios';
+        const params: any[] = [];
+        
+        if (nivel || grado || seccion) {
+            query += ' WHERE 1=1';
+            if (nivel && typeof nivel === 'string') {
+                query += ' AND nivel = ?';
+                params.push(nivel);
+            }
+            if (grado && typeof grado === 'string') {
+                query += ' AND grado = ?';
+                params.push(grado);
+            }
+            if (seccion && typeof seccion === 'string') {
+                query += ' AND seccion = ?';
+                params.push(seccion);
+            }
+        }
+        
+        query += ' ORDER BY dia, hora_inicio';
+
+        const [horarios] = await conn.query(query, params);
         res.status(200).json(horarios);
         break;
       }
@@ -35,4 +58,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

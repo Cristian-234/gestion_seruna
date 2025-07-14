@@ -1,3 +1,4 @@
+
 import { useState, useCallback } from 'react';
 
 export interface Schedule {
@@ -86,7 +87,8 @@ export const useSchedule = () => {
         throw new Error(errorData.error || 'Error al actualizar el horario');
       }
       const result = await response.json();
-      await fetchSchedules();
+      // No refetch schedules here to avoid overwriting the local state during an edit session.
+      // The calling component will refetch after the save operation is complete.
       return result;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
@@ -123,4 +125,4 @@ export const useSchedule = () => {
     deleteSchedule,
     setSchedules,
   };
-}; 
+};
