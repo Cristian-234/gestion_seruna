@@ -1,4 +1,5 @@
-import { useState } from 'react';
+
+import { useState, useCallback } from 'react';
 
 export interface Notice {
   id: string;
@@ -16,10 +17,10 @@ export interface Notice {
 
 export function useNotices() {
   const [notices, setNotices] = useState<Notice[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const getNotices = async () => {
+  const getNotices = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -47,7 +48,7 @@ export function useNotices() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const getNoticeById = async (id: string) => {
     setLoading(true);
@@ -101,7 +102,7 @@ export function useNotices() {
       return true;
     } catch (err: any) {
       setError(err.message);
-      return false;
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -130,7 +131,7 @@ export function useNotices() {
       return true;
     } catch (err: any) {
       setError(err.message);
-      return false;
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -146,7 +147,7 @@ export function useNotices() {
       return true;
     } catch (err: any) {
       setError(err.message);
-      return false;
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -163,4 +164,4 @@ export function useNotices() {
     deleteNotice,
     setNotices
   };
-} 
+}

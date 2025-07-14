@@ -28,9 +28,10 @@ import {
   GraduationCap,
   Loader2,
   ArrowUpRight,
+  Save,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { mockCourses, mockTeachers, mockNotices, type Notice } from '@/lib/mockData';
+import { mockCourses, mockTeachers } from '@/lib/mockData';
 import {
   Select,
   SelectContent,
@@ -45,7 +46,10 @@ import {
   DialogTitle,
   DialogDescription,
   DialogTrigger,
+  DialogFooter,
 } from "@/components/ui/dialog";
+import { useNotices, type Notice } from '@/hooks/useNotices';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const primaryGrades = [
   { value: '1-pri', label: '1º de Primaria' }, { value: '2-pri', label: '2º de Primaria' },
@@ -62,13 +66,13 @@ const secondaryGrades = [
 export default function NewsPage() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
-
-  const [notices, setNotices] = useState<Notice[]>(mockNotices);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { notices, loading: isLoadingNotices, getNotices, createNotice, updateNotice, deleteNotice, setNotices } = useNotices();
   
-  // Edit Modal State
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [editingNotice, setEditingNotice] = useState<Notice | null>(null);
+  const [noticeToDelete, setNoticeToDelete] = useState<Notice | null>(null);
 
   // Form state
   const [title, setTitle] = useState('');
@@ -77,13 +81,16 @@ export default function NewsPage() {
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [sendTo, setSendTo] = useState('all');
   
-  // State for conditional filters
   const [targetLevel, setTargetLevel] = useState('');
   const [targetGrade, setTargetGrade] = useState('');
   const [targetCourse, setTargetCourse] = useState('');
   const [targetTeacher, setTargetTeacher] = useState('');
   
   const defaultTab = searchParams.get('tab') === 'crear-aviso' ? 'crear-aviso' : 'tablon-de-anuncios';
+  
+  useEffect(() => {
+    getNotices();
+  }, []);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files.length > 0) {
@@ -112,7 +119,7 @@ export default function NewsPage() {
     setIsSubmitting(true);
     
     const newNotice: Notice = {
-      id: `N${Date.now()}`,
+      id: `COM-${Date.now()}`,
       title,
       body,
       date: new Date().toISOString(),
@@ -122,8 +129,7 @@ export default function NewsPage() {
     }
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      setNotices(prev => [newNotice, ...prev]);
+      await createNotice(newNotice);
       toast({
         title: "Aviso enviado",
         description: "El nuevo aviso ha sido publicado y notificado.",
@@ -147,8 +153,6 @@ export default function NewsPage() {
     setBody(notice.body || '');
     setImportance(notice.status);
     setFileName(notice.file?.name || 'Ningún archivo seleccionado');
-    // For simplicity, targeting options are reset on edit.
-    // A real app would need logic to pre-fill these.
     setSendTo('all');
     setTargetLevel('');
     setTargetGrade('');
@@ -171,8 +175,7 @@ export default function NewsPage() {
     };
 
     try {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        setNotices(prev => prev.map(n => n.id === editingNotice.id ? updatedNoticeData : n));
+        await updateNotice(editingNotice.id, updatedNoticeData);
         toast({
             title: "Aviso Actualizado",
             description: `El aviso "${title}" se ha actualizado.`,
@@ -190,23 +193,34 @@ export default function NewsPage() {
         setIsSubmitting(false);
     }
   };
-
-  const handleActionClick = (action: string, noticeTitle: string) => {
-    if (action === "Eliminar") {
-        setNotices(prev => prev.filter(n => n.title !== noticeTitle));
-        toast({
-            title: `Acción: ${action}`,
-            description: `Se ha ejecutado "${action}" en el aviso "${noticeTitle}".`,
-            variant: "success",
-        });
-        return;
-    }
-    toast({
-      title: `Acción: ${action}`,
-      description: `Se ha ejecutado "${action}" en el aviso "${noticeTitle}".`,
-      variant: "info",
-    });
+  
+  const openDeleteConfirm = (notice: Notice) => {
+    setNoticeToDelete(notice);
+    setIsDeleteConfirmOpen(true);
   };
+
+  const handleConfirmDelete = async () => {
+    if (!noticeToDelete) return;
+
+    try {
+      await deleteNotice(noticeToDelete.id);
+      toast({
+        title: `Aviso Eliminado`,
+        description: `Se ha eliminado el aviso "${noticeToDelete.title}".`,
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: `Error`,
+        description: `No se pudo eliminar el aviso.`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleteConfirmOpen(false);
+      setNoticeToDelete(null);
+    }
+  };
+
 
   const importanceColors: { [key: string]: string } = {
     normal: 'bg-green-500',
@@ -244,9 +258,6 @@ export default function NewsPage() {
                 <FileText className="h-5 w-5 text-muted-foreground" />
                 <CardTitle className="text-lg">Crear aviso</CardTitle>
               </div>
-              <Button variant="ghost" size="icon">
-                <Filter className="h-4 w-4" />
-              </Button>
             </CardHeader>
             <Separator />
             <form id="create-notice-form" onSubmit={handleCreateSubmit}>
@@ -370,19 +381,18 @@ export default function NewsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {notices.length > 0 ? (
+              {isLoadingNotices ? (
+                <div className="flex justify-center items-center py-20">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : notices.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {notices.map((notice) => (
                     <Dialog key={notice.id}>
                       <Card className="flex flex-col justify-between shadow-md hover:shadow-xl transition-shadow bg-card rounded-lg overflow-hidden">
                         <CardHeader className="p-4">
                           <div className="flex justify-between items-start">
-                            <div>
-                              <CardTitle className="text-sm font-bold uppercase tracking-wider">{notice.title}</CardTitle>
-                              <CardDescription className="text-xs mt-1">
-                                {new Date(notice.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
-                              </CardDescription>
-                            </div>
+                            <CardTitle className="text-sm font-bold uppercase tracking-wider">{notice.title}</CardTitle>
                             <span className={`h-3 w-3 rounded-full flex-shrink-0 ${importanceColors[notice.status]}`}></span>
                           </div>
                         </CardHeader>
@@ -398,7 +408,7 @@ export default function NewsPage() {
                             </DialogTrigger>
                              {notice.file && (
                                 <>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleActionClick('Descargar', notice.title)}>
+                                <Button variant="ghost" size="icon" className="h-7 w-7">
                                   <Download className="h-4 w-4" />
                                 </Button>
                                 <span>{notice.file.size || 'N/A'}</span>
@@ -409,7 +419,7 @@ export default function NewsPage() {
                             <Button variant="ghost" size="icon" className="h-7 w-7 text-blue-600 hover:text-blue-700" onClick={() => handleOpenEditModal(notice)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive/80" onClick={() => handleActionClick('Eliminar', notice.title)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive/80" onClick={() => openDeleteConfirm(notice)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -450,11 +460,11 @@ export default function NewsPage() {
                 </div>
               )}
             </CardContent>
-            {notices.length > 0 && (
+            {notices.length > 5 && (
               <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
-                  <Button variant="outline" size="sm" onClick={() => toast({description: "Ya estás en la primera página."})}>anterior</Button>
+                  <Button variant="outline" size="sm">anterior</Button>
                   <Button variant="default" size="sm">1</Button>
-                  <Button variant="outline" size="sm" onClick={() => toast({description: "No hay más páginas."})}>próximo</Button>
+                  <Button variant="outline" size="sm">próximo</Button>
               </CardFooter>
             )}
           </Card>
@@ -469,15 +479,6 @@ export default function NewsPage() {
             </DialogHeader>
             <form id="edit-notice-form" onSubmit={handleUpdateSubmit} className="max-h-[70vh] overflow-y-auto px-1">
               <div className="pt-6 space-y-6">
-                <div className="grid gap-3 p-4 border rounded-lg bg-muted/30">
-                  <Label className="font-semibold text-foreground">Enviar a:</Label>
-                  <RadioGroup value={sendTo} onValueChange={setSendTo} className="flex flex-wrap items-center gap-x-6 gap-y-4" disabled={isSubmitting}>
-                      <div className="flex items-center space-x-2"><RadioGroupItem value="all" id="edit-send-to-all" /><Label htmlFor="edit-send-to-all" className="flex items-center gap-2"><Users className="h-4 w-4" /> Todos</Label></div>
-                      <div className="flex items-center space-x-2"><RadioGroupItem value="level" id="edit-send-to-level" /><Label htmlFor="edit-send-to-level" className="flex items-center gap-2"><GraduationCap className="h-4 w-4" /> Nivel específico</Label></div>
-                      <div className="flex items-center space-x-2"><RadioGroupItem value="course" id="edit-send-to-course" /><Label htmlFor="edit-send-to-course" className="flex items-center gap-2"><BookOpenText className="h-4 w-4" /> Curso específico</Label></div>
-                      <div className="flex items-center space-x-2"><RadioGroupItem value="teacher" id="edit-send-to-teacher" /><Label htmlFor="edit-send-to-teacher" className="flex items-center gap-2"><User className="h-4 w-4" /> Docente específico</Label></div>
-                  </RadioGroup>
-                </div>
                 <div className="grid gap-2">
                   <Label htmlFor="edit-aviso-titulo">Título del aviso</Label>
                   <Input id="edit-aviso-titulo" required value={title} onChange={e => setTitle(e.target.value)} disabled={isSubmitting} />
@@ -485,16 +486,6 @@ export default function NewsPage() {
                 <div className="grid gap-2">
                   <Label htmlFor="edit-aviso-cuerpo">Cuerpo del aviso</Label>
                   <Textarea id="edit-aviso-cuerpo" required value={body} onChange={e => setBody(e.target.value)} disabled={isSubmitting} />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="edit-aviso-archivo">Cualquier archivo</Label>
-                  <div className="flex items-center gap-2">
-                    <Input id="edit-aviso-archivo" type="file" className="hidden" onChange={handleFileChange} disabled={isSubmitting} />
-                    <Button asChild variant="outline" className="shrink-0" disabled={isSubmitting}>
-                      <Label htmlFor="edit-aviso-archivo" className="cursor-pointer font-normal">Seleccionar archivo</Label>
-                    </Button>
-                    <span className="text-sm text-muted-foreground truncate">{fileName}</span>
-                  </div>
                 </div>
                 <div className="grid gap-2">
                   <Label>Importancia</Label>
@@ -520,16 +511,26 @@ export default function NewsPage() {
                   </RadioGroup>
                 </div>
               </div>
-               <CardFooter className="flex justify-end gap-2 pt-4 border-t">
+               <DialogFooter className="flex justify-end gap-2 pt-4 mt-4 border-t">
                   <Button variant="outline" type="button" onClick={() => setIsEditModalOpen(false)} disabled={isSubmitting}>Cancelar</Button>
                   <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                     Guardar Cambios
                   </Button>
-              </CardFooter>
+              </DialogFooter>
             </form>
         </DialogContent>
       </Dialog>
+      
+      <ConfirmDialog
+        open={isDeleteConfirmOpen}
+        onOpenChange={setIsDeleteConfirmOpen}
+        title="¿Eliminar este aviso?"
+        description="Esta acción es permanente y no se puede deshacer. El aviso será eliminado para todos."
+        onConfirm={handleConfirmDelete}
+        confirmText="Sí, eliminar"
+        variant="destructive"
+      />
     </div>
   );
 }
