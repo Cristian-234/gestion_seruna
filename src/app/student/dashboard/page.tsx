@@ -15,6 +15,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { StudentAttendanceChart } from '@/components/dashboard/StudentAttendanceChart';
 import { useAuth } from '@/hooks/useAuth';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface Course {
   id: string;
@@ -55,6 +56,17 @@ interface DashboardData {
     } | null;
 }
 
+const MetricCardSkeleton = () => (
+    <Card className="shadow-md">
+        <CardContent className="p-4 flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-lg" />
+            <div className="space-y-2">
+                <Skeleton className="h-6 w-8" />
+                <Skeleton className="h-4 w-24" />
+            </div>
+        </CardContent>
+    </Card>
+);
 
 export default function StudentDashboardPage() {
     const { usuario } = useAuth();
@@ -64,7 +76,7 @@ export default function StudentDashboardPage() {
     React.useEffect(() => {
         async function fetchData() {
             if (!usuario?.identificador) {
-                setIsLoading(false); // Stop loading if no user
+                setIsLoading(false); 
                 return;
             }
             try {
@@ -77,23 +89,15 @@ export default function StudentDashboardPage() {
                 setData(dashboardData);
             } catch (error) {
                 console.error(error);
-                setData(null); // Set data to null on error
+                setData(null); 
             } finally {
                 setIsLoading(false);
             }
         }
         fetchData();
     }, [usuario]);
-
-    if (isLoading) {
-        return (
-            <div className="flex justify-center items-center h-[calc(100vh-200px)]">
-                <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            </div>
-        );
-    }
     
-    if (!data) {
+    if (!isLoading && !data) {
         return (
              <div className="text-center text-muted-foreground p-8">
                 No se pudieron cargar los datos del panel. Por favor, inténtelo de nuevo más tarde.
@@ -101,7 +105,7 @@ export default function StudentDashboardPage() {
         )
     }
 
-    const { cursos = [], eventos = [], notificaciones, promedio, tareas = [], asistencia } = data;
+    const { cursos = [], eventos = [], notificaciones, promedio, tareas = [], asistencia } = data || {};
     const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])]
         .sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
         .slice(0, 4);
@@ -111,42 +115,53 @@ export default function StudentDashboardPage() {
             <PageTitle title="Panel del Estudiante" subtitle={`¡Bienvenida de nuevo, ${usuario?.primer_nombre || 'estudiante'}!`} />
 
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Cursos Inscritos"
-                        value={cursos.length}
-                        icon={BookOpen}
-                        iconBgClass="bg-blue-100 dark:bg-blue-500/30"
-                        iconColorClass="text-blue-500 dark:text-blue-300"
-                    />
-                </Link>
-                <Link href="/student/grades" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Promedio General"
-                        value={promedio?.promedio_general || 'N/A'}
-                        icon={Target}
-                        iconBgClass="bg-green-100 dark:bg-green-500/30"
-                        iconColorClass="text-green-500 dark:text-green-300"
-                    />
-                </Link>
-                <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Próximas Tareas"
-                        value={tareas.length}
-                        icon={CalendarClock}
-                        iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
-                        iconColorClass="text-yellow-500 dark:text-yellow-300"
-                    />
-                </Link>
-                 <Link href="/student/news" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Notificaciones"
-                        value={allNotices.length}
-                        icon={Bell}
-                        iconBgClass="bg-purple-100 dark:bg-purple-500/30"
-                        iconColorClass="text-purple-500 dark:text-purple-300"
-                    />
-                </Link>
+                {isLoading ? (
+                    <>
+                        <MetricCardSkeleton />
+                        <MetricCardSkeleton />
+                        <MetricCardSkeleton />
+                        <MetricCardSkeleton />
+                    </>
+                ) : (
+                    <>
+                        <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">
+                            <SimpleMetricCard
+                                title="Cursos Inscritos"
+                                value={cursos.length}
+                                icon={BookOpen}
+                                iconBgClass="bg-blue-100 dark:bg-blue-500/30"
+                                iconColorClass="text-blue-500 dark:text-blue-300"
+                            />
+                        </Link>
+                        <Link href="/student/grades" className="block hover:-translate-y-1 transition-transform duration-200">
+                            <SimpleMetricCard
+                                title="Promedio General"
+                                value={promedio?.promedio_general || 'N/A'}
+                                icon={Target}
+                                iconBgClass="bg-green-100 dark:bg-green-500/30"
+                                iconColorClass="text-green-500 dark:text-green-300"
+                            />
+                        </Link>
+                        <Link href="/student/courses" className="block hover:-translate-y-1 transition-transform duration-200">
+                            <SimpleMetricCard
+                                title="Próximas Tareas"
+                                value={tareas.length}
+                                icon={CalendarClock}
+                                iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
+                                iconColorClass="text-yellow-500 dark:text-yellow-300"
+                            />
+                        </Link>
+                        <Link href="/student/news" className="block hover:-translate-y-1 transition-transform duration-200">
+                            <SimpleMetricCard
+                                title="Notificaciones"
+                                value={allNotices.length}
+                                icon={Bell}
+                                iconBgClass="bg-purple-100 dark:bg-purple-500/30"
+                                iconColorClass="text-purple-500 dark:text-purple-300"
+                            />
+                        </Link>
+                    </>
+                )}
             </section>
 
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -156,7 +171,13 @@ export default function StudentDashboardPage() {
                         <CardDescription>Tu progreso en los cursos actuales.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {cursos.length > 0 ? (
+                        {isLoading ? (
+                            <div className="space-y-4">
+                                <Skeleton className="h-20 w-full" />
+                                <Skeleton className="h-20 w-full" />
+                                <Skeleton className="h-20 w-full" />
+                            </div>
+                        ) : cursos.length > 0 ? (
                             <div className="space-y-6">
                                 {cursos.map(course => (
                                     <div key={course.id} className="p-4 border rounded-lg bg-muted/30">
@@ -191,7 +212,9 @@ export default function StudentDashboardPage() {
                     <CardContent className="space-y-4">
                         <div>
                              <h4 className="text-sm font-semibold mb-2 text-foreground">Eventos</h4>
-                             {eventos.length > 0 ? (
+                             {isLoading ? (
+                                <Skeleton className="h-24 w-full" />
+                             ) : eventos.length > 0 ? (
                                 <ul className="space-y-3">
                                     {eventos.map(event => (
                                         <li key={event.id} className="flex items-center gap-3">
@@ -213,7 +236,9 @@ export default function StudentDashboardPage() {
                         <Separator />
                         <div>
                              <h4 className="text-sm font-semibold mb-2 text-foreground">Avisos Recientes</h4>
-                             {allNotices.length > 0 ? (
+                             {isLoading ? (
+                                <Skeleton className="h-24 w-full" />
+                             ) : allNotices.length > 0 ? (
                                 <ul className="space-y-3">
                                     {allNotices.map((notice, index) => (
                                         <li key={index}>
@@ -232,7 +257,6 @@ export default function StudentDashboardPage() {
                     </CardContent>
                 </Card>
             </section>
-
         </div>
     );
 }

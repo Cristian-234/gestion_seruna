@@ -8,7 +8,6 @@ import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
 import { Book, Users, CalendarCheck, Clock, StickyNote, Info, Trash2, Plus, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface Reminder {
   id: string;
@@ -43,6 +43,18 @@ interface DashboardMetrics {
     todayAttendance: number;
     todayClasses: UpcomingClass[];
 }
+
+const MetricCardSkeleton = () => (
+    <Card className="shadow-md">
+        <CardContent className="p-4 flex items-center gap-4">
+            <Skeleton className="h-12 w-12 rounded-lg" />
+            <div className="space-y-2">
+                <Skeleton className="h-6 w-8" />
+                <Skeleton className="h-4 w-24" />
+            </div>
+        </CardContent>
+    </Card>
+);
 
 export default function TeacherDashboardPage() {
     const { usuario } = useAuth();
@@ -123,15 +135,7 @@ export default function TeacherDashboardPage() {
     const renderMetricCards = () => {
         if (isLoadingMetrics) {
             return Array.from({ length: 4 }).map((_, index) => (
-                <Card key={index} className="shadow-md">
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                        <div className="space-y-2">
-                             <div className="h-6 w-8 bg-muted rounded-md animate-pulse"></div>
-                             <div className="h-4 w-24 bg-muted rounded-md animate-pulse"></div>
-                        </div>
-                    </CardContent>
-                </Card>
+                <MetricCardSkeleton key={index} />
             ));
         }
 

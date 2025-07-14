@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const schoolName = initialConfig.name;
@@ -47,8 +46,11 @@ export default function LoginPage() {
          throw new Error('Credenciales inválidas o error del servidor.');
       }
     } catch (error) {
-      console.error('Error durante el login:', error);
-      setNotification({ type: 'error', message: 'No se pudo conectar con el servidor.' });
+      toast({
+        title: "Error de inicio de sesión",
+        description: error instanceof Error ? error.message : "Credenciales inválidas o error del servidor.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }

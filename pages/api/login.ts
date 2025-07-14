@@ -3,16 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
-interface Usuario {
-  id: number;
-  identificador: string;
-  correo: string;
-  contrasena: string;
-  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
-  tema: 'claro' | 'oscuro';
-}
-
-interface Usuario {
+interface RawUsuario {
   id: number;
   identificador: string;
   correo: string;
@@ -28,32 +19,48 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const { correo, contrasena } = req.body;
 
-
   if (!correo || !contrasena) {
     return res.status(400).json({ error: 'Correo y contraseña son requeridos' });
   }
 
+  const conn = await getConnection();
   try {
-    const conn = await getConnection();
-    const [rows] = await conn.query(
+    const [rows]: any[] = await conn.query(
       'SELECT id, identificador, correo, contrasena, rol, tema FROM usuarios WHERE correo = ?',
       [correo]
     );
-    conn.release();
 
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (rows.length === 0) {
+      conn.release();
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
 
-    const usuario = rows[0] as Usuario;
+    const usuario: RawUsuario = rows[0];
     const passwordMatch = await bcrypt.compare(contrasena, usuario.contrasena);
 
     if (!passwordMatch) {
+      conn.release();
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
 
+    let fullUsuarioData: any = { ...usuario };
+    
+    // Si es estudiante o profesor, obtener sus datos adicionales en la misma transacción
+    if (usuario.rol === 'estudiante') {
+      const [studentRows]: any[] = await conn.query('SELECT * FROM estudiantes WHERE id = ?', [usuario.identificador]);
+      if (studentRows.length > 0) {
+        fullUsuarioData = { ...studentRows[0], ...usuario };
+      }
+    } else if (usuario.rol === 'profesor') {
+      const [teacherRows]: any[] = await conn.query('SELECT * FROM profesores WHERE id = ?', [usuario.identificador]);
+      if (teacherRows.length > 0) {
+        fullUsuarioData = { ...teacherRows[0], ...usuario };
+      }
+    }
+    
+    conn.release();
 
-    const { contrasena: _, ...usuarioSinPassword } = usuario;
+    const { contrasena: _, ...usuarioSinPassword } = fullUsuarioData;
 
     res.status(200).json({ 
       mensaje: 'Login exitoso', 
@@ -62,6 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       tema: usuario.tema
     });
   } catch (error) {
+    if (conn) conn.release();
     console.error('Error interno del servidor:', error);
     return res.status(500).json({
       error: 'Ocurrió un error inesperado. Por favor, intenta más tarde.',

@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 
 interface Usuario {
   id: number;
@@ -9,7 +8,7 @@ interface Usuario {
   correo: string;
   rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
   tema: 'claro' | 'oscuro';
-  // Add more fields from 'estudiantes' table if needed for display
+  // Add more fields from 'estudiantes' or 'profesores' table if needed for display
   nombre?: string;
   primer_nombre?: string;
   url_avatar?: string;
@@ -59,35 +58,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await response.json();
 
       if (response.ok) {
-        // Fetch student details if the role is 'estudiante'
-        let fullUsuario = data.usuario;
-        if (data.usuario.rol === 'estudiante') {
-            const studentRes = await fetch(`/api/estudiantes/${data.usuario.identificador}`);
-            if(studentRes.ok) {
-                const studentData = await studentRes.json();
-                fullUsuario = { ...data.usuario, ...studentData };
-            }
-        }
-
-        setUsuario(fullUsuario);
-        localStorage.setItem('user', JSON.stringify(fullUsuario));
+        setUsuario(data.usuario);
+        localStorage.setItem('user', JSON.stringify(data.usuario));
         
-        setTimeout(() => {
-          switch (data.usuario.rol) {
-            case 'admin':
-            case 'propietario':
-              router.push('/admin/dashboard');
-              break;
-            case 'profesor':
-              router.push('/teacher/dashboard');
-              break;
-            case 'estudiante':
-              router.push('/student/dashboard');
-              break;
-            default:
-              router.push('/login');
-          }
-        }, 500); // Shorter delay for better UX
+        switch (data.usuario.rol) {
+          case 'admin':
+          case 'propietario':
+            router.push('/admin/dashboard');
+            break;
+          case 'profesor':
+            router.push('/teacher/dashboard');
+            break;
+          case 'estudiante':
+            router.push('/student/dashboard');
+            break;
+          default:
+            router.push('/login');
+        }
         
         return true;
       } else {
@@ -96,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Error durante el login:', error);
       setIsLoading(false);
-      return false;
+      throw error;
     }
   };
 
