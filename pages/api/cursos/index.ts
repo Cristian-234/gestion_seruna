@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -24,9 +25,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'Faltan campos obligatorios' });
         }
         
-        // Asignar nivel y grado basado en id_clase si existe
-        let nivel = null;
-        let grado = null;
+        // Asignar nivel y grado basado en id_clase si existe, o valores por defecto
+        let nivel = 'Primaria';
+        let grado = 1;
+
         if (id_clase) {
             if (id_clase.includes('pri')) {
                 nivel = 'Primaria';
