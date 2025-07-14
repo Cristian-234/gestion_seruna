@@ -34,9 +34,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ error: 'El estudiante ya está inscrito en este curso' });
       }
 
+      // Incluir la fecha de inscripción en la inserción
       await conn.query(
-        `INSERT INTO estudiantes_cursos (id_estudiante, id_curso, progreso)
-         VALUES (?, ?, 0)`,
+        `INSERT INTO estudiantes_cursos (id_estudiante, id_curso, progreso, fecha_inscripcion)
+         VALUES (?, ?, 0, NOW())`, // Se añade NOW() para la fecha actual
         [id, id_curso]
       );
       
@@ -57,3 +58,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     conn.release();
   }
 } 
+
