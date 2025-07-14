@@ -92,6 +92,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 
 const primaryGrades = Array.from({ length: 6 }, (_, i) => String(i + 1));
