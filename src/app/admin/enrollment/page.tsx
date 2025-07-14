@@ -13,9 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { useStudents } from '@/hooks/useStudents';
+import { useStudents, type Student } from '@/hooks/useStudents';
 import { useEnrollment } from '@/hooks/useEnrollment';
-import { useStudentCourses } from '@/hooks/useCourses';
+import { useStudentCourses, useCourses } from '@/hooks/useCourses';
+import type { Course } from '@/hooks/useCourses';
 
 
 declare module 'jspdf' {
@@ -30,31 +31,19 @@ export default function EnrollmentPage() {
   const { students, loading: loadingStudents, fetchStudents } = useStudents();
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearching, setIsSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [searchResults, setSearchResults] = useState<Student[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedCourses, setSelectedCourses] = useState<Set<string>>(new Set());
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const { courses: enrolledCourses, fetchCourses: fetchEnrolledCourses } = useStudentCourses(selectedStudent?.id || '');
-  const { enrollStudent, fetchEnrollments } = useEnrollment(selectedStudent?.id || '');
-
-  const [allCourses, setAllCourses] = useState<any[]>([]);
-  const [loadingAllCourses, setLoadingAllCourses] = useState(false);
-  const fetchAllCourses = async () => {
-    setLoadingAllCourses(true);
-    try {
-      const res = await fetch('/api/cursos');
-      const data = await res.json();
-      setAllCourses(data);
-    } finally {
-      setLoadingAllCourses(false);
-    }
-  };
+  const { enrollStudent } = useEnrollment(selectedStudent?.id || '');
+  const { courses: allCourses, loading: loadingAllCourses } = useCourses();
 
   const handleSearch = async () => {
     if (!searchTerm.trim()) {
-      toast({ title: "Empty search", description: "Please enter a name or ID to search.", variant: "destructive" });
+      toast({ title: "Búsqueda vacía", description: "Por favor, ingrese un nombre o ID para buscar.", variant: "destructive" });
       return;
     }
     setIsSearching(true);
@@ -67,17 +56,16 @@ export default function EnrollmentPage() {
       setSelectedStudent(null);
       setIsEnrolled(false);
     } catch (error) {
-      toast({ title: "Search error", description: "An error occurred while searching for students. Please try again.", variant: "destructive" });
+      toast({ title: "Error en la búsqueda", description: "Ocurrió un error al buscar estudiantes. Por favor, intente de nuevo.", variant: "destructive" });
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handleSelectStudent = (student: any) => {
+  const handleSelectStudent = (student: Student) => {
     setSelectedStudent(student);
     setIsEnrolled(false);
     setSelectedCourses(new Set());
-    fetchAllCourses();
     fetchEnrolledCourses();
   };
 
@@ -89,27 +77,14 @@ export default function EnrollmentPage() {
     setSelectedCourses(new Set());
   };
 
-  const getStudentClassId = (student: any) => {
-    if (!student) return null;
-    const nivel = student.nivel?.toLowerCase();
-    const grado = student.grado;
-    
-    if (nivel === 'primaria') {
-      return `${grado}-pri`;
-    } else if (nivel === 'secundaria') {
-      return `${grado}-sec`;
-    }
-    return null;
-  };
-
   const availableCourses = useMemo(() => {
     if (!selectedStudent || loadingAllCourses) return [];
     const enrolledIds = new Set(enrolledCourses.map(c => String(c.id)));
-    const studentClassId = getStudentClassId(selectedStudent);
     
     return allCourses.filter(c => 
-      !enrolledIds.has(String(c.id)) && 
-      String(c.id_clase) === String(studentClassId)
+      !enrolledIds.has(String(c.id)) &&
+      c.nivel === selectedStudent.nivel &&
+      c.grado === selectedStudent.grado
     );
   }, [selectedStudent, allCourses, enrolledCourses, loadingAllCourses]);
 
@@ -180,10 +155,7 @@ export default function EnrollmentPage() {
   const handlePrint = () => {
     if (!selectedStudent) return;
     const doc = new jsPDF();
-    const studentClassId = getStudentClassId(selectedStudent);
-    const enrolledCoursesDetails = enrolledCourses.filter(
-      c => String(c.id_clase) === String(studentClassId)
-    );
+    const enrolledCoursesDetails = enrolledCourses;
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 15;
@@ -213,7 +185,7 @@ export default function EnrollmentPage() {
     const studentInfo = [
       ["Nombre Completo:", selectedStudent.nombre + ' ' + selectedStudent.apellido],
       ["ID de Estudiante:", selectedStudent.id],
-      ["Grado y Sección:", `${selectedStudent.grado} - Sección ${selectedStudent.seccion}`],
+      ["Grado y Sección:", `${selectedStudent.grado}º ${selectedStudent.nivel} - Sección ${selectedStudent.seccion}`],
       ["Fecha de Nacimiento:", new Date(selectedStudent.fecha_nacimiento || '').toLocaleDateString('es-ES')],
     ];
     doc.autoTable({
@@ -311,8 +283,8 @@ export default function EnrollmentPage() {
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               disabled={!!selectedStudent}
             />
-            <Button onClick={handleSearch} disabled={isSearching || !!selectedStudent}>
-              {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+            <Button onClick={handleSearch} disabled={loadingStudents || !!selectedStudent}>
+              {loadingStudents ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
               Buscar
             </Button>
             {selectedStudent && (
@@ -343,7 +315,7 @@ export default function EnrollmentPage() {
                   </Avatar>
                   <div>
                     <p className="font-medium">{student.nombre + ' ' + student.apellido}</p>
-                    <p className="text-sm text-muted-foreground">{student.id} - {student.grado}</p>
+                    <p className="text-sm text-muted-foreground">{student.id} - {student.grado}º {student.nivel}</p>
                   </div>
                 </div>
               ))}
@@ -355,7 +327,7 @@ export default function EnrollmentPage() {
           <CardHeader>
             <CardTitle>Cursos para {selectedStudent.nombre + ' ' + selectedStudent.apellido}</CardTitle>
             <CardDescription>
-              Grado: <span className="font-semibold text-primary">{selectedStudent.grado}</span>. Seleccione los cursos en los que desea matricular al estudiante.
+              Grado: <span className="font-semibold text-primary">{selectedStudent.grado}º {selectedStudent.nivel}</span>. Seleccione los cursos en los que desea matricular al estudiante.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -365,7 +337,11 @@ export default function EnrollmentPage() {
                     <p className="font-medium">¡Matrícula guardada con éxito!</p>
                 </div>
             )}
-            {availableCourses.length > 0 ? (
+            {loadingAllCourses ? (
+                <div className="flex justify-center items-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            ) : availableCourses.length > 0 ? (
               availableCourses.map(course => (
                 <div key={course.id} className="flex items-center space-x-3 p-3 border rounded-md bg-card hover:bg-muted/50">
                   <Checkbox 
@@ -376,19 +352,19 @@ export default function EnrollmentPage() {
                   />
                   <Label htmlFor={`course-${course.id}`} className="flex-1 cursor-pointer">
                     <p className="font-medium text-foreground">{course.nombre} ({course.codigo})</p>
-                    <p className="text-sm text-muted-foreground">Docente: {course.instructor}</p>
+                    <p className="text-sm text-muted-foreground">Docente: {course.instructor || 'Por asignar'}</p>
                   </Label>
                 </div>
               ))
             ) : (
                 <div className="text-center text-muted-foreground py-8 flex flex-col items-center gap-3">
                     <BookOpen className="h-10 w-10 text-muted-foreground/50"/>
-                    <span>No hay cursos disponibles para este grado.</span>
+                    <span>No hay cursos disponibles para este grado o el estudiante ya está inscrito en todos.</span>
                 </div>
             )}
           </CardContent>
           <CardFooter className="flex justify-start gap-2 border-t pt-4">
-            <Button onClick={handleSaveEnrollment} disabled={isSaving || isEnrolled}>
+            <Button onClick={handleSaveEnrollment} disabled={isSaving || isEnrolled || selectedCourses.size === 0}>
                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 {isSaving ? "Guardando..." : "Guardar Matrícula"}
             </Button>
