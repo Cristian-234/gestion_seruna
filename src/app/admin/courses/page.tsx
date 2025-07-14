@@ -39,8 +39,7 @@ type ScheduleEntry = {
 };
 
 export default function CoursesPage() {
-  const { courses, loading, error, fetchCourses } = useCourses();
-  const { createCourse, updateCourse, deleteCourse } = useCourses();
+  const { courses, loading, error, fetchCourses, createCourse, updateCourse, deleteCourse } = useCourses();
   const { teachers } = useTeachers();
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -63,18 +62,16 @@ export default function CoursesPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { toast } = useToast();
   
-  const [activeTab, setActiveTab] = useState('todos');
-
-  const filteredCourses = useMemo(() => {
-    let filtered = courses;
-    if (activeTab !== 'todos') {
-      filtered = filtered.filter(course => course.nivel?.toLowerCase() === activeTab);
-    }
-    return filtered.filter(course =>
+  const searchFilteredCourses = useMemo(() => {
+    return courses.filter(course =>
       (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
-  }, [courses, searchTerm, activeTab]);
+  }, [courses, searchTerm]);
+
+  const primaryCourses = useMemo(() => searchFilteredCourses.filter(c => c.nivel === 'Primaria'), [searchFilteredCourses]);
+  const secondaryCourses = useMemo(() => searchFilteredCourses.filter(c => c.nivel === 'Secundaria'), [searchFilteredCourses]);
+
 
   const resetForm = () => {
     setCourseCode('');
@@ -215,86 +212,86 @@ export default function CoursesPage() {
     return 'bg-muted text-muted-foreground';
   };
   
-  const renderCoursesTable = (coursesToRender: Course[]) => {
+  const renderCoursesTable = (coursesToRender: Course[], emptyMessage: string) => {
     return (
-        <div className="border-t">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Código</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Nivel</TableHead>
-                <TableHead>Departamento</TableHead>
-                <TableHead>Instructor</TableHead>
-                <TableHead>Capacidad</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow><TableCell colSpan={7} className="text-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto"/></TableCell></TableRow>
-              ) : coursesToRender.length > 0 ? (
-                coursesToRender.map((course) => (
-                  <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
-                    <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
-                    <TableCell>
-                      <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
-                        {course.nombre}
+      <div className="border-t">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Código</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Nivel</TableHead>
+              <TableHead>Departamento</TableHead>
+              <TableHead>Instructor</TableHead>
+              <TableHead>Capacidad</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow><TableCell colSpan={7} className="text-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto"/></TableCell></TableRow>
+            ) : coursesToRender.length > 0 ? (
+              coursesToRender.map((course) => (
+                <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
+                  <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
+                  <TableCell>
+                    <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
+                      {course.nombre}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary" className={levelBadgeColor(course.nivel)}>
+                      {course.nivel || 'No asignado'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
+                  <TableCell>
+                    <span className="text-sm">
+                      {course.cantidad_estudiantes_matriculados}/{course.capacidad}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button asChild size="sm" variant="outline" className="mr-2">
+                      <Link href={`/admin/courses/${course.id}`}>
+                        Ver
                       </Link>
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      onClick={() => handleOpenModal('edit', course)}
+                      className="mr-2"
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive"
+                      onClick={() => handleDelete(course)}
+                      disabled={deletingId === course.id}
+                    >
+                      {deletingId === course.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : (
+               <TableRow>
+                    <TableCell colSpan={7} className="text-center h-24">
+                     {emptyMessage}
                     </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className={levelBadgeColor(course.nivel)}>
-                        {course.nivel || 'No asignado'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
-                    <TableCell>
-                      <span className="text-sm">
-                        {course.cantidad_estudiantes_matriculados}/{course.capacidad}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild size="sm" variant="outline" className="mr-2">
-                        <Link href={`/admin/courses/${course.id}`}>
-                          Ver
-                        </Link>
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline" 
-                        onClick={() => handleOpenModal('edit', course)}
-                        className="mr-2"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="destructive"
-                        onClick={() => handleDelete(course)}
-                        disabled={deletingId === course.id}
-                      >
-                        {deletingId === course.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                 <TableRow>
-                      <TableCell colSpan={7} className="text-center h-24">
-                       {searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados para este nivel.'}
-                      </TableCell>
-                  </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     );
   };
 
@@ -342,7 +339,7 @@ export default function CoursesPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <Tabs defaultValue="todos" className="w-full" onValueChange={setActiveTab}>
+          <Tabs defaultValue="todos" className="w-full">
             <div className="px-6">
               <TabsList className="grid w-full grid-cols-3 mx-auto max-w-sm mb-4">
                 <TabsTrigger value="todos">Todos</TabsTrigger>
@@ -351,13 +348,13 @@ export default function CoursesPage() {
               </TabsList>
             </div>
             <TabsContent value="todos">
-              {renderCoursesTable(filteredCourses)}
+              {renderCoursesTable(searchFilteredCourses, searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados.')}
             </TabsContent>
             <TabsContent value="primaria">
-              {renderCoursesTable(filteredCourses)}
+              {renderCoursesTable(primaryCourses, searchTerm ? 'No se encontraron cursos de primaria.' : 'No hay cursos de primaria registrados.')}
             </TabsContent>
             <TabsContent value="secundaria">
-              {renderCoursesTable(filteredCourses)}
+              {renderCoursesTable(secondaryCourses, searchTerm ? 'No se encontraron cursos de secundaria.' : 'No hay cursos de secundaria registrados.')}
             </TabsContent>
           </Tabs>
         </CardContent>
