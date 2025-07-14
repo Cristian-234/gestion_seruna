@@ -1,14 +1,16 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   Award, 
   Search, 
   Database,
   Printer,
-  FileDown
+  FileDown,
+  Loader2,
+  User
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,12 +31,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { mockGradesReport, type GradesReport } from "@/lib/mockData";
+import { useCalificaciones } from "@/hooks/useCalificaciones";
+import { initialConfig } from "@/lib/config";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
-
-// This is required for jspdf-autotable to work with jsPDF's TypeScript types
 declare module 'jspdf' {
     interface jsPDF {
       autoTable: (options: any) => jsPDF;
@@ -42,81 +43,124 @@ declare module 'jspdf' {
     }
 }
 
-// Define grade options
-const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' },
-  { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' },
-  { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' },
-  { value: '6-pri', label: '6º de Primaria' },
-];
-
-const secondaryGrades = [
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
-];
+const primaryGrades = Array.from({ length: 6 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º` }));
+const secondaryGrades = Array.from({ length: 5 }, (_, i) => ({ value: (i + 1).toString(), label: `${i + 1}º` }));
 
 export default function QualificationsPage() {
   const { toast } = useToast();
+  const { obtenerOpcionesFiltros, obtenerEstudiantes, obtenerReporteClase, loading, error } = useCalificaciones();
   
+  const [opciones, setOpciones] = useState<{ niveles: string[], grados: string[], secciones: string[], sesiones: string[] }>({ niveles: [], grados: [], secciones: [], sesiones: [] });
+  const [estudiantes, setEstudiantes] = useState<any[]>([]);
+
+  // Filters state
   const [selectedLevel, setSelectedLevel] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('');
-  const [selectedSection, setSelectedSection] = useState('A');
-  const [selectedSession, setSelectedSession] = useState('2024-25');
-  const [reportData, setReportData] = useState<GradesReport | null>(null);
+  const [selectedSection, setSelectedSection] = useState('');
+  const [selectedSession, setSelectedSession] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState('');
 
-  const handleSearchReport = () => {
-    if (!selectedGrade) {
+  const [reportData, setReportData] = useState<any | null>(null);
+
+  useEffect(() => {
+    const cargarOpciones = async () => {
+      const data = await obtenerOpcionesFiltros();
+      if (data) {
+        setOpciones(data);
+        if (data.sesiones && data.sesiones.length > 0) {
+          setSelectedSession(data.sesiones[0]);
+        }
+      }
+    };
+    cargarOpciones();
+  }, [obtenerOpcionesFiltros]);
+
+  useEffect(() => {
+    const cargarEstudiantes = async () => {
+        if(selectedLevel && selectedGrade && selectedSection) {
+            const data = await obtenerEstudiantes({
+                nivel: selectedLevel,
+                grado: selectedGrade,
+                seccion: selectedSection
+            });
+            if (data) {
+                setEstudiantes(data);
+            }
+        } else {
+            setEstudiantes([]);
+        }
+    };
+    cargarEstudiantes();
+  }, [selectedLevel, selectedGrade, selectedSection, obtenerEstudiantes]);
+
+  const handleSearchReport = async () => {
+    if (!selectedLevel || !selectedGrade || !selectedSection || !selectedSession || !selectedStudent) {
         toast({
             title: "Filtro Incompleto",
-            description: "Por favor, seleccione nivel y grado para generar el reporte.",
+            description: "Por favor, seleccione todos los filtros, incluyendo un estudiante.",
             variant: "destructive"
         });
         return;
     }
-    const report = mockGradesReport[selectedGrade];
-    setReportData(report || null);
-    
-    toast({
-        title: "Reporte Generado",
-        description: report ? `Mostrando reporte para la clase ${report.className}.` : "No se encontraron datos para la selección.",
-        variant: "info",
+    const data = await obtenerReporteClase({
+        nivel: selectedLevel,
+        grado: selectedGrade,
+        seccion: selectedSection,
+        sesion: selectedSession,
+        id_estudiante: selectedStudent
     });
+    setReportData(data);
+    if (!data || data.estudiantes.length === 0) {
+       toast({
+        title: "Sin resultados",
+        description: error || "No se encontraron calificaciones para el estudiante seleccionado.",
+        variant: "info",
+      });
+    }
   };
 
   const handleExportPDF = () => {
-    if (!reportData) {
+    if (!reportData || reportData.estudiantes.length === 0) {
       toast({
         title: "No hay datos para exportar",
         variant: "destructive",
       });
       return;
     }
+    
+    const studentData = reportData.estudiantes[0];
 
     const doc = new jsPDF();
-    const tableHead = [["#", "Estudiante", ...reportData.subjects]];
-    const tableBody = reportData.grades.map((grade, index) => [
-      index + 1,
-      grade.studentName,
-      ...grade.scores.map(score => score?.toString() ?? 'N/A')
+    const tableHead = [["Materia", "Calificación"]];
+    const tableBody = reportData.materias.map((subject: string, index: number) => [
+      subject,
+      studentData.calificaciones[index]?.toString() ?? 'N/A'
     ]);
 
     doc.setFontSize(18);
-    doc.text(`Reporte de Calificaciones - ${reportData.className}`, 14, 22);
-    doc.setFontSize(11);
-    doc.text(`Sesión: ${selectedSession} | Sección: ${selectedSection}`, 14, 28);
+    doc.text(`Reporte de Calificaciones`, 14, 22);
+    doc.setFontSize(12);
+    doc.text(`Estudiante: ${studentData.nombre}`, 14, 30);
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text(`Clase: ${reportData.clase} - Sección ${selectedSection}`, 14, 36);
+    doc.text(`Sesión: ${selectedSession}`, 200, 28, { align: 'right' });
+    doc.text(`Generado: ${new Date().toLocaleDateString('es-ES')}`, 200, 34, { align: 'right' });
     
-    (doc as any).autoTable({
+    doc.autoTable({
       head: tableHead,
       body: tableBody,
-      startY: 35,
-      theme: 'grid',
-      headStyles: { fillColor: [33, 150, 243] }
+      startY: 45,
+      theme: 'striped',
+      headStyles: { fillColor: [22, 163, 74] }
     });
+    
+    const finalY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(10);
+    doc.text("________________________", 14, finalY);
+    doc.text("Firma del Director(a)", 14, finalY + 5);
 
-    doc.save(`reporte_${reportData.className.replace(/\s/g, '_')}.pdf`);
+    doc.save(`reporte_${studentData.nombre.replace(/\s/g, '_')}.pdf`);
   };
   
   const handlePrint = () => {
@@ -125,9 +169,9 @@ export default function QualificationsPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Reporte de Calificaciones" subtitle="Genere reportes de calificaciones consolidados por clase." icon={Award}>
+      <PageTitle title="Reporte de Calificaciones" subtitle="Genere reportes individuales de calificaciones por estudiante." icon={Award}>
           <div className="flex items-center gap-2">
-            {reportData && (
+            {reportData && reportData.estudiantes.length > 0 && (
                 <>
                 <Button variant="outline" onClick={handlePrint} className="no-print">
                     <Printer className="mr-2 h-4 w-4" />
@@ -145,42 +189,59 @@ export default function QualificationsPage() {
       <Card className="shadow-lg no-print">
         <CardHeader>
           <CardTitle className="text-lg">Filtros del Reporte</CardTitle>
-          <CardDescription>Seleccione los parámetros para generar el reporte de una clase específica.</CardDescription>
+          <CardDescription>Seleccione los parámetros para generar el reporte de un estudiante.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
             <div className="grid gap-2">
               <Label htmlFor="level-select">Nivel</Label>
               <Select value={selectedLevel} onValueChange={(value) => {
                   setSelectedLevel(value);
-                  setSelectedGrade(''); // Reset grade when level changes
+                  setSelectedGrade('');
+                  setSelectedStudent('');
                   setReportData(null);
               }}>
                 <SelectTrigger id="level-select"><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="primaria">Primaria</SelectItem>
-                  <SelectItem value="secundaria">Secundaria</SelectItem>
+                  {opciones.niveles.map(n => <SelectItem key={n} value={n}>{n}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="grade-select">Grado</Label>
-              <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
+              <Select value={selectedGrade} onValueChange={(value) => {
+                  setSelectedGrade(value);
+                  setSelectedStudent('');
+                  setReportData(null);
+              }} disabled={!selectedLevel}>
                 <SelectTrigger id="grade-select"><SelectValue placeholder={!selectedLevel ? "Seleccione nivel" : "-- Grado --"} /></SelectTrigger>
                 <SelectContent>
-                  {selectedLevel === 'primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                  {selectedLevel === 'secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                  {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                  {selectedLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="section-select">Sección</Label>
-              <Select value={selectedSection} onValueChange={setSelectedSection}>
+              <Select value={selectedSection} onValueChange={(value) => {
+                  setSelectedSection(value);
+                  setSelectedStudent('');
+                  setReportData(null);
+              }}>
                 <SelectTrigger id="section-select"><SelectValue placeholder="-- Sección --"/></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="A">A</SelectItem>
-                  <SelectItem value="B">B</SelectItem>
-                  <SelectItem value="C">C</SelectItem>
+                  {opciones.secciones.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+             <div className="grid gap-2">
+              <Label htmlFor="student-select">Estudiante</Label>
+              <Select value={selectedStudent} onValueChange={setSelectedStudent} disabled={estudiantes.length === 0}>
+                <SelectTrigger id="student-select">
+                    <SelectValue placeholder={estudiantes.length === 0 ? "Seleccione clase" : "-- Estudiante --"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {estudiantes.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -189,14 +250,12 @@ export default function QualificationsPage() {
               <Select value={selectedSession} onValueChange={setSelectedSession}>
                 <SelectTrigger id="session-select"><SelectValue placeholder="-- Sesión --"/></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="2025-26">2025-26</SelectItem>
-                  <SelectItem value="2024-25">2024-25</SelectItem>
-                  <SelectItem value="2023-24">2023-24</SelectItem>
+                  {opciones.sesiones.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full lg:w-auto" onClick={handleSearchReport}>
-              <Search className="mr-2 h-4 w-4" />
+            <Button className="w-full lg:w-auto" onClick={handleSearchReport} disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Search className="mr-2 h-4 w-4" />}
               Generar
             </Button>
           </div>
@@ -204,39 +263,41 @@ export default function QualificationsPage() {
       </Card>
       
       <div id="report-printable-area">
-        {reportData ? (
+        {loading ? (
+            <div className="flex justify-center items-center py-20">
+                <Loader2 className="h-10 w-10 animate-spin text-primary"/>
+            </div>
+        ) : reportData && reportData.estudiantes.length > 0 ? (
           <Card className="shadow-lg animate-fade-in mt-6 print-container">
-             <div className="print:block hidden text-center mb-4">
-                <h2 className="text-xl font-bold">Reporte de Calificaciones</h2>
-                <p className="text-md">Clase: {reportData.className} - Sección {selectedSection} | Sesión: {selectedSession}</p>
+            <div className="print:block hidden text-center mb-4">
+                <h2 className="text-xl font-bold">{initialConfig.name} - Reporte de Calificaciones</h2>
+                <p className="text-md">Estudiante: {reportData.estudiantes[0].nombre}</p>
+                <p className="text-md">Clase: {reportData.clase} - Sección {selectedSection} | Sesión: {selectedSession}</p>
             </div>
             <CardHeader className="flex flex-row justify-between items-center print:hidden">
               <div>
-                <CardTitle className="text-xl">Reporte: {reportData.className}</CardTitle>
-                <CardDescription>Mostrando {reportData.grades.length} estudiantes.</CardDescription>
+                <CardTitle className="text-xl flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    {reportData.estudiantes[0].nombre}
+                </CardTitle>
+                <CardDescription>Clase: {reportData.clase} - Sección {selectedSection}</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[50px]">#</TableHead>
-                    <TableHead>Estudiante</TableHead>
-                    {reportData.subjects.map(subject => (
-                      <TableHead key={subject} className="text-center">{subject}</TableHead>
-                    ))}
+                    <TableHead>Materia</TableHead>
+                    <TableHead className="text-center">Calificación</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.grades.map((grade, index) => (
-                    <TableRow key={grade.studentId}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="font-medium">{grade.studentName}</TableCell>
-                      {grade.scores.map((score, scoreIndex) => (
-                        <TableCell key={scoreIndex} className={`text-center font-medium ${score !== null && score < 11 ? 'text-destructive' : ''}`}>
-                          {score ?? '--'}
-                        </TableCell>
-                      ))}
+                  {reportData.materias.map((subject: string, index: number) => (
+                    <TableRow key={subject}>
+                      <TableCell className="font-medium">{subject}</TableCell>
+                      <TableCell className={`text-center font-medium ${reportData.estudiantes[0].calificaciones[index] < 11 ? 'text-destructive' : ''}`}>
+                        {reportData.estudiantes[0].calificaciones[index] ?? '--'}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

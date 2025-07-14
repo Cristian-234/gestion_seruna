@@ -5,7 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
-import { mockNotices, mockReminders, mockRecentActivities, type Reminder } from "@/lib/mockData";
+import { mockReminders, mockRecentActivities, type Reminder } from "@/lib/mockData";
 import { 
   Users, Bookmark, Newspaper, StickyNote, Filter, Plus, Info, Trash2, LayoutGrid,
   UserPlus as UserPlusIcon, ClipboardEdit as ClipboardEditIcon, CalendarPlus as CalendarPlusIcon, Megaphone as MegaphoneIcon, FileText as FileTextIcon, MoreHorizontal, Loader2
@@ -31,13 +31,17 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useNotices, type Notice } from '@/hooks/useNotices';
+import { useTeachers } from '@/hooks/useTeachers';
+import { useStudents } from '@/hooks/useStudents';
+import { useCourses } from '@/hooks/useCourses';
 
 
 const noticeStatusColors: Record<string, string> = {
    urgente: "bg-red-500",
-   informativo: "bg-green-500",
-   normal: "bg-blue-500",
-  warning: "bg-yellow-500",
+   informativo: "bg-blue-500",
+   normal: "bg-green-500",
+   advertencia: "bg-yellow-500",
 };
 
 const activityIconMap: Record<RecentActivity["icon"], React.ElementType> = {
@@ -62,13 +66,15 @@ export default function DashboardPage() {
   const [isReminderDialogOpen, setIsReminderDialogOpen] = React.useState(false);
   const [newReminderText, setNewReminderText] = React.useState('');
   const [newReminderColor, setNewReminderColor] = React.useState('hsl(var(--primary))');
-  const [isLoading, setIsLoading] = React.useState(true);
+  
+  const { notices, loading: isLoadingNotices, getNotices } = useNotices();
+  const { teachers, loading: isLoadingTeachers } = useTeachers();
+  const { students, loading: isLoadingStudents } = useStudents();
+  const { courses, loading: isLoadingCourses } = useCourses();
 
   React.useEffect(() => {
-    // This effect runs only on the client, after hydration
-    setIsLoading(false);
-  }, []);
-
+    getNotices();
+  }, [getNotices]);
 
   const handleAddReminder = (e: React.FormEvent) => {
       e.preventDefault();
@@ -99,7 +105,7 @@ export default function DashboardPage() {
         <Link href="/admin/teachers" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Docentes"
-            value="1"
+            value={isLoadingTeachers ? <Loader2 className="h-6 w-6 animate-spin" /> : teachers.length}
             icon={Users}
             iconBgClass="bg-blue-100 dark:bg-blue-500/30"
             iconColorClass="text-blue-500 dark:text-blue-300"
@@ -108,16 +114,16 @@ export default function DashboardPage() {
         <Link href="/admin/students" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Estudiantes"
-            value="1"
+            value={isLoadingStudents ? <Loader2 className="h-6 w-6 animate-spin" /> : students.length}
             icon={Users}
             iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
             iconColorClass="text-yellow-500 dark:text-yellow-300"
             />
         </Link>
-        <Link href="/admin/grades" className="block hover:-translate-y-1 transition-transform duration-200">
+        <Link href="/admin/courses" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Notas"
-            value="2"
+            title="Cursos"
+            value={isLoadingCourses ? <Loader2 className="h-6 w-6 animate-spin" /> : courses.length}
             icon={FileTextIcon}
             iconBgClass="bg-green-100 dark:bg-green-500/30"
             iconColorClass="text-green-500 dark:text-green-300"
@@ -126,7 +132,7 @@ export default function DashboardPage() {
         <Link href="/admin/news" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Avisos"
-            value="6"
+            value={isLoadingNotices ? <Loader2 className="h-6 w-6 animate-spin" /> : notices.length}
             icon={Bookmark}
             iconBgClass="bg-red-100 dark:bg-red-500/30"
             iconColorClass="text-red-500 dark:text-red-300"
@@ -153,15 +159,15 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-             {isLoading ? (
+             {isLoadingNotices ? (
                 <div className="space-y-3">
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                 </div>
-              ) : mockNotices.length > 0 ? (
+              ) : notices.length > 0 ? (
               <ul className="space-y-3">
-                {mockNotices.map((notice) => (
+                {notices.slice(0, 5).map((notice) => (
                   <li key={notice.id} className="flex items-center justify-between p-3 rounded-md hover:bg-muted/50 transition-colors">
                     <div className="flex items-center gap-3">
                       <span className={`h-3 w-3 rounded-full ${noticeStatusColors[notice.status] || 'bg-gray-400'}`}></span>

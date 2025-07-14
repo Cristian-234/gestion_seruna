@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 
 export function useCalificaciones() {
   const [opcionesFiltros, setOpcionesFiltros] = useState<any>(null);
@@ -8,7 +8,7 @@ export function useCalificaciones() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const obtenerOpcionesFiltros = async () => {
+  const obtenerOpcionesFiltros = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -23,9 +23,9 @@ export function useCalificaciones() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const obtenerMaterias = async ({ nivel, grado, seccion }: { nivel: string, grado: string, seccion: string }) => {
+  const obtenerMaterias = useCallback(async ({ nivel, grado, seccion }: { nivel: string, grado: string, seccion: string }) => {
     setLoading(true);
     setError(null);
     try {
@@ -41,9 +41,9 @@ export function useCalificaciones() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const obtenerEstudiantes = async ({ nivel, grado, seccion }: { nivel: string, grado: string, seccion: string }) => {
+  const obtenerEstudiantes = useCallback(async ({ nivel, grado, seccion }: { nivel: string, grado: string, seccion: string }) => {
     setLoading(true);
     setError(null);
     try {
@@ -59,15 +59,21 @@ export function useCalificaciones() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const obtenerReporteClase = async ({ nivel, grado, seccion, sesion }: { nivel: string, grado: string, seccion: string, sesion: string }) => {
+  const obtenerReporteClase = useCallback(async ({ nivel, grado, seccion, sesion, id_estudiante }: { nivel: string, grado: string, seccion: string, sesion: string, id_estudiante?: string }) => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({ nivel, grado, seccion, sesion });
+      if (id_estudiante) {
+        params.append('id_estudiante', id_estudiante);
+      }
       const res = await fetch(`/api/calificaciones/reportes-clase?${params.toString()}`);
-      if (!res.ok) throw new Error('Error al obtener reporte de clase');
+      if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || 'Error al obtener reporte de clase');
+      }
       const data = await res.json();
       setReporteClase(data);
       return data;
@@ -77,7 +83,7 @@ export function useCalificaciones() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   return {
     opcionesFiltros,
@@ -91,4 +97,4 @@ export function useCalificaciones() {
     obtenerEstudiantes,
     obtenerReporteClase,
   };
-} 
+}

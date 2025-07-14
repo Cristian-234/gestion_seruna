@@ -1,7 +1,8 @@
 
 
 
-import { useState, useCallback } from 'react';
+
+import { useState, useCallback, useEffect } from 'react';
 
 export interface Student {
   id: string;
@@ -155,6 +156,11 @@ export const useStudents = () => {
       setLoading(false);
     }
   };
+  
+  useEffect(() => {
+    fetchStudents();
+  }, [fetchStudents]);
+
 
   return { 
     students, 

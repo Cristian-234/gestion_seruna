@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -142,4 +143,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

@@ -7,18 +7,16 @@ import { es } from 'date-fns/locale';
 import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AttendanceDoughnutChart, type AttendanceData } from './AttendanceDoughnutChart';
-import { mockAttendanceStats } from "@/lib/mockData";
 import { cn } from '@/lib/utils';
 import type { ChartConfig } from '@/components/ui/chart';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
 
 export function DailyAttendanceCalendar({ className }: { className?: string }) {
-  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(undefined);
-
-  React.useEffect(() => {
-    // This will only run on the client, after initial hydration
-    setSelectedDate(new Date());
-  }, []);
-
+  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
+  const [attendanceData, setAttendanceData] = React.useState<AttendanceData[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const { toast } = useToast();
 
   const chartConfig = {
     presente: { label: "Presente", color: "hsl(var(--chart-1))" },
@@ -27,16 +25,48 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
     justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
   } satisfies ChartConfig;
 
-  // By letting TypeScript infer the type of chartData, it retains the specific
-  // literal union type for 'status', which makes the object access below type-safe.
-  const chartData = mockAttendanceStats.map(stat => ({
-    ...stat,
-    status: stat.status,
-  }));
+  React.useEffect(() => {
+    const fetchAttendanceStats = async (date: Date) => {
+      setIsLoading(true);
+      try {
+        const formattedDate = format(date, 'yyyy-MM-dd');
+        const response = await fetch(`/api/asistencia/estadisticas?fecha=${formattedDate}`);
+        if (!response.ok) {
+          throw new Error('No se pudieron cargar las estadísticas.');
+        }
+        const stats: { estado: string; total: number; color_relleno: string }[] = await response.json().then(res => res.generalStats);
+
+        const dataForChart: AttendanceData[] = Object.keys(chartConfig).map(key => {
+            const stat = stats.find(s => s.estado.toLowerCase() === key);
+            return {
+                status: key as keyof ChartConfig,
+                students: stat ? stat.total : 0,
+                fill: chartConfig[key as keyof typeof chartConfig].color,
+            };
+        });
+        
+        setAttendanceData(dataForChart);
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: error instanceof Error ? error.message : "Error al cargar datos.",
+          variant: "destructive",
+        });
+        setAttendanceData([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (selectedDate) {
+      fetchAttendanceStats(selectedDate);
+    }
+  }, [selectedDate, toast]);
+
 
   const totalStudents = React.useMemo(() => {
-    return chartData.reduce((acc, curr) => acc + curr.students, 0)
-  }, [chartData])
+    return attendanceData.reduce((acc, curr) => acc + curr.students, 0)
+  }, [attendanceData])
 
   return (
     <Card className={cn("shadow-lg animate-fade-in flex flex-col", className)}>
@@ -68,13 +98,18 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
               caption_label: "text-sm font-semibold",
               nav_button: "h-7 w-7",
             }}
+            disabled={isLoading}
           />
         </div>
         <div className="flex flex-col items-center justify-center space-y-4 w-full">
-          {selectedDate ? (
+          {isLoading ? (
+             <div className="flex items-center justify-center h-full min-h-[250px]">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+             </div>
+          ) : (
             <>
               <div className='relative w-full max-w-[180px] aspect-square mx-auto'>
-                 <AttendanceDoughnutChart chartData={chartData} chartConfig={chartConfig} />
+                 <AttendanceDoughnutChart chartData={attendanceData} chartConfig={chartConfig} />
                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                     <span className="text-3xl font-bold">{totalStudents}</span>
                     <span className="text-xs text-muted-foreground">Estudiantes</span>
@@ -83,7 +118,7 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
 
               <div className="w-full text-xs text-muted-foreground max-w-[220px]">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                  {chartData.map((item) => (
+                  {attendanceData.map((item) => (
                     <div key={item.status} className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: chartConfig[item.status].color }} />
                       <span className="text-foreground/80 flex-1">{chartConfig[item.status].label}</span>
@@ -93,10 +128,6 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
                 </div>
               </div>
             </>
-          ) : (
-             <div className="text-center text-muted-foreground p-4 h-full flex items-center justify-center">
-                <p>Seleccione una fecha para ver el resumen.</p>
-            </div>
           )}
         </div>
       </CardContent>
