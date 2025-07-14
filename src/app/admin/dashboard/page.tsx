@@ -62,12 +62,6 @@ export default function DashboardPage() {
   const [isReminderDialogOpen, setIsReminderDialogOpen] = React.useState(false);
   const [newReminderText, setNewReminderText] = React.useState('');
   const [newReminderColor, setNewReminderColor] = React.useState('hsl(var(--primary))');
-  const [isClient, setIsClient] = React.useState(false);
-
-  React.useEffect(() => {
-    setIsClient(true);
-  }, []);
-
 
   const handleAddReminder = (e: React.FormEvent) => {
       e.preventDefault();
@@ -153,11 +147,7 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {!isClient ? (
-               <div className="flex justify-center items-center py-10">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
-            ) : mockNotices.length > 0 ? (
+            {mockNotices.length > 0 ? (
               <ul className="space-y-3">
                 {mockNotices.map((notice) => (
                   <li key={notice.id} className="flex items-center justify-between p-3 rounded-md hover:bg-muted/50 transition-colors">
@@ -293,4 +283,3 @@ export default function DashboardPage() {
     </ProtectedRoute>
   );
 }
-
