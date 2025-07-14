@@ -42,7 +42,6 @@ import { Badge } from '@/components/ui/badge';
 
 interface FilterOptions {
   niveles: string[];
-  grados: number[];
   secciones: string[];
 }
 
@@ -61,11 +60,14 @@ interface AttendanceRecord {
     estado: 'Presente' | 'Ausente' | 'Tarde' | 'Justificado';
 }
 
+const primaryGrades = Array.from({ length: 6 }, (_, i) => String(i + 1));
+const secondaryGrades = Array.from({ length: 5 }, (_, i) => String(i + 1));
+
 export default function AttendancePage() {
   const { toast } = useToast();
   
   // State for "Take Attendance" tab
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>({ niveles: [], grados: [], secciones: [] });
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({ niveles: [], secciones: [] });
   const [selectedLevel, setSelectedLevel] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
@@ -89,7 +91,10 @@ export default function AttendancePage() {
         const response = await fetch('/api/asistencia/opciones-filtros');
         if (response.ok) {
           const data = await response.json();
-          setFilterOptions(data);
+          setFilterOptions({
+            niveles: data.niveles || [],
+            secciones: data.secciones || [],
+          });
         }
       } catch (error) {
         toast({ title: "Error", description: "No se pudieron cargar los filtros.", variant: "destructive" });
@@ -247,7 +252,8 @@ export default function AttendancePage() {
                     <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
                       <SelectTrigger id="grade-take"><SelectValue placeholder={!selectedLevel ? "Seleccione un nivel" : "-- Grado --"} /></SelectTrigger>
                       <SelectContent>
-                        {filterOptions.grados.map(grade => <SelectItem key={grade} value={String(grade)}>{grade}º</SelectItem>)}
+                         {selectedLevel === 'Primaria' && primaryGrades.map(grade => <SelectItem key={grade} value={grade}>{grade}º</SelectItem>)}
+                         {selectedLevel === 'Secundaria' && secondaryGrades.map(grade => <SelectItem key={grade} value={grade}>{grade}º</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -351,7 +357,8 @@ export default function AttendancePage() {
                     <Select value={historyGrade} onValueChange={setHistoryGrade} disabled={!historyLevel}>
                       <SelectTrigger id="grade-find"><SelectValue placeholder="-- Grado --" /></SelectTrigger>
                       <SelectContent>
-                        {filterOptions.grados.map(grade => <SelectItem key={grade} value={String(grade)}>{grade}º</SelectItem>)}
+                        {historyLevel === 'Primaria' && primaryGrades.map(grade => <SelectItem key={grade} value={grade}>{grade}º</SelectItem>)}
+                        {historyLevel === 'Secundaria' && secondaryGrades.map(grade => <SelectItem key={grade} value={grade}>{grade}º</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
