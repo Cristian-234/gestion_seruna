@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 export interface Student {
   id: string;
   nombre: string;
-  primer_nombre: string;
   apellido: string;
   url_avatar: string | null;
   correo: string;
@@ -45,101 +44,27 @@ export interface CreateStudentData {
 
 export const useStudents = () => {
   const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (searchTerm?: string) => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      
-      const response = await fetch('/api/estudiantes');
-      if (!response.ok) {
-        throw new Error('Error al obtener los estudiantes');
+      let url = '/api/estudiantes';
+      if (searchTerm) {
+        url += `?q=${encodeURIComponent(searchTerm)}`;
       }
-      
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Error fetching students');
       const data = await response.json();
       setStudents(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
+      setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setLoading(false);
     }
   };
 
-  const createStudent = async (studentData: any) => {
-    try {
-      const response = await fetch('/api/estudiantes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(studentData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error al crear estudiante');
-      }
-
-      await fetchStudents(); // Recargar la lista
-      return await response.json();
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  const updateStudent = async (id: string, updateData: any) => {
-    try {
-      const response = await fetch(`/api/estudiantes/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(updateData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error al actualizar estudiante');
-      }
-
-      await fetchStudents(); // Recargar la lista
-      return await response.json();
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  const deleteStudent = async (id: string) => {
-    try {
-      const response = await fetch(`/api/estudiantes/${id}`, {
-        method: 'DELETE',
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Error al eliminar estudiante');
-      }
-
-      await fetchStudents(); // Recargar la lista
-      return await response.json();
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  useEffect(() => {
-    fetchStudents();
-  }, []);
-
-  return {
-    students,
-    loading,
-    error,
-    fetchStudents,
-    createStudent,
-    updateStudent,
-    deleteStudent,
-  };
+  return { students, loading, error, fetchStudents };
 }; 

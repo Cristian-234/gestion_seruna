@@ -3,28 +3,21 @@
 
 import { useState, useMemo } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { 
-  ClipboardEdit, 
-  Search, 
-  Printer, 
-  Save,
-  CheckCircle,
-  Loader2,
-  XCircle,
-  BookOpen
-} from "lucide-react";
+import { ClipboardEdit, Search, Printer, Save, CheckCircle, Loader2, XCircle, BookOpen } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { mockStudents, mockCourses, type Student, type Course } from "@/lib/mockData";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { useStudents } from '@/hooks/useStudents';
+import { useEnrollment } from '@/hooks/useEnrollment';
+import { useStudentCourses } from '@/hooks/useCourses';
 
-// This is required for jspdf-autotable to work with jsPDF's TypeScript types
+
 declare module 'jspdf' {
     interface jsPDF {
       autoTable: (options: any) => jsPDF;
@@ -34,72 +27,92 @@ declare module 'jspdf' {
 
 export default function EnrollmentPage() {
   const { toast } = useToast();
-  const [students, setStudents] = useState<Student[]>(mockStudents);
+  const { students, loading: loadingStudents, fetchStudents } = useStudents();
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearching, setIsSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<Student[]>([]);
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
   const [selectedCourses, setSelectedCourses] = useState<Set<string>>(new Set());
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
+  const { courses: enrolledCourses, fetchCourses: fetchEnrolledCourses } = useStudentCourses(selectedStudent?.id || '');
+  const { enrollStudent, fetchEnrollments } = useEnrollment(selectedStudent?.id || '');
+
+  const [allCourses, setAllCourses] = useState<any[]>([]);
+  const [loadingAllCourses, setLoadingAllCourses] = useState(false);
+  const fetchAllCourses = async () => {
+    setLoadingAllCourses(true);
+    try {
+      const res = await fetch('/api/cursos');
+      const data = await res.json();
+      setAllCourses(data);
+    } finally {
+      setLoadingAllCourses(false);
+    }
+  };
+
   const handleSearch = async () => {
     if (!searchTerm.trim()) {
-      toast({
-        title: "Búsqueda vacía",
-        description: "Por favor, ingrese un nombre o ID para buscar.",
-        variant: "destructive",
-      });
+      toast({ title: "Empty search", description: "Please enter a name or ID to search.", variant: "destructive" });
       return;
     }
     setIsSearching(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const results = students.filter(student =>
-        student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.id.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setSearchResults(results);
-      if (results.length === 0) {
-        toast({ title: "Sin resultados", description: "No se encontraron estudiantes.", variant: "info" });
-      } else {
-        toast({ title: "Búsqueda completa", description: `Se encontraron ${results.length} estudiantes.`, variant: "info" });
-      }
+      await fetchStudents(searchTerm);
+      setSearchResults(students.filter(student =>
+        (student.nombre + ' ' + student.apellido).toLowerCase().includes(searchTerm.toLowerCase()) ||
+        String(student.id).toLowerCase().includes(searchTerm.toLowerCase())
+      ));
       setSelectedStudent(null);
       setIsEnrolled(false);
     } catch (error) {
-       toast({
-        title: "Error en la búsqueda",
-        description: "Ocurrió un error al buscar estudiantes. Inténtelo de nuevo.",
-        variant: "destructive",
-      });
+      toast({ title: "Search error", description: "An error occurred while searching for students. Please try again.", variant: "destructive" });
     } finally {
-        setIsSearching(false);
+      setIsSearching(false);
     }
   };
 
-  const handleSelectStudent = (student: Student) => {
+  const handleSelectStudent = (student: any) => {
     setSelectedStudent(student);
-    setIsEnrolled(false); // Reset enrolled status for new selection
-    const enrolledCourseIds = new Set(student.courses.map(c => c.id));
-    setSelectedCourses(enrolledCourseIds);
+    setIsEnrolled(false);
+    setSelectedCourses(new Set());
+    fetchAllCourses();
+    fetchEnrolledCourses();
   };
-  
+
   const resetSelection = () => {
-      setSearchTerm('');
-      setSearchResults([]);
-      setSelectedStudent(null);
-      setIsEnrolled(false);
-  }
+    setSearchTerm('');
+    setSearchResults([]);
+    setSelectedStudent(null);
+    setIsEnrolled(false);
+    setSelectedCourses(new Set());
+  };
+
+  const getStudentClassId = (student: any) => {
+    if (!student) return null;
+    const nivel = student.nivel?.toLowerCase();
+    const grado = student.grado;
+    
+    if (nivel === 'primaria') {
+      return `${grado}-pri`;
+    } else if (nivel === 'secundaria') {
+      return `${grado}-sec`;
+    }
+    return null;
+  };
 
   const availableCourses = useMemo(() => {
-    if (!selectedStudent || !selectedStudent.nivel || !selectedStudent.grado) return [];
-    return mockCourses.filter(course => 
-        course.level === selectedStudent.nivel && course.grade === selectedStudent.grado
+    if (!selectedStudent || loadingAllCourses) return [];
+    const enrolledIds = new Set(enrolledCourses.map(c => String(c.id)));
+    const studentClassId = getStudentClassId(selectedStudent);
+    
+    return allCourses.filter(c => 
+      !enrolledIds.has(String(c.id)) && 
+      String(c.id_clase) === String(studentClassId)
     );
-  }, [selectedStudent]);
-  
+  }, [selectedStudent, allCourses, enrolledCourses, loadingAllCourses]);
+
   const handleCourseToggle = (courseId: string) => {
     setSelectedCourses(prev => {
       const newSet = new Set(prev);
@@ -115,91 +128,94 @@ export default function EnrollmentPage() {
   const handleSaveEnrollment = async () => {
     if (!selectedStudent) return;
     setIsSaving(true);
-    
+    let anyAlreadyEnrolled = false;
+    let anySuccess = false;
     try {
-        // Simulate backend update
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        const enrolledCoursesDetails = mockCourses.filter(c => selectedCourses.has(c.id)).map(c => ({
-            id: c.id,
-            name: c.name,
-            progress: 0 // New courses start with 0 progress
-        }));
-
-        setStudents(prevStudents => {
-            return prevStudents.map(s => 
-                s.id === selectedStudent.id ? { ...s, courses: enrolledCoursesDetails } : s
-            );
-        });
-        
+      for (const courseId of selectedCourses) {
+        try {
+          await enrollStudent(courseId);
+          anySuccess = true;
+        } catch (err: any) {
+          const msg = typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : String(err);
+          if (msg.includes('ya está inscrito')) {
+            anyAlreadyEnrolled = true;
+          } else {
+            throw err;
+          }
+        }
+      }
+      if (anyAlreadyEnrolled && anySuccess) {
         toast({
-          title: "Matrícula Guardada",
-          description: `El estudiante ${selectedStudent.name} ha sido matriculado en ${selectedCourses.size} cursos.`,
-          variant: "success"
-        });
-        
-        setIsEnrolled(true);
-    } catch(error) {
-        toast({
-          title: "Error al Guardar",
-          description: `No se pudo guardar la matrícula. Por favor, inténtelo de nuevo.`,
+          title: "Algunos cursos ya estaban inscritos",
+          description: "El estudiante ya estaba inscrito en uno o más de los cursos seleccionados. Los demás se inscribieron correctamente.",
           variant: "destructive"
         });
+      } else if (anyAlreadyEnrolled) {
+        toast({
+          title: "Curso ya inscrito",
+          description: "El estudiante ya está inscrito en todos los cursos seleccionados.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Matrícula guardada",
+          description: `Estudiante ${selectedStudent.nombre} matriculado correctamente.`,
+          variant: "success"
+        });
+      }
+      setIsEnrolled(true);
+      await fetchEnrolledCourses();
+      setSelectedCourses(new Set());
+    } catch (error) {
+      toast({
+        title: "Error al guardar",
+        description: `No se pudo guardar la matrícula. Intente de nuevo.`,
+        variant: "destructive"
+      });
     } finally {
-        setIsSaving(false);
+      setIsSaving(false);
     }
   };
   
   const handlePrint = () => {
     if (!selectedStudent) return;
-    
     const doc = new jsPDF();
-    const enrolledCoursesDetails = availableCourses.filter(c => selectedCourses.has(c.id));
+    const studentClassId = getStudentClassId(selectedStudent);
+    const enrolledCoursesDetails = enrolledCourses.filter(
+      c => String(c.id_clase) === String(studentClassId)
+    );
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 15;
-    const gradeLevelDisplay = selectedStudent.nivel && selectedStudent.grado ? `${selectedStudent.grado}º de ${selectedStudent.nivel}` : 'Grado no especificado';
-
-    // Header
     doc.setFont("helvetica", "bold");
     doc.setFontSize(22);
-    doc.setTextColor(40, 52, 71); // dark blue-gray, similar to foreground
+    doc.setTextColor(40, 52, 71);
     doc.text("Sofía Educa", margin, 20);
-
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(100);
     doc.text("Sistema Integral de Aprendizaje", margin, 26);
-    
-    doc.setDrawColor(64, 181, 246); // primary color
+    doc.setDrawColor(64, 181, 246);
     doc.setLineWidth(1);
     doc.line(margin, 32, pageW - margin, 32);
-
-    // Document Title
     doc.setFont("helvetica", "bold");
     doc.setFontSize(16);
     doc.setTextColor(40, 52, 71);
     doc.text("Ficha de Matrícula", pageW / 2, 45, { align: 'center' });
-    
-    // Date
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(100);
     doc.text(`Fecha de Emisión: ${new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })}`, pageW - margin, 55, { align: 'right' });
-
-    // Student Info Section
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(40, 52, 71);
     doc.text("1. Datos del Estudiante", margin, 65);
-    
     const studentInfo = [
-      ["Nombre Completo:", selectedStudent.name],
+      ["Nombre Completo:", selectedStudent.nombre + ' ' + selectedStudent.apellido],
       ["ID de Estudiante:", selectedStudent.id],
-      ["Grado y Sección:", `${gradeLevelDisplay} - Sección ${selectedStudent.section}`],
-      ["Fecha de Nacimiento:", new Date(selectedStudent.dob || '').toLocaleDateString('es-ES')],
+      ["Grado y Sección:", `${selectedStudent.grado} - Sección ${selectedStudent.seccion}`],
+      ["Fecha de Nacimiento:", new Date(selectedStudent.fecha_nacimiento || '').toLocaleDateString('es-ES')],
     ];
-    
     doc.autoTable({
         startY: 70,
         body: studentInfo,
@@ -208,20 +224,15 @@ export default function EnrollmentPage() {
         columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50, textColor: [40, 52, 71] } },
         margin: { left: margin },
     });
-
     let lastY = doc.lastAutoTable.finalY;
-
-    // Guardian Info Section
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(40, 52, 71);
     doc.text("2. Datos del Apoderado", margin, lastY + 10);
-    
     const guardianInfo = [
-      ["Nombre del Apoderado:", selectedStudent.guardianName || 'N/A'],
-      ["Contacto del Apoderado:", selectedStudent.guardianContact || 'N/A'],
+      ["Nombre del Apoderado:", selectedStudent.nombre_tutor || 'N/A'],
+      ["Contacto del Apoderado:", selectedStudent.contacto_tutor || 'N/A'],
     ];
-
     doc.autoTable({
         startY: lastY + 15,
         body: guardianInfo,
@@ -230,56 +241,55 @@ export default function EnrollmentPage() {
         columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50, textColor: [40, 52, 71] } },
         margin: { left: margin },
     });
-    
     lastY = doc.lastAutoTable.finalY;
-
-    // Courses Section
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(40, 52, 71);
     doc.text("3. Cursos Matriculados", margin, lastY + 15);
-
-    doc.autoTable({
-        startY: lastY + 20,
-        head: [['#', 'Código', 'Nombre del Curso', 'Docente']],
-        body: enrolledCoursesDetails.map((course, index) => [
-            index + 1,
-            course.code,
-            course.name,
-            course.instructor
-        ]),
-        theme: 'striped',
-        headStyles: { 
-          fillColor: [45, 62, 80], // A darker blue-gray
-          textColor: [255, 255, 255], 
-          fontStyle: 'bold' 
-        },
-        alternateRowStyles: { fillColor: [240, 244, 248] }, // --background HSL
-        margin: { left: margin, right: margin }
-    });
-
-    lastY = doc.lastAutoTable.finalY;
-
-    // Signature Area
+    if (enrolledCoursesDetails.length > 0) {
+      doc.autoTable({
+          startY: lastY + 20,
+          head: [['#', 'Código', 'Nombre del Curso', 'Docente']],
+          body: enrolledCoursesDetails.map((course, index) => [
+              index + 1,
+              course.codigo || 'N/A',
+              course.nombre || 'N/A',
+              course.instructor || 'N/A'
+          ]),
+          theme: 'striped',
+          headStyles: { 
+            fillColor: [45, 62, 80],
+            textColor: [255, 255, 255], 
+            fontStyle: 'bold' 
+          },
+          alternateRowStyles: { fillColor: [240, 244, 248] },
+          margin: { left: margin, right: margin }
+      });
+    } else {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text("No hay cursos matriculados en este momento.", margin, lastY + 25);
+      lastY = lastY + 30;
+    }
+    if (enrolledCoursesDetails.length > 0) {
+      lastY = doc.lastAutoTable.finalY;
+    }
     const signatureY = lastY + 30 > pageH - 40 ? pageH - 50 : lastY + 30;
     doc.setLineWidth(0.5);
     doc.setDrawColor(150);
-    doc.line(margin + 10, signatureY, margin + 70, signatureY); // Apoderado
-    doc.line(pageW - margin - 70, signatureY, pageW - margin - 10, signatureY); // Admin
-    
+    doc.line(margin + 10, signatureY, margin + 70, signatureY);
+    doc.line(pageW - margin - 70, signatureY, pageW - margin - 10, signatureY);
     doc.setFontSize(9);
     doc.setTextColor(100);
     doc.text("Firma del Apoderado", margin + 40, signatureY + 5, { align: 'center' });
     doc.text("Firma de Administración", pageW - margin - 40, signatureY + 5, { align: 'center' });
-
-    // Footer
     doc.setLineWidth(0.2);
     doc.setDrawColor(200);
     doc.line(margin, pageH - 20, pageW - margin, pageH - 20);
     doc.setFontSize(8);
     doc.text(`Documento generado el ${new Date().toLocaleString('es-ES')}`, pageW/2, pageH - 15, { align: 'center' });
     doc.text("Sofía Educa - Compromiso con la Excelencia", pageW/2, pageH - 10, { align: 'center' });
-
     doc.save(`ficha_matricula_${selectedStudent.id}.pdf`);
   };
 
@@ -328,12 +338,12 @@ export default function EnrollmentPage() {
               {searchResults.map(student => (
                 <div key={student.id} onClick={() => handleSelectStudent(student)} className="flex items-center gap-3 p-3 hover:bg-muted cursor-pointer border-b last:border-b-0">
                   <Avatar>
-                    <AvatarImage src={student.avatarUrl} data-ai-hint="student avatar"/>
-                    <AvatarFallback>{student.name.slice(0,2)}</AvatarFallback>
+                    <AvatarImage src={student.url_avatar} data-ai-hint="student avatar"/>
+                    <AvatarFallback>{(student.nombre || '').slice(0,2)}</AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="font-medium">{student.name}</p>
-                    <p className="text-sm text-muted-foreground">{student.id} - {student.nivel} {student.grado}º</p>
+                    <p className="font-medium">{student.nombre + ' ' + student.apellido}</p>
+                    <p className="text-sm text-muted-foreground">{student.id} - {student.grado}</p>
                   </div>
                 </div>
               ))}
@@ -343,9 +353,9 @@ export default function EnrollmentPage() {
       ) : selectedStudent ? (
         <Card className="shadow-lg animate-fade-in">
           <CardHeader>
-            <CardTitle>Cursos para {selectedStudent.name}</CardTitle>
+            <CardTitle>Cursos para {selectedStudent.nombre + ' ' + selectedStudent.apellido}</CardTitle>
             <CardDescription>
-              Grado: <span className="font-semibold text-primary">{selectedStudent.grado}º de {selectedStudent.nivel}</span>. Seleccione los cursos en los que desea matricular al estudiante.
+              Grado: <span className="font-semibold text-primary">{selectedStudent.grado}</span>. Seleccione los cursos en los que desea matricular al estudiante.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -365,7 +375,7 @@ export default function EnrollmentPage() {
                       disabled={isSaving || isEnrolled}
                   />
                   <Label htmlFor={`course-${course.id}`} className="flex-1 cursor-pointer">
-                    <p className="font-medium text-foreground">{course.name} ({course.code})</p>
+                    <p className="font-medium text-foreground">{course.nombre} ({course.codigo})</p>
                     <p className="text-sm text-muted-foreground">Docente: {course.instructor}</p>
                   </Label>
                 </div>

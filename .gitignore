@@ -40,6 +40,9 @@ next-env.d.ts
 .genkit/*
 .env*
 .env.local
+.src/lib/schema.sql
+.db/*
+@/db
 
 # firebase
 firebase-debug.log

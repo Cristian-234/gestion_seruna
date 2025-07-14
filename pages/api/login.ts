@@ -12,6 +12,15 @@ interface Usuario {
   tema: 'claro' | 'oscuro';
 }
 
+interface Usuario {
+  id: number;
+  identificador: string;
+  correo: string;
+  contrasena: string;
+  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
+  tema: 'claro' | 'oscuro';
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método no permitido' });
@@ -19,13 +28,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const { correo, contrasena } = req.body;
 
+
   if (!correo || !contrasena) {
     return res.status(400).json({ error: 'Correo y contraseña son requeridos' });
   }
 
   try {
     const conn = await getConnection();
-    const [rows] = await conn.query('SELECT * FROM usuarios WHERE correo = ?', [correo]);
+    const [rows] = await conn.query(
+      'SELECT id, identificador, correo, contrasena, rol, tema FROM usuarios WHERE correo = ?',
+      [correo]
+    );
     conn.release();
 
     if (!Array.isArray(rows) || rows.length === 0) {
@@ -39,14 +52,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
 
-    // Excluir contraseña antes de enviar al frontend
-    const { contrasena: _, ...usuarioSinContrasena } = usuario;
 
-    res.status(200).json({
-      mensaje: 'Login exitoso',
-      usuario: usuarioSinContrasena
+    const { contrasena: _, ...usuarioSinPassword } = usuario;
+
+    res.status(200).json({ 
+      mensaje: 'Login exitoso', 
+      usuario: usuarioSinPassword,
+      rol: usuario.rol,
+      tema: usuario.tema
     });
-
   } catch (error) {
     console.error('Error interno del servidor:', error);
     return res.status(500).json({

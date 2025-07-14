@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const schoolName = initialConfig.name;
@@ -27,6 +28,9 @@ export default function LoginPage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    
+    if (isLoading) return;
+    
     setIsLoading(true);
 
     try {
@@ -43,11 +47,9 @@ export default function LoginPage() {
          throw new Error('Credenciales inválidas o error del servidor.');
       }
     } catch (error) {
-      toast({
-        title: "Error de autenticación",
-        description: error instanceof Error ? error.message : "Ocurrió un error inesperado.",
-        variant: "destructive",
-      });
+      console.error('Error durante el login:', error);
+      setNotification({ type: 'error', message: 'No se pudo conectar con el servidor.' });
+    } finally {
       setIsLoading(false);
     }
   };
@@ -115,8 +117,11 @@ export default function LoginPage() {
               </Link>
             </div>
 
-            <Button type="submit" className="w-full bg-foreground text-background hover:bg-foreground/90 h-11 text-base" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button 
+              type="submit" 
+              className="w-full bg-foreground text-background hover:bg-foreground/90 h-11 text-base"
+              disabled={isLoading}
+            >
               {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
             </Button>
           </form>
