@@ -1,4 +1,5 @@
 
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -57,23 +58,38 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET': {
-        const { q } = req.query;
-        let estudiantes;
+        const { q, nivel, grado, seccion } = req.query;
+        let query = `
+          SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
+          FROM estudiantes e
+          WHERE 1=1
+        `;
+        const params: (string | number)[] = [];
+
         if (q && typeof q === 'string') {
+          query += " AND (LOWER(e.nombre) LIKE ? OR LOWER(e.apellido) LIKE ? OR LOWER(e.id) LIKE ?)";
           const search = `%${q.toLowerCase()}%`;
-          [estudiantes] = await conn.query(`
-            SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
-            FROM estudiantes e
-            WHERE LOWER(e.nombre) LIKE ? OR LOWER(e.apellido) LIKE ? OR LOWER(e.id) LIKE ?
-            ORDER BY e.nombre, e.apellido
-          `, [search, search, search]);
-        } else {
-          [estudiantes] = await conn.query(`
-            SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
-            FROM estudiantes e
-            ORDER BY e.nombre, e.apellido
-          `);
+          params.push(search, search, search);
         }
+
+        if (nivel && typeof nivel === 'string') {
+          query += " AND e.nivel = ?";
+          params.push(nivel);
+        }
+
+        if (grado && typeof grado === 'string') {
+          query += " AND e.grado = ?";
+          params.push(parseInt(grado, 10));
+        }
+
+        if (seccion && typeof seccion === 'string') {
+          query += " AND e.seccion = ?";
+          params.push(seccion);
+        }
+
+        query += " ORDER BY e.nombre, e.apellido";
+        
+        const [estudiantes] = await conn.query(query, params);
         res.status(200).json(estudiantes);
         break;
       }

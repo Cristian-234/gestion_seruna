@@ -1,5 +1,6 @@
 
 
+
 import { useState, useCallback } from 'react';
 
 export interface Student {
@@ -60,15 +61,17 @@ export const useStudents = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchStudents = useCallback(async (searchTerm?: string) => {
+  const fetchStudents = useCallback(async (searchTerm?: string, nivel?: string, grado?: string, seccion?: string) => {
     setLoading(true);
     setError(null);
     try {
-      let url = '/api/estudiantes';
-      if (searchTerm) {
-        url += `?q=${encodeURIComponent(searchTerm)}`;
-      }
-      const response = await fetch(url);
+      const params = new URLSearchParams();
+      if (searchTerm) params.append('q', searchTerm);
+      if (nivel) params.append('nivel', nivel);
+      if (grado) params.append('grado', grado);
+      if (seccion) params.append('seccion', seccion);
+
+      const response = await fetch(`/api/estudiantes?${params.toString()}`);
       if (!response.ok) throw new Error('Error al obtener los estudiantes');
       const data = await response.json();
       setStudents(data);

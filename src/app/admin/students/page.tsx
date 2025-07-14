@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -149,38 +150,12 @@ const primaryGrades = [
 ];
 
 const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' },
-  { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' },
-  { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
+  { value: '1', label: '1º' },
+  { value: '2', label: '2º' },
+  { value: '3', label: '3º' },
+  { value: '4', label: '4º' },
+  { value: '5', label: '5º' },
 ];
-
-// Función para mapear grado a texto
-const gradoToTexto = (grado: number) => {
-  const nombres = [
-    'Primer Grado',
-    'Segundo Grado',
-    'Tercer Grado',
-    'Cuarto Grado',
-    'Quinto Grado',
-    'Sexto Grado'
-  ];
-  return nombres[grado];
-};
-
-// Función para mapear texto a número
-const textoToGrado = (texto: string) => {
-  const nombres = [
-    'Primer Grado',
-    'Segundo Grado',
-    'Tercer Grado',
-    'Cuarto Grado',
-    'Quinto Grado',
-    'Sexto Grado'
-  ];
-  return nombres.findIndex(n => n === texto);
-};
 
 
 export default function StudentsPage() {
@@ -222,15 +197,24 @@ export default function StudentsPage() {
   const [filterNivel, setFilterNivel] = useState("");
   const [filterGrado, setFilterGrado] = useState("");
   const [filterSeccion, setFilterSeccion] = useState("");
-  const [filterCurso, setFilterCurso] = useState("");
+
+  useEffect(() => {
+    fetchStudents(searchTerm, filterNivel || undefined, filterGrado || undefined, filterSeccion || undefined);
+  }, [filterNivel, filterGrado, filterSeccion]);
+
 
   // Función para limpiar filtros
   const handleClearFilters = () => {
     setFilterNivel("");
     setFilterGrado("");
     setFilterSeccion("");
-    setFilterCurso("");
+    setSearchTerm("");
+    fetchStudents();
   };
+  
+  const handleSearch = () => {
+    fetchStudents(searchTerm, filterNivel || undefined, filterGrado || undefined, filterSeccion || undefined);
+  }
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentFormSchema),
@@ -463,28 +447,6 @@ export default function StudentsPage() {
     }
   }
 
-  // Reemplaza el filtro de estudiantes por uno seguro:
-  const filteredStudents = useMemo(() => {
-    let filtered = students || [];
-    if (filterNivel && filterNivel !== "all") filtered = filtered.filter(s => s.nivel === filterNivel);
-    if (filterGrado && filterGrado !== "all") {
-      // El valor de filterGrado es tipo '1-pri' o '2-sec', pero en la BD es número y nivel
-      const [grado, tipo] = filterGrado.split("-");
-      filtered = filtered.filter(s => String(s.grado) === grado && (tipo === 'pri' ? s.nivel === 'Primaria' : s.nivel === 'Secundaria'));
-    }
-    if (filterSeccion && filterSeccion !== "all") filtered = filtered.filter(s => s.seccion === filterSeccion);
-    if (filterCurso && filterCurso !== "all") {
-      // Filtrar por curso: solo estudiantes que pertenezcan a la clase asociada al curso
-      const curso = courses.find(c => c.id === filterCurso);
-      if (curso && curso.id_clase) {
-        filtered = filtered.filter(s => s.id_clase === String(curso.id_clase));
-      } else {
-        filtered = [];
-      }
-    }
-    return filtered;
-  }, [students, filterNivel, filterGrado, filterSeccion, filterCurso, courses]);
-
   const filteredStudentsForComment = useMemo(() => {
     if (!selectedGradeComment || !selectedSectionComment) {
       return [];
@@ -595,15 +557,14 @@ export default function StudentsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                 <div className="grid gap-2">
                     <Label htmlFor="level">Nivel</Label>
-                    <Select value={filterNivel || 'all'} onValueChange={v => { setFilterNivel(v); setFilterGrado(''); }}>
+                    <Select value={filterNivel} onValueChange={setFilterNivel}>
                         <SelectTrigger id="level">
                             <SelectValue placeholder="Seleccionar Nivel" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">Todos</SelectItem>
                             <SelectItem value="Primaria">Primaria</SelectItem>
                             <SelectItem value="Secundaria">Secundaria</SelectItem>
                         </SelectContent>
@@ -611,47 +572,31 @@ export default function StudentsPage() {
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="grade">Grado</Label>
-                    <Select value={filterGrado || 'all'} onValueChange={setFilterGrado} disabled={!filterNivel || filterNivel === 'all'}>
+                    <Select value={filterGrado} onValueChange={setFilterGrado} disabled={!filterNivel}>
                         <SelectTrigger id="grade">
                             <SelectValue placeholder="Seleccione un nivel" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">Todos</SelectItem>
-                            {filterNivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                            {filterNivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                           {filterNivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                           {filterNivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="section">Sección</Label>
-                    <Select value={filterSeccion || 'all'} onValueChange={setFilterSeccion}>
+                    <Select value={filterSeccion} onValueChange={setFilterSeccion}>
                         <SelectTrigger id="section">
                             <SelectValue placeholder="Seleccionar Sección" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">Todas</SelectItem>
                             <SelectItem value="A">A</SelectItem>
                             <SelectItem value="B">B</SelectItem>
                             <SelectItem value="C">C</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="course">Curso</Label>
-                    <Select value={filterCurso || 'all'} onValueChange={setFilterCurso} disabled={coursesLoading || !courses.length}>
-                        <SelectTrigger id="course">
-                            <SelectValue placeholder={coursesLoading ? "Cargando..." : (!courses.length ? "Sin cursos" : "Seleccionar Curso")}/>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos</SelectItem>
-                            {courses.map(curso => (
-                                <SelectItem key={curso.id} value={curso.id}>{curso.nombre}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
                 <div className="flex items-center mt-4 lg:mt-0">
-                  <Button className="bg-green-500 hover:bg-green-600 text-white" onClick={handleClearFilters} type="button">
+                  <Button className="bg-green-500 hover:bg-green-600 text-white w-full" onClick={handleClearFilters} type="button">
                     <Filter className="mr-1 h-4 w-4" /> Limpiar filtro
                   </Button>
                 </div>
@@ -664,7 +609,7 @@ export default function StudentsPage() {
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <ListOrdered className="h-5 w-5 text-muted-foreground" />
-                    <CardTitle className="text-lg">Lista de estudiantes ({filteredStudents.length})</CardTitle>
+                    <CardTitle className="text-lg">Lista de estudiantes ({students.length})</CardTitle>
                   </div>
                  <div className="flex w-full sm:w-auto items-center gap-2">
                     <Input
@@ -673,8 +618,8 @@ export default function StudentsPage() {
                       value={searchTerm}
                       onChange={e => setSearchTerm(e.target.value)}
                     />
-                    <Button onClick={() => setSearchTerm(searchTerm)}>
-                        <SearchIcon className="h-4 w-4" />
+                    <Button onClick={handleSearch} disabled={loading}>
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin"/> : <SearchIcon className="h-4 w-4" />}
                     </Button>
                  </div>
               </div>
@@ -692,46 +637,47 @@ export default function StudentsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredStudents.filter(student => {
-                    const nombre = student?.primer_nombre || '';
-                    const apellido = student?.apellido || '';
-                    return `${nombre} ${apellido}`.toLowerCase().includes((searchTerm || '').toLowerCase()) || student.id.toLowerCase().includes((searchTerm || '').toLowerCase());
-                  }).map((student, index) => (
-                    <TableRow key={student.id} className="hover:bg-muted/50 transition-colors">
-                      <TableCell className="font-medium">{index + 1}.</TableCell>
-                      <TableCell className="text-muted-foreground">{student.id}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-9 w-9">
-                            <AvatarImage src={student.url_avatar || "https://placehold.co/40x40.png"} alt={`${student.primer_nombre} ${student.apellido}`} data-ai-hint="student avatar" />
-                            <AvatarFallback>{student.primer_nombre.substring(0, 1)}{student.apellido.substring(0, 1)}</AvatarFallback>
-                          </Avatar>
-                           <span className="font-medium text-foreground">{`${student.primer_nombre} ${student.apellido}`}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {student.clase_display || `${student.grado}° de ${student.nivel}`}
-                      </TableCell>
-                      <TableCell>{student.seccion || '-'}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        <Button size="sm" className="bg-green-500 hover:bg-green-600 text-white" onClick={() => handleOpenEditModal(student)}>
-                          <Edit className="mr-1 h-3 w-3" /> Editar
-                        </Button>
-                        <Button variant="destructive" size="sm" onClick={() => openDeleteAlert(student)}>
-                          <Trash2 className="mr-1 h-3 w-3" /> Borrar
-                        </Button>
+                  {loading ? (
+                    <TableRow><TableCell colSpan={6} className="text-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto"/></TableCell></TableRow>
+                  ) : students.length > 0 ? (
+                    students.map((student, index) => (
+                      <TableRow key={student.id} className="hover:bg-muted/50 transition-colors">
+                        <TableCell className="font-medium">{index + 1}.</TableCell>
+                        <TableCell className="text-muted-foreground">{student.id}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-9 w-9">
+                              <AvatarImage src={student.url_avatar || "https://placehold.co/40x40.png"} alt={`${student.primer_nombre} ${student.apellido}`} data-ai-hint="student avatar" />
+                              <AvatarFallback>{student.primer_nombre.substring(0, 1)}{student.apellido.substring(0, 1)}</AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium text-foreground">{`${student.primer_nombre} ${student.apellido}`}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {student.clase_display || `${student.grado}° de ${student.nivel}`}
+                        </TableCell>
+                        <TableCell>{student.seccion || '-'}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button size="sm" className="bg-green-500 hover:bg-green-600 text-white" onClick={() => handleOpenEditModal(student)}>
+                            <Edit className="mr-1 h-3 w-3" /> Editar
+                          </Button>
+                          <Button variant="destructive" size="sm" onClick={() => openDeleteAlert(student)}>
+                            <Trash2 className="mr-1 h-3 w-3" /> Borrar
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No se encontraron estudiantes.
                       </TableCell>
                     </TableRow>
-                  ))}
+                  )}
                 </TableBody>
               </Table>
-              {filteredStudents.length === 0 && (
-                <p className="p-6 text-center text-muted-foreground">
-                  No se encontraron estudiantes.
-                </p>
-              )}
             </CardContent>
-             {filteredStudents.length > 0 && (
+             {students.length > 5 && (
                 <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
                     <Button variant="outline" size="sm">anterior</Button>
                     <Button variant="outline" size="sm" className="bg-primary/10 text-primary border-primary">1</Button>
