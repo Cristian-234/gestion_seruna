@@ -136,7 +136,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           estudianteData.grado
         ]);
 
-        let defaultPassword = '123456';
+        let defaultPassword = estudianteData.telefono || '123456';
         if (estudianteData.fecha_nacimiento) {
           try {
             const [anio, mes, dia] = estudianteData.fecha_nacimiento.split('-');

@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PageTitle } from '@/components/common/PageTitle';
-import type { Student } from '@/hooks/useStudents';
+import type { Student, CreateStudentData } from '@/hooks/useStudents';
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -401,66 +401,39 @@ export default function StudentsPage() {
   async function onSubmit(data: StudentFormValues) {
     setIsSaving(true);
     try {
-      if (modalMode === 'add') {
-        const studentData = {
-          nombre: `${data.primer_nombre} ${data.apellido}`,
-          primer_nombre: data.primer_nombre,
-          apellido: data.apellido,
-          url_avatar: photoPreview || "https://placehold.co/100x100.png",
-          correo: data.correo,
-          telefono: data.telefono,
-          fecha_matricula: data.fecha_matricula,
-          direccion: data.direccion,
-          id_clase: data.id_clase,
-          nombre_tutor: data.nombre_tutor,
-          contacto_tutor: data.contacto_tutor,
-          fecha_nacimiento: data.fecha_nacimiento,
-          genero: data.genero as any,
-          seccion: data.seccion,
-          departamento: data.departamento,
-          ciudad: data.ciudad,
-          correo_tutor: data.correo_tutor,
-          direccion_tutor: data.direccion_tutor,
-          fecha_nacimiento_tutor: data.fecha_nacimiento_tutor,
-          nivel: data.nivel,
-          grado: Number(data.grado),
-        };
+      const studentData: CreateStudentData = {
+        nombre: `${data.primer_nombre} ${data.apellido}`,
+        primer_nombre: data.primer_nombre,
+        apellido: data.apellido,
+        url_avatar: photoPreview || "https://placehold.co/100x100.png",
+        correo: data.correo,
+        telefono: data.telefono,
+        fecha_matricula: data.fecha_matricula,
+        direccion: data.direccion,
+        id_clase: data.id_clase,
+        nombre_tutor: data.nombre_tutor,
+        contacto_tutor: data.contacto_tutor,
+        fecha_nacimiento: data.fecha_nacimiento,
+        genero: data.genero as any,
+        seccion: data.seccion,
+        departamento: data.departamento,
+        ciudad: data.ciudad,
+        correo_tutor: data.correo_tutor,
+        direccion_tutor: data.direccion_tutor,
+        fecha_nacimiento_tutor: data.fecha_nacimiento_tutor,
+        nivel: data.nivel,
+        grado: Number(data.grado),
+      };
 
+      if (modalMode === 'add') {
         await createStudent(studentData);
-        
         toast({
           title: "Estudiante Agregado",
           description: `El estudiante ${data.primer_nombre} ${data.apellido} ha sido registrado exitosamente.`,
           variant: "success",
         });
       } else if (currentStudentId) {
-        // Actualizar estudiante existente
-        const updateData = {
-          nombre: `${data.primer_nombre} ${data.apellido}`,
-          primer_nombre: data.primer_nombre,
-          apellido: data.apellido,
-          url_avatar: photoPreview,
-          correo: data.correo,
-          telefono: data.telefono,
-          fecha_matricula: data.fecha_matricula,
-          direccion: data.direccion,
-          id_clase: data.id_clase,
-          nombre_tutor: data.nombre_tutor,
-          contacto_tutor: data.contacto_tutor,
-          fecha_nacimiento: data.fecha_nacimiento,
-          genero: data.genero as any,
-          seccion: data.seccion,
-          departamento: data.departamento,
-          ciudad: data.ciudad,
-          correo_tutor: data.correo_tutor,
-          direccion_tutor: data.direccion_tutor,
-          fecha_nacimiento_tutor: data.fecha_nacimiento_tutor,
-          nivel: data.nivel,
-          grado: Number(data.grado),
-        };
-
-        await updateStudent(currentStudentId, updateData);
-        
+        await updateStudent(currentStudentId, studentData);
         toast({
           title: "Estudiante Actualizado",
           description: `Los datos de ${data.primer_nombre} ${data.apellido} han sido actualizados.`,
