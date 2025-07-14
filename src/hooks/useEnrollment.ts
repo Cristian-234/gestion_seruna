@@ -1,4 +1,5 @@
-import { useState } from 'react';
+
+import { useState, useCallback } from 'react';
 
 export interface Enrollment {
   id: number;
@@ -15,7 +16,8 @@ export const useEnrollment = (studentId: string) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchEnrollments = async () => {
+  const fetchEnrollments = useCallback(async () => {
+    if (!studentId) return;
     setLoading(true);
     setError(null);
     try {
@@ -28,9 +30,14 @@ export const useEnrollment = (studentId: string) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [studentId]);
 
   const enrollStudent = async (id_curso: string) => {
+    if (!studentId) {
+        const err = new Error('Student ID is required to enroll.');
+        setError(err.message);
+        throw err;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -54,4 +61,4 @@ export const useEnrollment = (studentId: string) => {
   };
 
   return { enrollments, loading, error, fetchEnrollments, enrollStudent };
-}; 
+};
