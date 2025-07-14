@@ -2,13 +2,61 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Users,
+  Filter,
+  UserPlus,
+  UserMinus,
+  Search as SearchIcon,
+  Edit,
+  Trash2,
+  FileText,
+  ListOrdered,
+  MessageSquare,
+  Send,
+  Camera,
+  ChevronRight,
+  Loader2,
+  User,
+  BookOpenText,
+  PlusCircle,
+  Clock,
+  Trash
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter
+} from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PageTitle } from "@/components/common/PageTitle";
-import { BookOpenText, PlusCircle, Search as SearchIcon, Edit, Trash2, Loader2, Clock, Trash } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import type { Course, CreateCourseData } from '@/hooks/useCourses';
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -18,25 +66,33 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
+import { useCourses } from "@/hooks/useCourses";
 import { useTeachers } from '@/hooks/useTeachers';
-import Link from 'next/link';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
 
-type ScheduleEntry = {
-  day: string;
-  startTime: string;
-  endTime: string;
-};
 
 const primaryGrades = Array.from({ length: 6 }, (_, i) => String(i + 1));
 const secondaryGrades = Array.from({ length: 5 }, (_, i) => String(i + 1));
@@ -60,12 +116,19 @@ export default function CoursesPage() {
   const [courseDepartment, setCourseDepartment] = useState("");
   const [courseLevel, setCourseLevel] = useState<'Primaria' | 'Secundaria' | ''>('');
   const [courseGrade, setCourseGrade] = useState('');
+  const [courseSection, setCourseSection] = useState('');
   const [courseSyllabusUrl, setCourseSyllabusUrl] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { toast } = useToast();
   
+  type ScheduleEntry = {
+    day: string;
+    startTime: string;
+    endTime: string;
+  };
+
   const searchFilteredCourses = useMemo(() => {
     return courses.filter(course =>
       (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -94,6 +157,7 @@ export default function CoursesPage() {
     setCourseDepartment('');
     setCourseLevel('');
     setCourseGrade('');
+    setCourseSection('');
     setCourseSyllabusUrl('');
   };
 
@@ -110,6 +174,7 @@ export default function CoursesPage() {
       setCourseDepartment(course.departamento || 'none');
       setCourseLevel(course.nivel || '');
       setCourseGrade(course.grado?.toString() || '');
+      setCourseSection(course.seccion || '');
       setCourseSyllabusUrl(course.url_plan_estudios || '');
       try {
         if(course.horario) {
@@ -184,6 +249,7 @@ export default function CoursesPage() {
         url_plan_estudios: courseSyllabusUrl || undefined,
         nivel: courseLevel as 'Primaria' | 'Secundaria',
         grado: parseInt(courseGrade),
+        seccion: courseSection
       };
 
       if (modalMode === 'add') {
@@ -448,7 +514,7 @@ export default function CoursesPage() {
                 <Button type="button" variant="outline" onClick={handleAddScheduleEntry}>Agregar Horario</Button>
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="courseLevel">Nivel *</Label>
                   <Select value={courseLevel} onValueChange={(value) => {
@@ -469,6 +535,17 @@ export default function CoursesPage() {
                     <SelectContent>
                       {courseLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g} value={g}>{g}º</SelectItem>)}
                       {courseLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g} value={g}>{g}º</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="courseSection">Sección *</Label>
+                  <Select value={courseSection} onValueChange={setCourseSection} required>
+                    <SelectTrigger><SelectValue placeholder="Sección"/></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="A">A</SelectItem>
+                      <SelectItem value="B">B</SelectItem>
+                      <SelectItem value="C">C</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

@@ -16,7 +16,8 @@ export interface Course {
   url_plan_estudios: string | null;
   nivel: 'Primaria' | 'Secundaria' | null;
   grado: number | null;
-  id_clase: string | null;
+  seccion: string | null; // Added section
+  id_clase?: string | null; // This can be deprecated if nivel/grado/seccion are used
   progreso?: number;
 }
 
@@ -34,6 +35,7 @@ export interface CreateCourseData {
   url_plan_estudios?: string;
   nivel: 'Primaria' | 'Secundaria';
   grado: number;
+  seccion: string;
 }
 
 export interface UpdateCourseData extends Partial<CreateCourseData> {}
