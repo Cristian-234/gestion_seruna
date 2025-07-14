@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -53,7 +54,7 @@ import { useCoursesList } from '@/hooks/useCourses';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
 const noticeFormSchema = z.object({
   title: z.string().min(3, { message: "El título es obligatorio." }),
@@ -574,7 +575,7 @@ export default function NewsPage() {
                             {/* Items omitted for brevity, logic remains the same */}
                           </RadioGroup>
                         </FormControl>
-                        <FormMessage />
+                         <FormMessage />
                       </FormItem>
                     )}
                   />
