@@ -1,3 +1,4 @@
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -25,20 +26,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!Array.isArray(existing) || existing.length === 0) {
           return res.status(404).json({ error: 'Curso no encontrado' });
         }
-
-        // Asignar nivel y grado basado en id_clase si existe
-        if (updateData.id_clase) {
-            if (updateData.id_clase.includes('pri')) {
-                updateData.nivel = 'Primaria';
-            } else if (updateData.id_clase.includes('sec')) {
-                updateData.nivel = 'Secundaria';
-            }
-            const gradoMatch = updateData.id_clase.match(/(\d+)/);
-            if (gradoMatch) {
-                updateData.grado = parseInt(gradoMatch[1], 10);
-            }
-        }
-
 
         const updateFields = Object.keys(updateData)
           .filter(key => updateData[key] !== undefined)

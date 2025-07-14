@@ -24,7 +24,7 @@ export interface CreateCourseData {
   codigo: string;
   nombre: string;
   descripcion?: string;
-  horario?: string; // Will be a JSON string
+  horario?: string;
   instructor?: string;
   id_instructor?: string;
   avatar_instructor?: string;
@@ -32,7 +32,8 @@ export interface CreateCourseData {
   capacidad: number;
   departamento?: string;
   url_plan_estudios?: string;
-  id_clase?: string;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
 }
 
 export interface UpdateCourseData extends Partial<CreateCourseData> {}

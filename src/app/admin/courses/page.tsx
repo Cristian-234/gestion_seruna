@@ -38,6 +38,9 @@ type ScheduleEntry = {
   endTime: string;
 };
 
+const primaryGrades = Array.from({ length: 6 }, (_, i) => String(i + 1));
+const secondaryGrades = Array.from({ length: 5 }, (_, i) => String(i + 1));
+
 export default function CoursesPage() {
   const { courses, loading, error, fetchCourses, createCourse, updateCourse, deleteCourse } = useCourses();
   const { teachers } = useTeachers();
@@ -55,7 +58,8 @@ export default function CoursesPage() {
   const [courseInstructorId, setCourseInstructorId] = useState("");
   const [courseCapacity, setCourseCapacity] = useState(30);
   const [courseDepartment, setCourseDepartment] = useState("");
-  const [courseClassId, setCourseClassId] = useState("");
+  const [courseLevel, setCourseLevel] = useState<'Primaria' | 'Secundaria' | ''>('');
+  const [courseGrade, setCourseGrade] = useState('');
   const [courseSyllabusUrl, setCourseSyllabusUrl] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
@@ -88,7 +92,8 @@ export default function CoursesPage() {
     setCourseInstructorId('');
     setCourseCapacity(30);
     setCourseDepartment('');
-    setCourseClassId('');
+    setCourseLevel('');
+    setCourseGrade('');
     setCourseSyllabusUrl('');
   };
 
@@ -103,7 +108,8 @@ export default function CoursesPage() {
       setCourseInstructorId(course.id_instructor || 'none');
       setCourseCapacity(course.capacidad);
       setCourseDepartment(course.departamento || 'none');
-      setCourseClassId(course.id_clase || '');
+      setCourseLevel(course.nivel || '');
+      setCourseGrade(course.grado?.toString() || '');
       setCourseSyllabusUrl(course.url_plan_estudios || '');
       try {
         if(course.horario) {
@@ -152,10 +158,10 @@ export default function CoursesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!courseCode.trim() || !courseName.trim() || courseCapacity <= 0) {
+    if (!courseCode.trim() || !courseName.trim() || courseCapacity <= 0 || !courseLevel || !courseGrade) {
       toast({
         title: "Campos incompletos",
-        description: "Por favor, complete todos los campos obligatorios.",
+        description: "Código, nombre, capacidad, nivel y grado son obligatorios.",
         variant: "destructive",
       });
       return;
@@ -176,7 +182,8 @@ export default function CoursesPage() {
         capacidad: courseCapacity,
         departamento: courseDepartment === 'none' ? undefined : courseDepartment || undefined,
         url_plan_estudios: courseSyllabusUrl || undefined,
-        id_clase: courseClassId || undefined,
+        nivel: courseLevel as 'Primaria' | 'Secundaria',
+        grado: parseInt(courseGrade),
       };
 
       if (modalMode === 'add') {
@@ -440,6 +447,32 @@ export default function CoursesPage() {
                 ))}
                 <Button type="button" variant="outline" onClick={handleAddScheduleEntry}>Agregar Horario</Button>
             </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="courseLevel">Nivel *</Label>
+                  <Select value={courseLevel} onValueChange={(value) => {
+                    setCourseLevel(value as 'Primaria' | 'Secundaria');
+                    setCourseGrade(''); // Reset grade on level change
+                  }} required>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar Nivel"/></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Primaria">Primaria</SelectItem>
+                      <SelectItem value="Secundaria">Secundaria</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="courseGrade">Grado *</Label>
+                  <Select value={courseGrade} onValueChange={setCourseGrade} disabled={!courseLevel} required>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar Grado"/></SelectTrigger>
+                    <SelectContent>
+                      {courseLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g} value={g}>{g}º</SelectItem>)}
+                      {courseLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g} value={g}>{g}º</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+            </div>
 
             <div>
               <Label htmlFor="courseCapacity">Capacidad *</Label>
@@ -493,16 +526,6 @@ export default function CoursesPage() {
                 </Select>
               </div>
             </div>
-
-             <div>
-                <Label htmlFor="courseClassId">Nivel/Clase</Label>
-                <Input 
-                  id="courseClassId"
-                  value={courseClassId} 
-                  onChange={e => setCourseClassId(e.target.value)} 
-                  placeholder="Ej: 5-sec, 1-pri"
-                />
-              </div>
 
             <div>
               <Label htmlFor="courseSyllabusUrl">URL del Plan de Estudios</Label>
