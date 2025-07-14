@@ -28,8 +28,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     res.status(405).json({ error: 'Método no permitido' });
   } catch (error) {
-    res.status(500).json({ error: 'Error interno del servidor' });
+    console.error('Error en API de comentarios de estudiantes:', error);
+    res.status(500).json({ error: 'Error interno del servidor', detalle: (error as Error).message });
   } finally {
     conn.release();
   }
-} 
+}

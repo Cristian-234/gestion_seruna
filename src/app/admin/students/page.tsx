@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -83,13 +83,13 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useStudents } from "@/hooks/useStudents";
 import { useClasses } from "@/hooks/useClasses";
+import { useRetroalimentacion } from '@/hooks/useRetroalimentacion';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { useCourses } from "@/hooks/useCourses";
-import axios from 'axios';
 
 
 const studentFormSchema = z.object({
@@ -162,6 +162,15 @@ export default function StudentsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { students, loading, error, fetchStudents, createStudent, updateStudent, deleteStudent } = useStudents();
+  const {
+    comentarios,
+    estudiantes: estudiantesFiltrados,
+    loading: retroalimentacionLoading,
+    obtenerComentariosEstudiante,
+    obtenerEstudiantesFiltrados,
+    enviarComentario,
+  } = useRetroalimentacion();
+  
   const { classes, loading: classesLoading } = useClasses();
   const { courses, loading: coursesLoading } = useCourses();
   const [searchTerm, setSearchTerm] = useState('');
@@ -190,10 +199,8 @@ export default function StudentsPage() {
   const [selectedGradeComment, setSelectedGradeComment] = useState('');
   const [selectedSectionComment, setSelectedSectionComment] = useState('');
   const [selectedStudentIdComment, setSelectedStudentIdComment] = useState('');
-  const [comentarios, setComentarios] = useState<any[]>([]);
   const [comentarioNuevo, setComentarioNuevo] = useState('');
-  const [comentariosLoading, setComentariosLoading] = useState(false);
-
+  
   const [filterNivel, setFilterNivel] = useState("");
   const [filterGrado, setFilterGrado] = useState("");
   const [filterSeccion, setFilterSeccion] = useState("");
@@ -447,51 +454,46 @@ export default function StudentsPage() {
     }
   }
 
-  const filteredStudentsForComment = useMemo(() => {
-    if (!selectedGradeComment || !selectedSectionComment) {
-      return [];
+  // Effect for Comment Tab filters
+  useEffect(() => {
+    if (selectedLevelComment && selectedGradeComment && selectedSectionComment) {
+      obtenerEstudiantesFiltrados({
+        nivel: selectedLevelComment,
+        grado: Number(selectedGradeComment),
+        seccion: selectedSectionComment
+      });
+    } else {
+      // Clear students if filters are incomplete
     }
-    const gradoNumber = selectedGradeComment.split('-')[0];
-    return students.filter(student => 
-      student.nivel === selectedLevelComment &&
-      String(student.grado) === gradoNumber &&
-      student.seccion === selectedSectionComment
-    );
-  }, [students, selectedLevelComment, selectedGradeComment, selectedSectionComment]);
+  }, [selectedLevelComment, selectedGradeComment, selectedSectionComment, obtenerEstudiantesFiltrados]);
 
-  const selectedStudentForComment = useMemo(() => {
-    return students.find(s => s.id === selectedStudentIdComment);
-  }, [students, selectedStudentIdComment]);
-
-  // Fetch comentarios cuando cambia el alumno seleccionado en la pestaña Comentario
+  // Effect to fetch comments when a student is selected in the comment tab
   useEffect(() => {
     if (selectedStudentIdComment) {
-      setComentariosLoading(true);
-      axios.get(`/api/estudiantes/comentarios-estudiantes?id_estudiante=${selectedStudentIdComment}`)
-        .then(res => setComentarios(res.data))
-        .catch(() => setComentarios([]))
-        .finally(() => setComentariosLoading(false));
-    } else {
-      setComentarios([]);
+      obtenerComentariosEstudiante(selectedStudentIdComment);
     }
-  }, [selectedStudentIdComment]);
+  }, [selectedStudentIdComment, obtenerComentariosEstudiante]);
+  
+  const selectedStudentForComment = useMemo(() => {
+    return estudiantesFiltrados.find(s => s.id === selectedStudentIdComment);
+  }, [estudiantesFiltrados, selectedStudentIdComment]);
 
-  // Handler para enviar comentario
   const handleEnviarComentario = async () => {
     if (!comentarioNuevo.trim() || !selectedStudentIdComment) return;
-    await axios.post('/api/estudiantes/comentarios-estudiantes', {
-      id_estudiante: selectedStudentIdComment,
-      autor: 'admin@sofiaeduca.com',
-      comentario: comentarioNuevo.trim(),
-    });
-    setComentarioNuevo('');
-    // Refrescar comentarios
-    setComentariosLoading(true);
-    axios.get(`/api/estudiantes/comentarios-estudiantes?id_estudiante=${selectedStudentIdComment}`)
-      .then(res => setComentarios(res.data))
-      .catch(() => setComentarios([]))
-      .finally(() => setComentariosLoading(false));
+    try {
+      await enviarComentario({
+        id_estudiante: selectedStudentIdComment,
+        autor: 'Administración', // o el nombre del admin logueado
+        comentario: comentarioNuevo.trim(),
+      });
+      setComentarioNuevo('');
+      // Refrescar comentarios
+      await obtenerComentariosEstudiante(selectedStudentIdComment);
+    } catch (error) {
+      // toast is already handled in the hook
+    }
   };
+
 
   return (
     <>
@@ -749,10 +751,10 @@ export default function StudentsPage() {
                   <Label htmlFor="comment-student">Alumno</Label>
                   <Select value={selectedStudentIdComment} onValueChange={setSelectedStudentIdComment} disabled={!selectedGradeComment || !selectedSectionComment}>
                     <SelectTrigger id="comment-student">
-                      <SelectValue placeholder={!selectedGradeComment || !selectedSectionComment ? "Seleccione grado y sección" : "Seleccionar Alumno"} />
+                      <SelectValue placeholder={!selectedGradeComment || !selectedSectionComment ? "Filtros requeridos" : "Seleccionar Alumno"} />
                     </SelectTrigger>
                     <SelectContent>
-                      {filteredStudentsForComment.map(student => (
+                      {estudiantesFiltrados.map(student => (
                         <SelectItem key={`comment-stud-${student.id}`} value={student.id}>{student.primer_nombre} {student.apellido}</SelectItem>
                       ))}
                     </SelectContent>
@@ -778,7 +780,6 @@ export default function StudentsPage() {
                             <div className="text-left text-sm text-muted-foreground mt-4 space-y-2 w-full bg-muted/30 p-4 rounded-lg">
                                 <p><span className="font-medium text-foreground/80">Identificación:</span> {selectedStudentForComment.id}</p>
                                 <p><span className="font-medium text-foreground/80">Teléfono:</span> {selectedStudentForComment.telefono}</p>
-                                <p><span className="font-medium text-foreground/80">Fecha de nacimiento:</span> {selectedStudentForComment.fecha_nacimiento ? new Date(selectedStudentForComment.fecha_nacimiento).toLocaleDateString('es-ES') : ''}</p>
                             </div>
                         </>
                     ) : (
@@ -795,13 +796,13 @@ export default function StudentsPage() {
                 <CardHeader>
                     <CardTitle>Comentarios</CardTitle>
                 </CardHeader>
-                <CardContent className="flex-grow flex flex-col gap-2 bg-muted/50 rounded-md min-h-[200px]">
-                    {comentariosLoading ? (
-                      <p className="text-muted-foreground">Cargando comentarios...</p>
+                <CardContent className="flex-grow flex flex-col gap-2 bg-muted/50 rounded-md min-h-[200px] p-4">
+                    {retroalimentacionLoading ? (
+                      <div className="m-auto"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
                     ) : comentarios.length === 0 ? (
-                      <p className="text-muted-foreground">Sin comentarios</p>
+                      <p className="m-auto text-muted-foreground">Sin comentarios para este estudiante.</p>
                     ) : (
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-2 overflow-y-auto">
                         {comentarios.map(c => (
                           <div key={c.id} className="bg-background rounded-md p-3 border border-border">
                             <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
@@ -823,9 +824,9 @@ export default function StudentsPage() {
                         rows={1}
                         value={comentarioNuevo}
                         onChange={e => setComentarioNuevo(e.target.value)}
-                        disabled={!selectedStudentIdComment || comentariosLoading}
+                        disabled={!selectedStudentIdComment || retroalimentacionLoading}
                       />
-                      <Button size="icon" className="h-8 w-8" onClick={handleEnviarComentario} disabled={!comentarioNuevo.trim() || !selectedStudentIdComment || comentariosLoading}>
+                      <Button size="icon" className="h-8 w-8" onClick={handleEnviarComentario} disabled={!comentarioNuevo.trim() || !selectedStudentIdComment || retroalimentacionLoading}>
                         <Send className="h-4 w-4" />
                         <span className="sr-only">Enviar comentario</span>
                       </Button>

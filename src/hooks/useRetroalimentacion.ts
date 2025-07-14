@@ -35,42 +35,20 @@ interface EnviarComentarioData {
 export const useRetroalimentacion = () => {
   const [comentarios, setComentarios] = useState<Comentario[]>([]);
   const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const obtenerComentarios = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await fetch('/api/retroalimentacion');
-      if (!response.ok) {
-        throw new Error('Error al obtener comentarios');
-      }
-      const data = await response.json();
-      setComentarios(data);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
-      toast({
-        title: 'Error',
-        description: 'No se pudieron cargar los comentarios',
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
   const obtenerComentariosEstudiante = useCallback(async (idEstudiante: string) => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      const response = await fetch(`/api/retroalimentacion/estudiante/${idEstudiante}`);
+      const response = await fetch(`/api/estudiantes/comentarios-estudiantes?id_estudiante=${idEstudiante}`);
       if (!response.ok) {
         throw new Error('Error al obtener comentarios del estudiante');
       }
       const data = await response.json();
       setComentarios(data);
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
       toast({
@@ -84,8 +62,9 @@ export const useRetroalimentacion = () => {
   }, [toast]);
 
   const obtenerEstudiantesFiltrados = useCallback(async (filtros: { nivel?: string; grado?: number; seccion?: string }) => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
       const params = new URLSearchParams();
       if (filtros.nivel) params.append('nivel', filtros.nivel);
       if (filtros.grado) params.append('grado', filtros.grado.toString());
@@ -97,7 +76,6 @@ export const useRetroalimentacion = () => {
       }
       const data = await response.json();
       setEstudiantes(data);
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error desconocido');
       toast({
@@ -112,7 +90,7 @@ export const useRetroalimentacion = () => {
 
   const enviarComentario = useCallback(async (datos: EnviarComentarioData) => {
     try {
-      const response = await fetch('/api/retroalimentacion', {
+      const response = await fetch('/api/estudiantes/comentarios-estudiantes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -121,10 +99,11 @@ export const useRetroalimentacion = () => {
       });
 
       if (!response.ok) {
-        throw new Error('Error al enviar comentario');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Error al enviar comentario');
       }
 
-      await obtenerComentarios();
+      await obtenerComentariosEstudiante(datos.id_estudiante);
       
       toast({
         title: 'Éxito',
@@ -139,20 +118,15 @@ export const useRetroalimentacion = () => {
       });
       throw err;
     }
-  }, [obtenerComentarios, toast]);
-
-  useEffect(() => {
-    obtenerComentarios();
-  }, [obtenerComentarios]);
+  }, [obtenerComentariosEstudiante, toast]);
 
   return {
     comentarios,
     estudiantes,
     loading,
     error,
-    obtenerComentarios,
     obtenerComentariosEstudiante,
     obtenerEstudiantesFiltrados,
     enviarComentario,
   };
-}; 
+};
