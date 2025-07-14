@@ -14,8 +14,8 @@ export interface Course {
   capacidad: number;
   departamento: string | null;
   url_plan_estudios: string | null;
-  nivel: 'Primaria' | 'Secundaria';
-  grado: number;
+  nivel: 'Primaria' | 'Secundaria' | null;
+  grado: number | null;
   id_clase: string | null;
   progreso?: number;
 }
@@ -24,7 +24,7 @@ export interface CreateCourseData {
   codigo: string;
   nombre: string;
   descripcion?: string;
-  horario?: string;
+  horario?: string; // Will be a JSON string
   instructor?: string;
   id_instructor?: string;
   avatar_instructor?: string;

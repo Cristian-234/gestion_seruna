@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useEffect, useState } from "react";
+import { useState, useMemo } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
-import { BookOpenText, PlusCircle, Search as SearchIcon, Edit, Trash2, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { BookOpenText, PlusCircle, Search as SearchIcon, Edit, Trash2, Loader2, Clock } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -27,9 +27,16 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { useCoursesList, useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
+import { useCourses, type Course, type CreateCourseData } from '@/hooks/useCourses';
 import { useTeachers } from '@/hooks/useTeachers';
 import Link from 'next/link';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+
+type ScheduleEntry = {
+  day: string;
+  startTime: string;
+  endTime: string;
+};
 
 export default function CoursesPage() {
   const { courses, loading, error, fetchCourses } = useCoursesList();
@@ -45,8 +52,7 @@ export default function CoursesPage() {
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
   const [courseDescription, setCourseDescription] = useState("");
-  const [courseSchedule, setCourseSchedule] = useState("");
-  const [courseInstructor, setCourseInstructor] = useState("");
+  const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
   const [courseInstructorId, setCourseInstructorId] = useState("");
   const [courseCapacity, setCourseCapacity] = useState(30);
   const [courseDepartment, setCourseDepartment] = useState("");
@@ -56,36 +62,79 @@ export default function CoursesPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { toast } = useToast();
+  
+  const [activeTab, setActiveTab] = useState('todos');
+
+  const filteredCourses = useMemo(() => {
+    let filtered = courses;
+    if (activeTab !== 'todos') {
+      filtered = filtered.filter(course => course.nivel?.toLowerCase() === activeTab);
+    }
+    return filtered.filter(course =>
+      (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [courses, searchTerm, activeTab]);
+
+  const resetForm = () => {
+    setCourseCode('');
+    setCourseName('');
+    setCourseDescription('');
+    setSchedule([]);
+    setCourseInstructorId('none');
+    setCourseCapacity(30);
+    setCourseDepartment('');
+    setCourseClassId('');
+    setCourseSyllabusUrl('');
+  };
 
   const handleOpenModal = (mode: 'add' | 'edit', course?: Course) => {
     setModalMode(mode);
+    resetForm();
     if (mode === 'edit' && course) {
       setCurrentCourse(course);
       setCourseCode(course.codigo);
       setCourseName(course.nombre);
       setCourseDescription(course.descripcion || '');
-      setCourseSchedule(course.horario || '');
-      setCourseInstructor(course.instructor || '');
       setCourseInstructorId(course.id_instructor || 'none');
       setCourseCapacity(course.capacidad);
       setCourseDepartment(course.departamento || '');
       setCourseClassId(course.id_clase || '');
       setCourseSyllabusUrl(course.url_plan_estudios || '');
+      // Parse schedule from JSON string if available
+      try {
+        if(course.horario) {
+          const parsedSchedule = JSON.parse(course.horario);
+          if(Array.isArray(parsedSchedule)) {
+            setSchedule(parsedSchedule);
+          }
+        }
+      } catch (e) {
+        console.error("Could not parse schedule JSON", e);
+        setSchedule([]);
+      }
     } else {
       setCurrentCourse(null);
-      setCourseCode('');
-      setCourseName('');
-      setCourseDescription('');
-      setCourseSchedule('');
-      setCourseInstructor('');
-      setCourseInstructorId('none');
-      setCourseCapacity(30);
-      setCourseDepartment('');
-      setCourseClassId('');
-      setCourseSyllabusUrl('');
     }
     setIsModalOpen(true);
   };
+  
+  const handleAddScheduleEntry = () => {
+    setSchedule(prev => [...prev, { day: 'Lunes', startTime: '08:00', endTime: '09:00' }]);
+  };
+  
+  const handleScheduleChange = (index: number, field: keyof ScheduleEntry, value: string) => {
+    setSchedule(prev => {
+      const newSchedule = [...prev];
+      newSchedule[index] = { ...newSchedule[index], [field]: value };
+      return newSchedule;
+    });
+  };
+  
+  const handleRemoveScheduleEntry = (index: number) => {
+    setSchedule(prev => prev.filter((_, i) => i !== index));
+  };
+
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
@@ -105,12 +154,14 @@ export default function CoursesPage() {
 
     setIsSaving(true);
     try {
+      const instructor = teachers.find(t => t.id === courseInstructorId);
+      
       const courseData: CreateCourseData = {
         codigo: courseCode,
         nombre: courseName,
         descripcion: courseDescription || undefined,
-        horario: courseSchedule || undefined,
-        instructor: courseInstructor || undefined,
+        horario: JSON.stringify(schedule), // Store schedule as JSON string
+        instructor: instructor ? `${instructor.primer_nombre} ${instructor.apellido}` : undefined,
         id_instructor: courseInstructorId === 'none' ? undefined : courseInstructorId || undefined,
         cantidad_estudiantes_matriculados: 0,
         capacidad: courseCapacity,
@@ -142,6 +193,7 @@ export default function CoursesPage() {
   };
 
   const handleDelete = async (course: Course) => {
+    if (!confirm(`¿Estás seguro de que quieres eliminar el curso "${course.nombre}"?`)) return;
     setDeletingId(course.id);
     try {
       await deleteCourse(course.id);
@@ -158,24 +210,12 @@ export default function CoursesPage() {
     }
   };
 
-  const levelBadgeColor = (idClase: string | null) => {
-    if (!idClase) return 'bg-muted text-muted-foreground';
-    if (idClase.includes('pri')) return 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300';
-    if (idClase.includes('sec')) return 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300';
+  const levelBadgeColor = (level: string | null | undefined) => {
+    if (!level) return 'bg-muted text-muted-foreground';
+    if (level.toLowerCase() === 'primaria') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300';
+    if (level.toLowerCase() === 'secundaria') return 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300';
     return 'bg-muted text-muted-foreground';
   };
-
-  const getLevelDisplay = (idClase: string | null) => {
-    if (!idClase) return 'No asignado';
-    if (idClase.includes('pri')) return 'Primaria';
-    if (idClase.includes('sec')) return 'Secundaria';
-    return idClase;
-  };
-
-  const filteredCourses = courses.filter(course =>
-    (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
 
   if (error) {
     return (
@@ -203,99 +243,110 @@ export default function CoursesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Cursos Disponibles</CardTitle>
-          <CardDescription>
-            Administra todos los cursos del sistema educativo.
-          </CardDescription>
-          <div className="relative">
-            <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              placeholder="Buscar cursos..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <CardTitle>Cursos Disponibles</CardTitle>
+              <div className="relative w-full sm:w-auto">
+                <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input
+                  placeholder="Buscar cursos..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-full sm:w-[300px]"
+                />
+              </div>
+            </div>
+            <CardDescription className="mt-2">
+                Administra todos los cursos del sistema educativo.
+            </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          {loading ? (
-            <div className="p-6 text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-              <p>Cargando cursos...</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Código</TableHead>
-                  <TableHead>Nombre</TableHead>
-                  <TableHead>Nivel</TableHead>
-                  <TableHead>Departamento</TableHead>
-                  <TableHead>Instructor</TableHead>
-                  <TableHead>Capacidad</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredCourses.map((course) => (
-                  <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
-                    <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
-                    <TableCell>
-                      <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
-                        {course.nombre}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className={levelBadgeColor(course.id_clase)}>
-                        {getLevelDisplay(course.id_clase)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
-                    <TableCell>
-                      <span className="text-sm">
-                        {course.cantidad_estudiantes_matriculados}/{course.capacidad}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild size="sm" variant="outline" className="mr-2">
-                        <Link href={`/admin/courses/${course.id}`}>
-                          Ver
-                        </Link>
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline" 
-                        onClick={() => handleOpenModal('edit', course)}
-                        className="mr-2"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="destructive"
-                        onClick={() => handleDelete(course)}
-                        disabled={deletingId === course.id}
-                      >
-                        {deletingId === course.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {!loading && filteredCourses.length === 0 && (
-            <p className="p-6 text-center text-muted-foreground">
-              {searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados.'}
-            </p>
-          )}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-3 mx-auto max-w-sm mb-4">
+              <TabsTrigger value="todos">Todos</TabsTrigger>
+              <TabsTrigger value="primaria">Primaria</TabsTrigger>
+              <TabsTrigger value="secundaria">Secundaria</TabsTrigger>
+            </TabsList>
+            <TabsContent value={activeTab}>
+              {loading ? (
+                <div className="p-6 text-center">
+                  <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+                  <p>Cargando cursos...</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Código</TableHead>
+                      <TableHead>Nombre</TableHead>
+                      <TableHead>Nivel</TableHead>
+                      <TableHead>Departamento</TableHead>
+                      <TableHead>Instructor</TableHead>
+                      <TableHead>Capacidad</TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCourses.map((course) => (
+                      <TableRow key={course.id} className="hover:bg-muted/50 transition-colors">
+                        <TableCell className="font-medium text-primary">{course.codigo}</TableCell>
+                        <TableCell>
+                          <Link href={`/admin/courses/${course.id}`} className="font-medium text-foreground hover:underline">
+                            {course.nombre}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary" className={levelBadgeColor(course.nivel)}>
+                            {course.nivel || 'No asignado'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{course.departamento || 'No asignado'}</Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{course.instructor || 'Por asignar'}</TableCell>
+                        <TableCell>
+                          <span className="text-sm">
+                            {course.cantidad_estudiantes_matriculados}/{course.capacidad}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild size="sm" variant="outline" className="mr-2">
+                            <Link href={`/admin/courses/${course.id}`}>
+                              Ver
+                            </Link>
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleOpenModal('edit', course)}
+                            className="mr-2"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => handleDelete(course)}
+                            disabled={deletingId === course.id}
+                          >
+                            {deletingId === course.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {!loading && filteredCourses.length === 0 && (
+                <p className="p-6 text-center text-muted-foreground">
+                  {searchTerm ? 'No se encontraron cursos que coincidan con la búsqueda.' : 'No hay cursos registrados para este nivel.'}
+                </p>
+              )}
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
 
@@ -307,7 +358,7 @@ export default function CoursesPage() {
               {modalMode === 'add' ? 'Complete los campos para agregar un nuevo curso.' : 'Edite los campos para actualizar el curso.'}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4 max-h-[70vh] overflow-y-auto px-1">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="courseCode">Código del Curso *</Label>
@@ -341,62 +392,65 @@ export default function CoursesPage() {
                 rows={3}
               />
             </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="courseSchedule">Horario</Label>
-                <Input 
-                  id="courseSchedule"
-                  value={courseSchedule} 
-                  onChange={e => setCourseSchedule(e.target.value)} 
-                  placeholder="Ej: Lun, Mié, Vie 10:00-11:30"
-                />
-              </div>
-              <div>
-                <Label htmlFor="courseCapacity">Capacidad *</Label>
-                <Input 
-                  id="courseCapacity"
-                  type="number" 
-                  value={courseCapacity} 
-                  onChange={e => setCourseCapacity(parseInt(e.target.value) || 0)} 
-                  required 
-                  min="1"
-                />
-              </div>
+            
+            <div className="space-y-4 border p-4 rounded-md">
+                <Label className="font-semibold flex items-center gap-2"><Clock className="h-4 w-4"/> Horarios</Label>
+                {schedule.map((entry, index) => (
+                    <div key={index} className="grid grid-cols-4 gap-2 items-center">
+                        <Select value={entry.day} onValueChange={(value) => handleScheduleChange(index, 'day', value)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Lunes">Lunes</SelectItem>
+                                <SelectItem value="Martes">Martes</SelectItem>
+                                <SelectItem value="Miércoles">Miércoles</SelectItem>
+                                <SelectItem value="Jueves">Jueves</SelectItem>
+                                <SelectItem value="Viernes">Viernes</SelectItem>
+                                <SelectItem value="Sábado">Sábado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Input type="time" value={entry.startTime} onChange={(e) => handleScheduleChange(index, 'startTime', e.target.value)} />
+                        <Input type="time" value={entry.endTime} onChange={(e) => handleScheduleChange(index, 'endTime', e.target.value)} />
+                        <Button type="button" variant="destructive" size="icon" onClick={() => handleRemoveScheduleEntry(index)}>
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </div>
+                ))}
+                <Button type="button" variant="outline" onClick={handleAddScheduleEntry}>Agregar Horario</Button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="courseInstructor">Instructor</Label>
-                <Input 
-                  id="courseInstructor"
-                  value={courseInstructor} 
-                  onChange={e => setCourseInstructor(e.target.value)} 
-                  placeholder="Nombre del instructor"
-                />
-              </div>
-              <div>
-                <Label htmlFor="courseInstructorId">ID del Instructor</Label>
-                <Select value={courseInstructorId} onValueChange={setCourseInstructorId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar instructor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sin instructor</SelectItem>
-                    {teachers && teachers.length > 0 ? (
-                      teachers.map((teacher) => (
-                        <SelectItem key={teacher.id} value={teacher.id}>
-                          {teacher.primer_nombre} {teacher.apellido}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <SelectItem value="loading" disabled>
-                        Cargando profesores...
+            <div>
+              <Label htmlFor="courseCapacity">Capacidad *</Label>
+              <Input 
+                id="courseCapacity"
+                type="number" 
+                value={courseCapacity} 
+                onChange={e => setCourseCapacity(parseInt(e.target.value) || 0)} 
+                required 
+                min="1"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="courseInstructorId">Instructor</Label>
+              <Select value={courseInstructorId} onValueChange={setCourseInstructorId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccionar instructor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sin instructor</SelectItem>
+                  {teachers && teachers.length > 0 ? (
+                    teachers.map((teacher) => (
+                      <SelectItem key={teacher.id} value={teacher.id}>
+                        {teacher.primer_nombre} {teacher.apellido}
                       </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
+                    ))
+                  ) : (
+                    <SelectItem value="loading" disabled>
+                      Cargando profesores...
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
