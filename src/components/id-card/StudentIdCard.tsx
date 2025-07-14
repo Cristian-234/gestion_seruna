@@ -1,5 +1,7 @@
+
 'use client';
 
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import type { Student } from '@/hooks/useStudents';
 import { format } from 'date-fns';
@@ -14,20 +16,38 @@ interface StudentIdCardProps {
   };
 }
 
-const Barcode = ({ color }: { color: string }) => (
-  <svg height="40" width="220" viewBox="0 0 220 40">
-    {[...Array(35)].map((_, i) => (
-      <rect 
-        key={i}
-        x={i * 6 + (Math.random() - 0.5) * 2}
-        y="0"
-        width={Math.random() * 2.5 + 1.5}
-        height="35"
-        fill={color}
-      />
-    ))}
-  </svg>
-);
+const Barcode = ({ color }: { color: string }) => {
+  const [bars, setBars] = useState<{ x: number; width: number }[]>([]);
+
+  useEffect(() => {
+    // Generate random bars only on the client-side after initial render
+    const generatedBars = [...Array(35)].map((_, i) => ({
+      x: i * 6 + (Math.random() - 0.5) * 2,
+      width: Math.random() * 2.5 + 1.5,
+    }));
+    setBars(generatedBars);
+  }, []); // Empty dependency array ensures this runs only once on mount
+
+  return (
+    <svg height="40" width="220" viewBox="0 0 220 40">
+      {bars.length > 0 ? (
+        bars.map((bar, i) => (
+          <rect
+            key={i}
+            x={bar.x}
+            y="0"
+            width={bar.width}
+            height="35"
+            fill={color}
+          />
+        ))
+      ) : (
+        // Render a placeholder or nothing during SSR and initial render
+        <rect x="0" y="0" width="220" height="35" fill="transparent" />
+      )}
+    </svg>
+  );
+};
 
 
 export function StudentIdCard({ student, colors }: StudentIdCardProps) {
