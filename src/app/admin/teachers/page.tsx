@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2 } from "lucide-react";
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,8 @@ import type { Teacher, CreateTeacherData } from '@/hooks/useTeachers';
 import { useToast } from '@/hooks/use-toast';
 import { useTeachers } from '@/hooks/useTeachers';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useCourses } from '@/hooks/useCourses';
+import type { Course } from '@/hooks/useCourses';
 
 const primaryGrades = [
   { value: '1', label: '1º de Primaria' },
@@ -55,6 +58,7 @@ const secondaryGrades = [
 export default function TeachersPage() {
   const { toast } = useToast();
   const { teachers, loading, error, fetchTeachers, createTeacher, updateTeacher, deleteTeacher } = useTeachers();
+  const { courses } = useCourses();
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal and form state
@@ -241,6 +245,14 @@ export default function TeachersPage() {
   const filteredTeachers = teachers.filter(teacher => 
     `${teacher.primer_nombre} ${teacher.apellido}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  
+  const availableCoursesForForm = useMemo(() => {
+    if (!nivel || !grado || !courses) return [];
+    return courses.filter(course => 
+      course.nivel === nivel && 
+      course.grado.toString() === grado
+    );
+  }, [nivel, grado, courses]);
 
   const selectedTeacherForStatusObject = teachers.find(t => t.id === selectedTeacherForStatus);
   const filteredTeachersForStatusModal = teachers.filter(t => 
@@ -404,9 +416,111 @@ export default function TeachersPage() {
           <Card className="shadow-lg">
             <CardHeader>
               <CardTitle className="text-2xl">Los Profesores Que Se Van</CardTitle>
+              <CardDescription>Gestión de licencias y hojas de los profesores.</CardDescription>
             </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">Funcionalidad en desarrollo.</p>
+            <CardContent className="space-y-6">
+              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <SimpleMetricCard
+                  title="Total de profesores"
+                  value={teachers.length}
+                  icon={UsersRound}
+                  iconBgClass="bg-blue-100 dark:bg-blue-500/30"
+                  iconColorClass="text-blue-500 dark:text-blue-300"
+                />
+                <SimpleMetricCard
+                  title="Licencias Aprobadas"
+                  value="0"
+                  icon={Hourglass}
+                  iconBgClass="bg-green-100 dark:bg-green-500/30"
+                  iconColorClass="text-green-500 dark:text-green-300"
+                />
+                <SimpleMetricCard
+                  title="Hojas pendientes"
+                  value="0"
+                  icon={Hourglass}
+                  iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
+                  iconColorClass="text-yellow-500 dark:text-yellow-300"
+                />
+                <SimpleMetricCard
+                  title="Hojas rechazadas"
+                  value="0"
+                  icon={Hourglass}
+                  iconBgClass="bg-red-100 dark:bg-red-500/30"
+                  iconColorClass="text-red-500 dark:text-red-300"
+                />
+              </section>
+
+              <Tabs defaultValue="pendientes" className="w-full">
+                <TabsList className="grid w-full grid-cols-3 sm:max-w-md bg-background p-1 rounded-md">
+                  <TabsTrigger 
+                    value="pendientes" 
+                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
+                  >
+                    Hojas pendientes
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="aprobadas"
+                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
+                  >
+                    Licencias Aprobadas
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="rechazadas"
+                    className="rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-muted text-muted-foreground hover:bg-muted/80 data-[state=active]:bg-white data-[state=active]:text-black data-[state=active]:shadow-sm dark:data-[state=active]:bg-white dark:data-[state=active]:text-black"
+                  >
+                    Hojas rechazadas
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="pendientes" className="mt-6">
+                  <div className="border rounded-lg p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
+                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
+                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
+                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
+                      <div className="md:col-span-1">RANGO DE FECHAS</div>
+                      <div className="md:col-span-1 text-right">ACCIÓN</div>
+                    </div>
+                    <div className="text-center py-12">
+                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
+                      <p className="text-sm text-muted-foreground">No hay hojas pendientes para mostrar.</p>
+                    </div>
+                  </div>
+                </TabsContent>
+                <TabsContent value="aprobadas" className="mt-6">
+                   <div className="border rounded-lg p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
+                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
+                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
+                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
+                      <div className="md:col-span-1">RANGO DE FECHAS</div>
+                      <div className="md:col-span-1 text-right">ACCIÓN</div>
+                    </div>
+                    <div className="text-center py-12">
+                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
+                      <p className="text-sm text-muted-foreground">No hay licencias aprobadas para mostrar.</p>
+                    </div>
+                  </div>
+                </TabsContent>
+                <TabsContent value="rechazadas" className="mt-6">
+                   <div className="border rounded-lg p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4 pb-2 border-b font-medium text-sm text-muted-foreground items-center">
+                      <div className="md:col-span-1">NOMBRE DEL PERSONAL</div>
+                      <div className="md:col-span-1">TIPO DE LICENCIA</div>
+                      <div className="md:col-span-1">FECHA DE SOLICITUD</div>
+                      <div className="md:col-span-1">RANGO DE FECHAS</div>
+                      <div className="md:col-span-1 text-right">ACCIÓN</div>
+                    </div>
+                    <div className="text-center py-12">
+                      <NoLeavesIcon className="mx-auto h-16 w-16 text-muted-foreground opacity-50" />
+                      <p className="mt-4 text-lg font-medium text-muted-foreground">Sin hojas</p>
+                      <p className="text-sm text-muted-foreground">No hay hojas rechazadas para mostrar.</p>
+                    </div>
+                  </div>
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
         </TabsContent>
@@ -468,7 +582,14 @@ export default function TeachersPage() {
                     </div>
                     <div className="grid gap-2">
                        <Label htmlFor="materia_relacionada">Materia Asignada</Label>
-                       <Input id="materia_relacionada" placeholder="Ej: Matemáticas" value={materia_relacionada} onChange={e => setMateriaRelacionada(e.target.value)} />
+                       <Select onValueChange={setMateriaRelacionada} value={materia_relacionada} disabled={availableCoursesForForm.length === 0}>
+                         <SelectTrigger><SelectValue placeholder={availableCoursesForForm.length === 0 ? "Filtros incompletos" : "-- Seleccionar Curso --"} /></SelectTrigger>
+                         <SelectContent>
+                           {availableCoursesForForm.map(course => (
+                             <SelectItem key={course.id} value={course.nombre}>{course.nombre}</SelectItem>
+                           ))}
+                         </SelectContent>
+                       </Select>
                     </div>
                   </div>
                   <div className="grid gap-2">

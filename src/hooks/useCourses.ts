@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from 'react';
 
 export interface Course {
@@ -13,6 +14,8 @@ export interface Course {
   capacidad: number;
   departamento: string | null;
   url_plan_estudios: string | null;
+  nivel: 'Primaria' | 'Secundaria';
+  grado: number;
   id_clase: string | null;
   progreso?: number;
 }
@@ -53,6 +56,10 @@ export const useCourses = () => {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    fetchCourses();
+  }, [fetchCourses]);
 
   const createCourse = async (courseData: CreateCourseData) => {
     try {
