@@ -31,7 +31,6 @@ import {
   Save,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { mockCourses, mockTeachers } from '@/lib/mockData';
 import {
   Select,
   SelectContent,
@@ -50,23 +49,14 @@ import {
 } from "@/components/ui/dialog";
 import { useNotices, type Notice } from '@/hooks/useNotices';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-
-const primaryGrades = [
-  { value: '1-pri', label: '1º de Primaria' }, { value: '2-pri', label: '2º de Primaria' },
-  { value: '3-pri', label: '3º de Primaria' }, { value: '4-pri', label: '4º de Primaria' },
-  { value: '5-pri', label: '5º de Primaria' }, { value: '6-pri', label: '6º de Primaria' },
-];
-
-const secondaryGrades = [
-  { value: '1-sec', label: '1º de Secundaria' }, { value: '2-sec', label: '2º de Secundaria' },
-  { value: '3-sec', label: '3º de Secundaria' }, { value: '4-sec', label: '4º de Secundaria' },
-  { value: '5-sec', label: '5º de Secundaria' },
-];
+import { useTeachers } from '@/hooks/useTeachers';
+import { useCourses } from '@/hooks/useCourses';
+import { useClasses } from '@/hooks/useClasses';
 
 export default function NewsPage() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const { notices, loading: isLoadingNotices, getNotices, createNotice, updateNotice, deleteNotice, setNotices } = useNotices();
+  const { notices, loading: isLoadingNotices, getNotices, createNotice, updateNotice, deleteNotice } = useNotices();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -77,7 +67,8 @@ export default function NewsPage() {
   // Form state
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [importance, setImportance] = useState('normal');
+  const [status, setStatus] = useState<'urgente' | 'informativo' | 'normal' | 'advertencia'>('normal');
+  const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState('Ningún archivo seleccionado');
   const [sendTo, setSendTo] = useState('all');
   
@@ -86,16 +77,23 @@ export default function NewsPage() {
   const [targetCourse, setTargetCourse] = useState('');
   const [targetTeacher, setTargetTeacher] = useState('');
   
+  const { teachers } = useTeachers();
+  const { courses } = useCourses();
+  const { classes } = useClasses();
+
   const defaultTab = searchParams.get('tab') === 'crear-aviso' ? 'crear-aviso' : 'tablon-de-anuncios';
   
   useEffect(() => {
     getNotices();
-  }, []);
+  }, [getNotices]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files.length > 0) {
-      setFileName(event.target.files[0].name);
+    const selectedFile = event.target.files?.[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+      setFileName(selectedFile.name);
     } else {
+      setFile(null);
       setFileName('Ningún archivo seleccionado');
     }
   };
@@ -103,7 +101,8 @@ export default function NewsPage() {
   const handleReset = () => {
     setTitle('');
     setBody('');
-    setImportance('normal');
+    setStatus('normal');
+    setFile(null);
     setFileName('Ningún archivo seleccionado');
     setSendTo('all');
     setTargetLevel('');
@@ -124,8 +123,8 @@ export default function NewsPage() {
       body,
       date: new Date().toISOString(),
       sender: 'Administración',
-      status: importance as any,
-      file: fileName !== 'Ningún archivo seleccionado' ? { name: fileName, size: 'N/A', type: 'N/A'} : undefined,
+      status: status,
+      file: file ? { name: file.name, size: `${(file.size / 1024).toFixed(2)} KB`, type: file.type} : undefined,
     }
 
     try {
@@ -151,13 +150,9 @@ export default function NewsPage() {
     setEditingNotice(notice);
     setTitle(notice.title);
     setBody(notice.body || '');
-    setImportance(notice.status);
+    setStatus(notice.status as any);
     setFileName(notice.file?.name || 'Ningún archivo seleccionado');
-    setSendTo('all');
-    setTargetLevel('');
-    setTargetGrade('');
-    setTargetCourse('');
-    setTargetTeacher('');
+    setFile(null);
     setIsEditModalOpen(true);
   };
   
@@ -170,8 +165,8 @@ export default function NewsPage() {
       ...editingNotice,
       title,
       body,
-      status: importance as any,
-      file: fileName !== 'Ningún archivo seleccionado' ? { name: fileName, size: editingNotice.file?.size || 'N/A', type: editingNotice.file?.type || 'N/A' } : undefined,
+      status: status,
+      file: file ? { name: file.name, size: `${(file.size / 1024).toFixed(2)} KB`, type: file.type} : editingNotice.file,
     };
 
     try {
@@ -222,19 +217,18 @@ export default function NewsPage() {
   };
 
 
-  const importanceColors: { [key: string]: string } = {
+  const statusColors: { [key: string]: string } = {
     normal: 'bg-green-500',
-    media: 'bg-yellow-500',
-    alta: 'bg-red-500',
-    urgente: 'bg-red-500',
+    advertencia: 'bg-yellow-500',
     informativo: 'bg-blue-500',
-    warning: 'bg-yellow-500',
+    urgente: 'bg-red-500',
   };
 
   const availableCourses = useMemo(() => {
     if (!targetGrade) return [];
-    return mockCourses.filter(c => c.classId === targetGrade);
-  }, [targetGrade]);
+    // This part is tricky as id_clase is not consistent
+    return courses.filter(c => c.nombre.toLowerCase().includes(targetGrade.toLowerCase()));
+  }, [targetGrade, courses]);
 
   useEffect(() => {
     setTargetGrade('');
@@ -282,33 +276,22 @@ export default function NewsPage() {
                   )}
 
                   {sendTo === 'course' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 animate-fade-in">
-                       <Select value={targetLevel} onValueChange={setTargetLevel} disabled={isSubmitting}>
-                         <SelectTrigger><SelectValue placeholder="-- Nivel --" /></SelectTrigger>
-                         <SelectContent><SelectItem value="Primaria">Primaria</SelectItem><SelectItem value="Secundaria">Secundaria</SelectItem></SelectContent>
-                       </Select>
-                       <Select value={targetGrade} onValueChange={setTargetGrade} disabled={!targetLevel || isSubmitting}>
-                         <SelectTrigger><SelectValue placeholder="-- Grado --" /></SelectTrigger>
-                         <SelectContent>
-                           {targetLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                           {targetLevel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                         </SelectContent>
-                       </Select>
-                       <Select value={targetCourse} onValueChange={setTargetCourse} disabled={!targetGrade || isSubmitting}>
-                         <SelectTrigger><SelectValue placeholder="-- Curso --" /></SelectTrigger>
-                         <SelectContent>
-                           {availableCourses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                         </SelectContent>
-                       </Select>
+                     <div className="grid grid-cols-1 pt-2 animate-fade-in">
+                        <Select value={targetCourse} onValueChange={setTargetCourse} disabled={isSubmitting || courses.length === 0}>
+                           <SelectTrigger><SelectValue placeholder="-- Seleccionar Curso --" /></SelectTrigger>
+                           <SelectContent>
+                             {courses.map(c => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
                     </div>
                   )}
                   
                   {sendTo === 'teacher' && (
                      <div className="grid grid-cols-1 pt-2 animate-fade-in">
-                        <Select value={targetTeacher} onValueChange={setTargetTeacher} disabled={isSubmitting}>
+                        <Select value={targetTeacher} onValueChange={setTargetTeacher} disabled={isSubmitting || teachers.length === 0}>
                            <SelectTrigger><SelectValue placeholder="-- Seleccionar Docente --" /></SelectTrigger>
                            <SelectContent>
-                             {mockTeachers.map(t => <SelectItem key={t.id} value={t.id}>{t.firstName} {t.lastName}</SelectItem>)}
+                             {teachers.map(t => <SelectItem key={t.id} value={t.id}>{t.primer_nombre} {t.apellido}</SelectItem>)}
                            </SelectContent>
                         </Select>
                     </div>
@@ -339,23 +322,23 @@ export default function NewsPage() {
 
                 <div className="grid gap-2">
                   <Label>Importancia</Label>
-                  <RadioGroup value={importance} onValueChange={setImportance} className="flex items-center gap-4" disabled={isSubmitting}>
-                    <Label htmlFor="importance-green" className="cursor-pointer">
-                      <RadioGroupItem value="normal" id="importance-green" className="peer sr-only" />
+                  <RadioGroup value={status} onValueChange={(v) => setStatus(v as any)} className="flex items-center gap-4" disabled={isSubmitting}>
+                    <Label htmlFor="status-normal" className="cursor-pointer">
+                      <RadioGroupItem value="normal" id="status-normal" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-green-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'normal' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'normal' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
-                    <Label htmlFor="importance-yellow" className="cursor-pointer">
-                      <RadioGroupItem value="warning" id="importance-yellow" className="peer sr-only" />
+                    <Label htmlFor="status-advertencia" className="cursor-pointer">
+                      <RadioGroupItem value="advertencia" id="status-advertencia" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-yellow-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'warning' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'advertencia' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
-                    <Label htmlFor="importance-red" className="cursor-pointer">
-                      <RadioGroupItem value="urgente" id="importance-red" className="peer sr-only" />
+                    <Label htmlFor="status-urgente" className="cursor-pointer">
+                      <RadioGroupItem value="urgente" id="status-urgente" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-red-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'urgente' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'urgente' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
                   </RadioGroup>
@@ -393,7 +376,7 @@ export default function NewsPage() {
                         <CardHeader className="p-4">
                           <div className="flex justify-between items-start">
                             <CardTitle className="text-sm font-bold uppercase tracking-wider">{notice.title}</CardTitle>
-                            <span className={`h-3 w-3 rounded-full flex-shrink-0 ${importanceColors[notice.status]}`}></span>
+                            <span className={`h-3 w-3 rounded-full flex-shrink-0 ${statusColors[notice.status]}`}></span>
                           </div>
                         </CardHeader>
                         <CardContent className="px-4 pb-4 flex-grow">
@@ -489,23 +472,23 @@ export default function NewsPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label>Importancia</Label>
-                  <RadioGroup value={importance} onValueChange={setImportance} className="flex items-center gap-4" disabled={isSubmitting}>
-                     <Label htmlFor="edit-importance-green" className="cursor-pointer">
-                      <RadioGroupItem value="normal" id="edit-importance-green" className="peer sr-only" />
+                  <RadioGroup value={status} onValueChange={(v) => setStatus(v as any)} className="flex items-center gap-4" disabled={isSubmitting}>
+                     <Label htmlFor="edit-status-normal" className="cursor-pointer">
+                      <RadioGroupItem value="normal" id="edit-status-normal" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-green-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'normal' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'normal' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
-                    <Label htmlFor="edit-importance-yellow" className="cursor-pointer">
-                      <RadioGroupItem value="warning" id="edit-importance-yellow" className="peer sr-only" />
+                    <Label htmlFor="edit-status-advertencia" className="cursor-pointer">
+                      <RadioGroupItem value="advertencia" id="edit-status-advertencia" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-yellow-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'warning' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'advertencia' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
-                    <Label htmlFor="edit-importance-red" className="cursor-pointer">
-                      <RadioGroupItem value="urgente" id="edit-importance-red" className="peer sr-only" />
+                    <Label htmlFor="edit-status-urgente" className="cursor-pointer">
+                      <RadioGroupItem value="urgente" id="edit-status-urgente" className="peer sr-only" />
                       <div className="h-6 w-6 rounded-full bg-red-500 flex items-center justify-center ring-2 ring-transparent peer-data-[state=checked]:ring-primary">
-                        {importance === 'urgente' && <Check className="h-4 w-4 text-white" />}
+                        {status === 'urgente' && <Check className="h-4 w-4 text-white" />}
                       </div>
                     </Label>
                   </RadioGroup>

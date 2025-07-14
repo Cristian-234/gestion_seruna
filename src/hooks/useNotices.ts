@@ -7,7 +7,7 @@ export interface Notice {
   body: string;
   date: string;
   sender: string;
-  status: string;
+  status: 'urgente' | 'informativo' | 'normal' | 'advertencia';
   file?: {
     name: string;
     size: string;
@@ -97,7 +97,10 @@ export function useNotices() {
           tipo_archivo: notice.file?.type || null
         })
       });
-      if (!res.ok) throw new Error('Error creating notice');
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.detalle || 'Error creating notice');
+      }
       await getNotices();
       return true;
     } catch (err: any) {
@@ -126,7 +129,10 @@ export function useNotices() {
           tipo_archivo: notice.file?.type || null
         })
       });
-      if (!res.ok) throw new Error('Error updating notice');
+      if (!res.ok) {
+         const errorData = await res.json();
+        throw new Error(errorData.detalle || 'Error updating notice');
+      }
       await getNotices();
       return true;
     } catch (err: any) {
@@ -142,7 +148,10 @@ export function useNotices() {
     setError(null);
     try {
       const res = await fetch(`/api/comunicados/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Error deleting notice');
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.detalle || 'Error deleting notice');
+      }
       await getNotices();
       return true;
     } catch (err: any) {
@@ -162,6 +171,5 @@ export function useNotices() {
     createNotice,
     updateNotice,
     deleteNotice,
-    setNotices
   };
 }

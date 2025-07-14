@@ -20,11 +20,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         tamano_archivo,
         tipo_archivo
       } = req.body;
-      await conn.query(
-        `INSERT INTO comunicados (id, titulo, fecha, remitente, estado, contenido, nombre_archivo, tamano_archivo, tipo_archivo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, titulo, fecha, remitente, estado, contenido, nombre_archivo, tamano_archivo, tipo_archivo]
-      );
+      // Usar el procedimiento almacenado
+      await conn.query('CALL InsertarComunicado(?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+        id, titulo, fecha, remitente, estado, contenido, nombre_archivo, tamano_archivo, tipo_archivo
+      ]);
       return res.status(201).json({ mensaje: 'Comunicado creado correctamente' });
     }
     res.status(405).json({ mensaje: 'Método no permitido' });
@@ -33,4 +32,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}
