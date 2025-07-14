@@ -32,6 +32,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNotices, type Notice } from '@/hooks/useNotices';
+import { useTeachers } from '@/hooks/useTeachers';
+import { useStudents } from '@/hooks/useStudents';
+import { useCourses } from '@/hooks/useCourses';
 
 
 const noticeStatusColors: Record<string, string> = {
@@ -65,6 +68,9 @@ export default function DashboardPage() {
   const [newReminderColor, setNewReminderColor] = React.useState('hsl(var(--primary))');
   
   const { notices, loading: isLoadingNotices, getNotices } = useNotices();
+  const { teachers, loading: isLoadingTeachers } = useTeachers();
+  const { students, loading: isLoadingStudents } = useStudents();
+  const { courses, loading: isLoadingCourses } = useCourses();
 
   React.useEffect(() => {
     getNotices();
@@ -99,7 +105,7 @@ export default function DashboardPage() {
         <Link href="/admin/teachers" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Docentes"
-            value="1"
+            value={isLoadingTeachers ? <Loader2 className="h-6 w-6 animate-spin" /> : teachers.length}
             icon={Users}
             iconBgClass="bg-blue-100 dark:bg-blue-500/30"
             iconColorClass="text-blue-500 dark:text-blue-300"
@@ -108,16 +114,16 @@ export default function DashboardPage() {
         <Link href="/admin/students" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Estudiantes"
-            value="1"
+            value={isLoadingStudents ? <Loader2 className="h-6 w-6 animate-spin" /> : students.length}
             icon={Users}
             iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
             iconColorClass="text-yellow-500 dark:text-yellow-300"
             />
         </Link>
-        <Link href="/admin/grades" className="block hover:-translate-y-1 transition-transform duration-200">
+        <Link href="/admin/courses" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Notas"
-            value="2"
+            title="Cursos"
+            value={isLoadingCourses ? <Loader2 className="h-6 w-6 animate-spin" /> : courses.length}
             icon={FileTextIcon}
             iconBgClass="bg-green-100 dark:bg-green-500/30"
             iconColorClass="text-green-500 dark:text-green-300"
@@ -126,7 +132,7 @@ export default function DashboardPage() {
         <Link href="/admin/news" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
             title="Avisos"
-            value={notices.length}
+            value={isLoadingNotices ? <Loader2 className="h-6 w-6 animate-spin" /> : notices.length}
             icon={Bookmark}
             iconBgClass="bg-red-100 dark:bg-red-500/30"
             iconColorClass="text-red-500 dark:text-red-300"
