@@ -30,11 +30,18 @@ export const useSchedule = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchSchedules = useCallback(async () => {
+  const fetchSchedules = useCallback(async (filters?: { nivel: string; grado: string; seccion: string }) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/horarios');
+      const params = new URLSearchParams();
+      if (filters) {
+        if(filters.nivel) params.append('nivel', filters.nivel);
+        if(filters.grado) params.append('grado', filters.grado);
+        if(filters.seccion) params.append('seccion', filters.seccion);
+      }
+      
+      const response = await fetch(`/api/horarios?${params.toString()}`);
       if (!response.ok) throw new Error('Error al obtener los horarios');
       const data = await response.json();
       setSchedules(data);
