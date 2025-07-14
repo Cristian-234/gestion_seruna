@@ -342,7 +342,7 @@ export default function CoursesPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <Tabs defaultValue="todos" className="w-full">
+          <Tabs defaultValue="todos" className="w-full" onValueChange={setActiveTab}>
             <div className="px-6">
               <TabsList className="grid w-full grid-cols-3 mx-auto max-w-sm mb-4">
                 <TabsTrigger value="todos">Todos</TabsTrigger>
@@ -351,26 +351,13 @@ export default function CoursesPage() {
               </TabsList>
             </div>
             <TabsContent value="todos">
-              {renderCoursesTable(courses.filter(course =>
-                (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
-              ))}
+              {renderCoursesTable(filteredCourses)}
             </TabsContent>
             <TabsContent value="primaria">
-              {renderCoursesTable(courses.filter(course => 
-                course.nivel === 'Primaria' && (
-                  (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                  (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
-                )
-              ))}
+              {renderCoursesTable(filteredCourses)}
             </TabsContent>
             <TabsContent value="secundaria">
-              {renderCoursesTable(courses.filter(course => 
-                course.nivel === 'Secundaria' && (
-                  (course.nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                  (course.codigo || '').toLowerCase().includes(searchTerm.toLowerCase())
-                )
-              ))}
+              {renderCoursesTable(filteredCourses)}
             </TabsContent>
           </Tabs>
         </CardContent>
