@@ -71,6 +71,13 @@ export default function CoursesPage() {
 
   const primaryCourses = useMemo(() => searchFilteredCourses.filter(c => c.nivel === 'Primaria'), [searchFilteredCourses]);
   const secondaryCourses = useMemo(() => searchFilteredCourses.filter(c => c.nivel === 'Secundaria'), [searchFilteredCourses]);
+  
+  const availableDepartments = useMemo(() => {
+    const departments = courses
+      .map(course => course.departamento)
+      .filter((value, index, self): value is string => value !== null && value !== '' && self.indexOf(value) === index);
+    return Array.from(new Set(departments));
+  }, [courses]);
 
 
   const resetForm = () => {
@@ -100,13 +107,20 @@ export default function CoursesPage() {
       setCourseSyllabusUrl(course.url_plan_estudios || '');
       try {
         if(course.horario) {
-          const parsedSchedule = JSON.parse(course.horario);
-          if(Array.isArray(parsedSchedule)) {
-            setSchedule(parsedSchedule);
-          }
+          // A simple parser for "Day HH:MM-HH:MM, Day HH:MM-HH:MM" format
+          const entries = course.horario.split(',').map(s => s.trim()).filter(Boolean);
+          const parsedSchedule = entries.map(entry => {
+            const parts = entry.split(' ');
+            if (parts.length < 2) return null;
+            const day = parts[0];
+            const timeRange = parts[1].split('-');
+            if (timeRange.length < 2) return null;
+            return { day, startTime: timeRange[0], endTime: timeRange[1] };
+          }).filter((item): item is ScheduleEntry => item !== null);
+          setSchedule(parsedSchedule);
         }
       } catch (e) {
-        console.error("Could not parse schedule JSON", e);
+        console.error("Could not parse schedule string", e);
         setSchedule([]);
       }
     } else {
@@ -156,10 +170,10 @@ export default function CoursesPage() {
         codigo: courseCode,
         nombre: courseName,
         descripcion: courseDescription || undefined,
-        horario: schedule.map(s => `${s.day} ${s.startTime}-${s.endTime}`).join(', '), // Convert schedule to string
+        horario: schedule.map(s => `${s.day} ${s.startTime}-${s.endTime}`).join(', '),
         instructor: instructor ? `${instructor.primer_nombre} ${instructor.apellido}` : undefined,
         id_instructor: courseInstructorId === 'none' ? undefined : courseInstructorId || undefined,
-        cantidad_estudiantes_matriculados: 0,
+        cantidad_estudiantes_matriculados: currentCourse?.cantidad_estudiantes_matriculados ?? 0,
         capacidad: courseCapacity,
         departamento: courseDepartment || undefined,
         url_plan_estudios: courseSyllabusUrl || undefined,
@@ -440,27 +454,48 @@ export default function CoursesPage() {
               />
             </div>
 
-            <div>
-              <Label htmlFor="courseInstructorId">Instructor</Label>
-               <Input 
-                  id="courseInstructorId"
-                  value={courseInstructorId} 
-                  onChange={e => setCourseInstructorId(e.target.value)} 
-                  placeholder="Ej: Dr. Eduardo López"
-                />
-            </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="courseDepartment">Departamento</Label>
-                <Input 
-                  id="courseDepartment"
-                  value={courseDepartment} 
-                  onChange={e => setCourseDepartment(e.target.value)} 
-                  placeholder="Ej: Matemáticas"
-                />
+                <Label htmlFor="courseInstructorId">Instructor</Label>
+                <Select value={courseInstructorId} onValueChange={setCourseInstructorId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar instructor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin instructor</SelectItem>
+                    {teachers && teachers.length > 0 ? (
+                      teachers.map((teacher) => (
+                        <SelectItem key={teacher.id} value={teacher.id}>
+                          {teacher.primer_nombre} {teacher.apellido}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="loading" disabled>
+                        Cargando...
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
+                <Label htmlFor="courseDepartment">Departamento</Label>
+                 <Select value={courseDepartment} onValueChange={setCourseDepartment}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar departamento" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Sin departamento</SelectItem>
+                    {availableDepartments.map((dept) => (
+                      <SelectItem key={dept} value={dept}>
+                        {dept}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+             <div>
                 <Label htmlFor="courseClassId">Nivel/Clase</Label>
                 <Input 
                   id="courseClassId"
@@ -469,7 +504,6 @@ export default function CoursesPage() {
                   placeholder="Ej: 5-sec, 1-pri"
                 />
               </div>
-            </div>
 
             <div>
               <Label htmlFor="courseSyllabusUrl">URL del Plan de Estudios</Label>
