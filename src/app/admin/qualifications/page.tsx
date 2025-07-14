@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   Award, 
@@ -9,7 +9,8 @@ import {
   Database,
   Printer,
   FileDown,
-  Loader2
+  Loader2,
+  User
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,6 @@ import { useCalificaciones } from "@/hooks/useCalificaciones";
 import { initialConfig } from "@/lib/config";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import { useEffect } from "react";
-
 
 declare module 'jspdf' {
     interface jsPDF {
@@ -49,13 +48,18 @@ const secondaryGrades = Array.from({ length: 5 }, (_, i) => ({ value: (i + 1).to
 
 export default function QualificationsPage() {
   const { toast } = useToast();
-  const { obtenerOpcionesFiltros, obtenerReporteClase, loading, error } = useCalificaciones();
+  const { obtenerOpcionesFiltros, obtenerEstudiantes, obtenerReporteClase, loading, error } = useCalificaciones();
   
   const [opciones, setOpciones] = useState<{ niveles: string[], grados: string[], secciones: string[], sesiones: string[] }>({ niveles: [], grados: [], secciones: [], sesiones: [] });
+  const [estudiantes, setEstudiantes] = useState<any[]>([]);
+
+  // Filters state
   const [selectedLevel, setSelectedLevel] = useState('');
   const [selectedGrade, setSelectedGrade] = useState('');
   const [selectedSection, setSelectedSection] = useState('');
   const [selectedSession, setSelectedSession] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState('');
+
   const [reportData, setReportData] = useState<any | null>(null);
 
   useEffect(() => {
@@ -71,11 +75,29 @@ export default function QualificationsPage() {
     cargarOpciones();
   }, [obtenerOpcionesFiltros]);
 
+  useEffect(() => {
+    const cargarEstudiantes = async () => {
+        if(selectedLevel && selectedGrade && selectedSection) {
+            const data = await obtenerEstudiantes({
+                nivel: selectedLevel,
+                grado: selectedGrade,
+                seccion: selectedSection
+            });
+            if (data) {
+                setEstudiantes(data);
+            }
+        } else {
+            setEstudiantes([]);
+        }
+    };
+    cargarEstudiantes();
+  }, [selectedLevel, selectedGrade, selectedSection, obtenerEstudiantes]);
+
   const handleSearchReport = async () => {
-    if (!selectedLevel || !selectedGrade || !selectedSection || !selectedSession) {
+    if (!selectedLevel || !selectedGrade || !selectedSection || !selectedSession || !selectedStudent) {
         toast({
             title: "Filtro Incompleto",
-            description: "Por favor, seleccione todos los filtros para generar el reporte.",
+            description: "Por favor, seleccione todos los filtros, incluyendo un estudiante.",
             variant: "destructive"
         });
         return;
@@ -85,47 +107,52 @@ export default function QualificationsPage() {
         grado: selectedGrade,
         seccion: selectedSection,
         sesion: selectedSession,
+        id_estudiante: selectedStudent
     });
     setReportData(data);
-    if (!data) {
+    if (!data || data.estudiantes.length === 0) {
        toast({
         title: "Sin resultados",
-        description: error || "No se encontraron datos para la selección.",
+        description: error || "No se encontraron calificaciones para el estudiante seleccionado.",
         variant: "info",
       });
     }
   };
 
   const handleExportPDF = () => {
-    if (!reportData) {
+    if (!reportData || reportData.estudiantes.length === 0) {
       toast({
         title: "No hay datos para exportar",
         variant: "destructive",
       });
       return;
     }
+    
+    const studentData = reportData.estudiantes[0];
 
     const doc = new jsPDF();
-    const tableHead = [["#", "Estudiante", ...reportData.materias]];
-    const tableBody = reportData.estudiantes.map((est: any, index: number) => [
-      index + 1,
-      est.nombre,
-      ...est.calificaciones.map((score: number | null) => score?.toString() ?? 'N/A')
+    const tableHead = [["Materia", "Calificación"]];
+    const tableBody = reportData.materias.map((subject: string, index: number) => [
+      subject,
+      studentData.calificaciones[index]?.toString() ?? 'N/A'
     ]);
 
     doc.setFontSize(18);
-    doc.text(`Reporte de Calificaciones - ${reportData.clase}`, 14, 22);
-    doc.setFontSize(11);
+    doc.text(`Reporte de Calificaciones`, 14, 22);
+    doc.setFontSize(12);
+    doc.text(`Estudiante: ${studentData.nombre}`, 14, 30);
+    doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text(`Sesión: ${selectedSession} | Sección: ${selectedSection}`, 14, 28);
-    doc.text(`Generado: ${new Date().toLocaleDateString('es-ES')}`, 200, 28, { align: 'right' });
+    doc.text(`Clase: ${reportData.clase} - Sección ${selectedSection}`, 14, 36);
+    doc.text(`Sesión: ${selectedSession}`, 200, 28, { align: 'right' });
+    doc.text(`Generado: ${new Date().toLocaleDateString('es-ES')}`, 200, 34, { align: 'right' });
     
     doc.autoTable({
       head: tableHead,
       body: tableBody,
-      startY: 35,
-      theme: 'grid',
-      headStyles: { fillColor: [22, 163, 74] } // A green color
+      startY: 45,
+      theme: 'striped',
+      headStyles: { fillColor: [22, 163, 74] }
     });
     
     const finalY = doc.lastAutoTable.finalY + 20;
@@ -133,8 +160,7 @@ export default function QualificationsPage() {
     doc.text("________________________", 14, finalY);
     doc.text("Firma del Director(a)", 14, finalY + 5);
 
-
-    doc.save(`reporte_${reportData.clase.replace(/\s/g, '_')}_${selectedSection}.pdf`);
+    doc.save(`reporte_${studentData.nombre.replace(/\s/g, '_')}.pdf`);
   };
   
   const handlePrint = () => {
@@ -143,9 +169,9 @@ export default function QualificationsPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Reporte de Calificaciones" subtitle="Genere reportes de calificaciones consolidados por clase." icon={Award}>
+      <PageTitle title="Reporte de Calificaciones" subtitle="Genere reportes individuales de calificaciones por estudiante." icon={Award}>
           <div className="flex items-center gap-2">
-            {reportData && (
+            {reportData && reportData.estudiantes.length > 0 && (
                 <>
                 <Button variant="outline" onClick={handlePrint} className="no-print">
                     <Printer className="mr-2 h-4 w-4" />
@@ -163,15 +189,16 @@ export default function QualificationsPage() {
       <Card className="shadow-lg no-print">
         <CardHeader>
           <CardTitle className="text-lg">Filtros del Reporte</CardTitle>
-          <CardDescription>Seleccione los parámetros para generar el reporte de una clase específica.</CardDescription>
+          <CardDescription>Seleccione los parámetros para generar el reporte de un estudiante.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-end">
             <div className="grid gap-2">
               <Label htmlFor="level-select">Nivel</Label>
               <Select value={selectedLevel} onValueChange={(value) => {
                   setSelectedLevel(value);
                   setSelectedGrade('');
+                  setSelectedStudent('');
                   setReportData(null);
               }}>
                 <SelectTrigger id="level-select"><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
@@ -182,7 +209,11 @@ export default function QualificationsPage() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="grade-select">Grado</Label>
-              <Select value={selectedGrade} onValueChange={setSelectedGrade} disabled={!selectedLevel}>
+              <Select value={selectedGrade} onValueChange={(value) => {
+                  setSelectedGrade(value);
+                  setSelectedStudent('');
+                  setReportData(null);
+              }} disabled={!selectedLevel}>
                 <SelectTrigger id="grade-select"><SelectValue placeholder={!selectedLevel ? "Seleccione nivel" : "-- Grado --"} /></SelectTrigger>
                 <SelectContent>
                   {selectedLevel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
@@ -192,10 +223,25 @@ export default function QualificationsPage() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="section-select">Sección</Label>
-              <Select value={selectedSection} onValueChange={setSelectedSection}>
+              <Select value={selectedSection} onValueChange={(value) => {
+                  setSelectedSection(value);
+                  setSelectedStudent('');
+                  setReportData(null);
+              }}>
                 <SelectTrigger id="section-select"><SelectValue placeholder="-- Sección --"/></SelectTrigger>
                 <SelectContent>
                   {opciones.secciones.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+             <div className="grid gap-2">
+              <Label htmlFor="student-select">Estudiante</Label>
+              <Select value={selectedStudent} onValueChange={setSelectedStudent} disabled={estudiantes.length === 0}>
+                <SelectTrigger id="student-select">
+                    <SelectValue placeholder={estudiantes.length === 0 ? "Seleccione clase" : "-- Estudiante --"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {estudiantes.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -221,39 +267,37 @@ export default function QualificationsPage() {
             <div className="flex justify-center items-center py-20">
                 <Loader2 className="h-10 w-10 animate-spin text-primary"/>
             </div>
-        ) : reportData ? (
+        ) : reportData && reportData.estudiantes.length > 0 ? (
           <Card className="shadow-lg animate-fade-in mt-6 print-container">
-             <div className="print:block hidden text-center mb-4">
+            <div className="print:block hidden text-center mb-4">
                 <h2 className="text-xl font-bold">{initialConfig.name} - Reporte de Calificaciones</h2>
+                <p className="text-md">Estudiante: {reportData.estudiantes[0].nombre}</p>
                 <p className="text-md">Clase: {reportData.clase} - Sección {selectedSection} | Sesión: {selectedSession}</p>
             </div>
             <CardHeader className="flex flex-row justify-between items-center print:hidden">
               <div>
-                <CardTitle className="text-xl">Reporte: {reportData.clase}</CardTitle>
-                <CardDescription>Mostrando {reportData.estudiantes.length} estudiantes.</CardDescription>
+                <CardTitle className="text-xl flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    {reportData.estudiantes[0].nombre}
+                </CardTitle>
+                <CardDescription>Clase: {reportData.clase} - Sección {selectedSection}</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[50px]">#</TableHead>
-                    <TableHead>Estudiante</TableHead>
-                    {reportData.materias.map((subject: string) => (
-                      <TableHead key={subject} className="text-center">{subject}</TableHead>
-                    ))}
+                    <TableHead>Materia</TableHead>
+                    <TableHead className="text-center">Calificación</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.estudiantes.map((grade: any, index: number) => (
-                    <TableRow key={grade.id_estudiante}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="font-medium">{grade.nombre}</TableCell>
-                      {grade.calificaciones.map((score: number | null, scoreIndex: number) => (
-                        <TableCell key={scoreIndex} className={`text-center font-medium ${score !== null && score < 11 ? 'text-destructive' : ''}`}>
-                          {score ?? '--'}
-                        </TableCell>
-                      ))}
+                  {reportData.materias.map((subject: string, index: number) => (
+                    <TableRow key={subject}>
+                      <TableCell className="font-medium">{subject}</TableCell>
+                      <TableCell className={`text-center font-medium ${reportData.estudiantes[0].calificaciones[index] < 11 ? 'text-destructive' : ''}`}>
+                        {reportData.estudiantes[0].calificaciones[index] ?? '--'}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -299,4 +343,3 @@ export default function QualificationsPage() {
     </div>
   );
 }
-
