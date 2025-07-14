@@ -19,19 +19,19 @@ type ScheduleEntry = {
 };
 
 type ScheduleData = {
-  lunes: ScheduleEntry[];
-  martes: ScheduleEntry[];
-  miercoles: ScheduleEntry[];
-  jueves: ScheduleEntry[];
-  viernes: ScheduleEntry[];
+  Lunes: ScheduleEntry[];
+  Martes: ScheduleEntry[];
+  Miercoles: ScheduleEntry[];
+  Jueves: ScheduleEntry[];
+  Viernes: ScheduleEntry[];
 };
 
 const daysOfWeek = [
-  { key: 'lunes', label: 'LUNES' },
-  { key: 'martes', label: 'MARTES' },
-  { key: 'miercoles', label: 'MIÉRCOLES' },
-  { key: 'jueves', label: 'JUEVES' },
-  { key: 'viernes', label: 'VIERNES' },
+  { key: 'Lunes', label: 'LUNES' },
+  { key: 'Martes', label: 'MARTES' },
+  { key: 'Miercoles', label: 'MIÉRCOLES' },
+  { key: 'Jueves', label: 'JUEVES' },
+  { key: 'Viernes', label: 'VIERNES' },
 ];
 
 export default function TeacherSchedulePage() {
@@ -129,20 +129,14 @@ export default function TeacherSchedulePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {currentSchedule && currentSchedule.length > 0 ? currentSchedule.map((item, index) =>
-                  (item as ScheduleBreak).type === 'break' ? (
-                    <TableRow key={index} className="hover:bg-transparent">
-                      <TableCell colSpan={3} className="text-center font-semibold bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 py-3">
-                        {(item as ScheduleBreak).name}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
+                {currentSchedule && currentSchedule.length > 0 ? (
+                  currentSchedule.map((item, index) => (
                     <TableRow key={index}>
-                      <TableCell>{(item as SchedulePeriod).start}</TableCell>
-                      <TableCell>{(item as SchedulePeriod).end}</TableCell>
-                      <TableCell>{(item as SchedulePeriod).subject}</TableCell>
+                      <TableCell>{item.time.split('-')[0]}</TableCell>
+                      <TableCell>{item.time.split('-')[1]}</TableCell>
+                      <TableCell>{item.subject}</TableCell>
                     </TableRow>
-                  )
+                  ))
                 ) : (
                   <TableRow>
                     <TableCell colSpan={3} className="text-center text-muted-foreground py-10">
@@ -158,17 +152,3 @@ export default function TeacherSchedulePage() {
     </div>
   );
 }
-
-// Define types for better type checking
-type SchedulePeriod = {
-  start: string;
-  end: string;
-  subject: string;
-};
-
-type ScheduleBreak = {
-  type: 'break';
-  name: string;
-};
-
-type ScheduleItem = SchedulePeriod | ScheduleBreak;
