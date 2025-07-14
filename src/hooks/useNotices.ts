@@ -88,7 +88,7 @@ export function useNotices() {
         body: JSON.stringify({
           id: notice.id,
           titulo: notice.title,
-          fecha: notice.date,
+          fecha: new Date(notice.date).toISOString().split('T')[0],
           remitente: notice.sender,
           estado: notice.status,
           contenido: notice.body,
@@ -120,7 +120,7 @@ export function useNotices() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           titulo: notice.title,
-          fecha: notice.date,
+          fecha: new Date(notice.date).toISOString().split('T')[0],
           remitente: notice.sender,
           estado: notice.status,
           contenido: notice.body,
