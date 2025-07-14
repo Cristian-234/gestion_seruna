@@ -100,14 +100,13 @@ export default function CoursesPage() {
       setCourseCode(course.codigo);
       setCourseName(course.nombre);
       setCourseDescription(course.descripcion || '');
-      setCourseInstructorId(course.id_instructor || '');
+      setCourseInstructorId(course.id_instructor || 'none');
       setCourseCapacity(course.capacidad);
-      setCourseDepartment(course.departamento || '');
+      setCourseDepartment(course.departamento || 'none');
       setCourseClassId(course.id_clase || '');
       setCourseSyllabusUrl(course.url_plan_estudios || '');
       try {
         if(course.horario) {
-          // A simple parser for "Day HH:MM-HH:MM, Day HH:MM-HH:MM" format
           const entries = course.horario.split(',').map(s => s.trim()).filter(Boolean);
           const parsedSchedule = entries.map(entry => {
             const parts = entry.split(' ');
@@ -175,7 +174,7 @@ export default function CoursesPage() {
         id_instructor: courseInstructorId === 'none' ? undefined : courseInstructorId || undefined,
         cantidad_estudiantes_matriculados: currentCourse?.cantidad_estudiantes_matriculados ?? 0,
         capacidad: courseCapacity,
-        departamento: courseDepartment || undefined,
+        departamento: courseDepartment === 'none' ? undefined : courseDepartment || undefined,
         url_plan_estudios: courseSyllabusUrl || undefined,
         id_clase: courseClassId || undefined,
       };
@@ -484,7 +483,7 @@ export default function CoursesPage() {
                     <SelectValue placeholder="Seleccionar departamento" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Sin departamento</SelectItem>
+                    <SelectItem value="none">Sin departamento</SelectItem>
                     {availableDepartments.map((dept) => (
                       <SelectItem key={dept} value={dept}>
                         {dept}
