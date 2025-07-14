@@ -75,15 +75,17 @@ export default function SchedulePage() {
     
     courses.forEach(course => {
       if (course.horario) {
-        // Example: "Lun, Mié 10:00-11:30" or "Mar 09:00-10:00, Jue 09:00-10:00"
+        // Example: "Mar 09:00-10:00, Jue 11:00-12:00"
         const scheduleEntries = course.horario.split(',').map(s => s.trim());
+        
         scheduleEntries.forEach(entry => {
-          const parts = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{2}:[\d]{2}-[\d]{2}:[\d]{2})/);
-          if (parts) {
+          const parts = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{1,2}:[\d]{2}-[\d]{1,2}:[\d]{2})/);
+          if (parts && parts.length === 3) {
             const dayAbbr = parts[1];
             const time = parts[2];
             
             const dayInfo = daysOfWeek.find(d => d.abbr.some(a => dayAbbr.startsWith(a)));
+            
             if (dayInfo) {
               groupedByDay[dayInfo.key].push({
                 time,
@@ -91,21 +93,6 @@ export default function SchedulePage() {
                 instructor: course.instructor || 'Por asignar',
               });
             }
-          } else {
-             // Handle cases like "Lun 08:00-09:00"
-             const singleDayMatch = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{1,2}:[\d]{2}-[\d]{1,2}:[\d]{2})/);
-             if(singleDayMatch) {
-                const dayAbbr = singleDayMatch[1];
-                const time = singleDayMatch[2];
-                const dayInfo = daysOfWeek.find(d => d.abbr.some(a => dayAbbr.startsWith(a)));
-                if(dayInfo) {
-                    groupedByDay[dayInfo.key].push({
-                        time,
-                        subject: course.nombre,
-                        instructor: course.instructor || 'Por asignar',
-                    });
-                }
-             }
           }
         });
       }
@@ -231,7 +218,7 @@ export default function SchedulePage() {
         <Card className="shadow-lg animate-fade-in">
           <CardHeader>
             <Badge className="w-fit text-base font-semibold px-4 py-1.5 bg-muted text-muted-foreground hover:bg-muted">
-              {displayFilters.level} - {gradeLabel} Grado - Sección {displayFilters.section}
+              {displayFilters.level} - {gradeLabel} - Sección {displayFilters.section}
             </Badge>
           </CardHeader>
           <CardContent>
@@ -281,4 +268,3 @@ export default function SchedulePage() {
     </div>
   );
 }
-
