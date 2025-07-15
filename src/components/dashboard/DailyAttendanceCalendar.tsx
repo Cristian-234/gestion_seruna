@@ -34,10 +34,11 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
         if (!response.ok) {
           throw new Error('No se pudieron cargar las estadísticas.');
         }
-        const stats: { estado: string; total: number; color_relleno: string }[] = await response.json().then(res => res.generalStats);
+        const responseData = await response.json();
+        const stats = responseData.generalStats || [];
 
         const dataForChart: AttendanceData[] = Object.keys(chartConfig).map(key => {
-            const stat = stats.find(s => s.estado.toLowerCase() === key);
+            const stat = stats.find((s: any) => s.estado.toLowerCase() === key);
             return {
                 status: key as keyof ChartConfig,
                 students: stat ? stat.total : 0,
