@@ -11,6 +11,7 @@ import {
   Loader2,
   ListTodo,
   History,
+  Award,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -204,10 +205,12 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
         </CardHeader>
         <CardContent>
             <p className="text-sm text-muted-foreground">{task.descripcion}</p>
-             {task.estado_entrega === 'Calificado' && (
+             {task.estado_entrega === 'Calificado' && task.calificacion !== null && (
                 <div className="mt-4 p-3 bg-green-500/10 border border-green-500/20 rounded-md">
-                    <h4 className="font-semibold text-green-700 dark:text-green-300">Calificación: {task.calificacion}/20</h4>
-                    {task.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1">Feedback: {task.comentario_docente}</p>}
+                    <h4 className="font-semibold text-green-700 dark:text-green-300 flex items-center gap-2">
+                        <Award className="h-5 w-5"/> Calificación: {task.calificacion}/20
+                    </h4>
+                    {task.comentario_docente && <p className="text-xs text-green-600 dark:text-green-400 mt-1 pl-7">Feedback: {task.comentario_docente}</p>}
                 </div>
             )}
             {task.estado_entrega === 'Entregado' && task.fecha_entregada && (
