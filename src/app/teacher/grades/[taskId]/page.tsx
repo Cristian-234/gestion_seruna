@@ -57,30 +57,32 @@ export default function GradeTaskPage() {
       if (!taskId) return;
       setIsLoading(true);
       try {
-        // Find the task in the tasks list of the teacher
-        const tasksResponse = await fetch(`/api/maestros/tareas?courseId=all`);
-        if(tasksResponse.ok) {
-            const allTasks = await tasksResponse.json();
-            const currentTask = allTasks.find((t: Task) => t.id === taskId);
-            setTask(currentTask);
+        // Fetch the specific task by its ID
+        const taskResponse = await fetch(`/api/maestros/tareas?taskId=${taskId}`);
+        if (!taskResponse.ok) {
+            throw new Error('No se pudo encontrar la tarea.');
+        }
+        const currentTask = await taskResponse.json();
+        setTask(currentTask);
 
-            if (currentTask) {
-                // Fetch students for the course
-                const studentsResponse = await fetch(`/api/maestros/calificaciones?courseId=${currentTask.id_curso}`);
-                if (studentsResponse.ok) {
-                    const studentData = await studentsResponse.json();
-                    setStudents(studentData);
-                    // Initialize grades state
-                    const initialGrades: Record<string, { grade: string; feedback: string }> = {};
-                    studentData.forEach((s: Student) => {
-                        initialGrades[s.id] = { grade: '', feedback: '' };
-                    });
-                    setGrades(initialGrades);
-                }
+        if (currentTask) {
+            // Fetch students for the course of that task
+            const studentsResponse = await fetch(`/api/maestros/calificaciones?courseId=${currentTask.id_curso}`);
+            if (studentsResponse.ok) {
+                const studentData = await studentsResponse.json();
+                setStudents(studentData);
+                // Initialize grades state
+                const initialGrades: Record<string, { grade: string; feedback: string }> = {};
+                studentData.forEach((s: Student) => {
+                    initialGrades[s.id] = { grade: '', feedback: '' };
+                });
+                setGrades(initialGrades);
             }
+        } else {
+             throw new Error('Tarea no encontrada en el sistema.');
         }
       } catch (error) {
-        toast({ title: "Error", description: "No se pudieron cargar los datos de la tarea.", variant: "destructive" });
+        toast({ title: "Error", description: (error as Error).message, variant: "destructive" });
         router.push('/teacher/grades');
       } finally {
         setIsLoading(false);

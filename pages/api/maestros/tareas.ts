@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
-import { ResultSetHeader } from 'mysql2';
+import { ResultSetHeader, RowDataPacket } from 'mysql2';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   noStore();
@@ -10,12 +10,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET':
-        const { courseId } = req.query;
-        if (!courseId || typeof courseId !== 'string') {
-          return res.status(400).json({ error: 'ID del curso es requerido.' });
+        const { courseId, taskId } = req.query;
+
+        if (taskId) {
+            // Fetch a single task by its ID
+            const [task] = await conn.query<RowDataPacket[]>('SELECT * FROM tareas WHERE id = ?', [taskId]);
+            if (task.length === 0) {
+                return res.status(404).json({ error: 'Tarea no encontrada.' });
+            }
+            res.status(200).json(task[0]);
+        } else if (courseId) {
+            // Fetch all tasks for a specific course
+            const [tasks] = await conn.query('SELECT * FROM tareas WHERE id_curso = ? ORDER BY fecha_entrega DESC', [courseId]);
+            res.status(200).json(tasks);
+        } else {
+            return res.status(400).json({ error: 'Se requiere ID del curso o de la tarea.' });
         }
-        const [tasks] = await conn.query('SELECT * FROM tareas WHERE id_curso = ? ORDER BY fecha_entrega DESC', [courseId]);
-        res.status(200).json(tasks);
         break;
 
       case 'POST':
