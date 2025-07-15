@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -119,15 +120,12 @@ export function StudentSidebar() {
            {bottomNav.map((item) => <NavItem key={item.href} {...item} />)}
              <SidebarMenuItem className="relative">
                 <SidebarMenuButton
-                  asChild
                   onClick={logout}
                   tooltip={{ children: 'Cerrar Sesión', className:"bg-destructive text-destructive-foreground border-border shadow-md" }}
                   className="justify-start hover:bg-destructive/10 hover:text-destructive group-data-[collapsible=icon]:bg-destructive/20 group-data-[collapsible=icon]:hover:bg-destructive/30 group-data-[collapsible=icon]:text-destructive"
                 >
-                  <Link href="#">
-                    <LogOut className="h-6 w-6 shrink-0" />
-                    <span className="group-data-[collapsible=icon]:hidden">Cerrar Sesión</span>
-                  </Link>
+                  <LogOut className="h-6 w-6 shrink-0" />
+                  <span className="group-data-[collapsible=icon]:hidden">Cerrar Sesión</span>
                 </SidebarMenuButton>
                  <div className="absolute left-0 top-1/2 h-0 w-1 -translate-y-1/2 rounded-r-full bg-destructive transition-all duration-200 group-hover:h-4"/>
             </SidebarMenuItem>
