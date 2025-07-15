@@ -13,9 +13,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 
 type ScheduleEntry = {
-  time: string;
-  subject: string;
-  instructor: string;
+  hora_inicio: string;
+  hora_fin: string;
+  materia: string;
 };
 
 type ScheduleData = {
@@ -88,13 +88,7 @@ export default function TeacherSchedulePage() {
 
   return (
     <div className="space-y-8 animate-fade-in">
-      <div>
-        <div className="flex items-center gap-3">
-          <CalendarClock className="h-7 w-7 text-muted-foreground" />
-          <h1 className="text-2xl font-semibold text-foreground">Mi Horario Semanal</h1>
-        </div>
-        <Separator className="mt-4" />
-      </div>
+      <PageTitle title="Mi Horario Semanal" icon={CalendarClock} />
 
       <Card className="shadow-lg">
         <CardHeader>
@@ -122,19 +116,19 @@ export default function TeacherSchedulePage() {
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="border-b-amber-500 hover:bg-transparent">
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Inicio del periodo</TableHead>
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Fin del período</TableHead>
-                  <TableHead className="text-amber-600 dark:text-amber-400 font-semibold">Sujeto</TableHead>
+                <TableRow className="border-b-primary hover:bg-transparent">
+                  <TableHead className="text-primary font-semibold">Inicio del periodo</TableHead>
+                  <TableHead className="text-primary font-semibold">Fin del período</TableHead>
+                  <TableHead className="text-primary font-semibold">Sujeto</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {currentSchedule && currentSchedule.length > 0 ? (
                   currentSchedule.map((item, index) => (
                     <TableRow key={index}>
-                      <TableCell>{item.time.split('-')[0]}</TableCell>
-                      <TableCell>{item.time.split('-')[1]}</TableCell>
-                      <TableCell>{item.subject}</TableCell>
+                      <TableCell>{item.hora_inicio}</TableCell>
+                      <TableCell>{item.hora_fin}</TableCell>
+                      <TableCell>{item.materia}</TableCell>
                     </TableRow>
                   ))
                 ) : (
