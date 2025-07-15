@@ -89,7 +89,7 @@ export function CourseDetailTabs({ courseDetails, announcements, studentId }: Co
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
   async function fetchAssignments(id: string) {
-    if (!id) return;
+    if (!id || !studentId) return;
     try {
       setIsLoadingAssignments(true);
       const response = await fetch(`/api/cursos/${id}/tareas?studentId=${studentId}`);
