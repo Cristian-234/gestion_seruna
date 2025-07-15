@@ -185,7 +185,7 @@ export default function TeacherDashboardPage() {
         try {
             const [hour, minute] = time.split(':');
             const date = new Date();
-            date.setHours(parseInt(hour, 10), parseInt(minute, 10));
+            date.setHours(parseInt(hour, 10), parseInt(minute, 10), 0, 0);
             return {
                 main: format(date, 'hh:mm'),
                 ampm: format(date, 'a', { locale: es })
