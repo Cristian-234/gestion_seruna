@@ -218,7 +218,7 @@ export default function StudentsPage() {
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentFormSchema),
     defaultValues,
-    mode: "onChange",
+    mode: "onBlur",
   });
   
   // Limpiar la sección cuando cambie la clase
@@ -355,6 +355,12 @@ export default function StudentsPage() {
     
     if (isValid) {
       setStep(step + 1);
+    } else {
+        toast({
+            title: "Campos incompletos",
+            description: "Por favor, revise los campos marcados en rojo.",
+            variant: "destructive"
+        })
     }
   };
 
