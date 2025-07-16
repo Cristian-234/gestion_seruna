@@ -41,22 +41,18 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
     }
   }, [isAuthenticated, isLoading, usuario, allowedRoles, router]);
 
+  // If loading, or not authenticated, or role not allowed, render children but the useEffect will handle redirection.
+  // This prevents the loading screen from showing.
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
+    return <>{children}</>;
   }
 
-  // If not authenticated or role not allowed, render nothing while redirecting
   if (!isAuthenticated || (allowedRoles && usuario && !allowedRoles.includes(usuario.rol))) {
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-background">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        </div>
-    );
+    // Render nothing while redirecting to avoid flashing content.
+    // A minimal loader could be used here if preferred, but for instant feel, null is better.
+    return null;
   }
+
 
   return <>{children}</>;
 }
