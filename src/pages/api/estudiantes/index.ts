@@ -1,5 +1,6 @@
 
 
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -27,6 +28,7 @@ interface Estudiante {
   correo_tutor: string | null;
   direccion_tutor: string | null;
   fecha_nacimiento_tutor: string | null;
+  estado: 'Activo' | 'Inactivo';
 }
 
 interface EstudianteInput {
@@ -62,7 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         let query = `
           SELECT e.*, CONCAT(e.grado, '° de ', e.nivel) as clase_display
           FROM estudiantes e
-          WHERE 1=1
+          WHERE e.estado = 'Activo'
         `;
         const params: (string | number)[] = [];
 
@@ -126,8 +128,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             id, nombre, primer_nombre, apellido, url_avatar, correo, telefono,
             fecha_matricula, direccion, nombre_tutor, contacto_tutor,
             fecha_nacimiento, genero, seccion, departamento, ciudad,
-            correo_tutor, direccion_tutor, fecha_nacimiento_tutor, nivel, grado
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            correo_tutor, direccion_tutor, fecha_nacimiento_tutor, nivel, grado, estado
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Activo')
         `, [
           estudianteId,
           estudianteData.nombre,

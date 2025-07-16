@@ -61,16 +61,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Form,
   FormControl,
@@ -314,29 +305,19 @@ export default function StudentsPage() {
     setIsDeleting(true);
 
     try {
-      console.log('Intentando eliminar estudiante con ID:', studentToDelete.id);
-      console.log('Datos del estudiante a eliminar:', studentToDelete);
-      
-      const result = await deleteStudent(studentToDelete.id);
-      console.log('Resultado de eliminación:', result);
+      await deleteStudent(studentToDelete.id);
       
       toast({
-        title: "Estudiante Eliminado",
-        description: `El estudiante ${studentToDelete.primer_nombre} ${studentToDelete.apellido} ha sido eliminado.`,
+        title: "Estudiante Desactivado",
+        description: `El estudiante ${studentToDelete.primer_nombre} ${studentToDelete.apellido} ha sido marcado como inactivo.`,
         variant: "success",
       });
       setIsDeleteAlertOpen(false);
       setStudentToDelete(null);
     } catch (error) {
-      console.error('Error al eliminar estudiante:', error);
-      console.error('Detalles del error:', {
-        message: error instanceof Error ? error.message : 'Error desconocido',
-        stack: error instanceof Error ? error.stack : undefined
-      });
-      
       toast({
-        title: "Error al Eliminar",
-        description: error instanceof Error ? error.message : "No se pudo eliminar al estudiante. Por favor, inténtelo de nuevo.",
+        title: "Error al Desactivar",
+        description: error instanceof Error ? error.message : "No se pudo desactivar al estudiante.",
         variant: "destructive",
       });
     } finally {
@@ -542,7 +523,7 @@ export default function StudentsPage() {
                     <UserMinus className="h-8 w-8 text-red-600 dark:text-red-400" />
                   </div>
                   <span className="text-lg font-semibold">
-                    Eliminar Alumno
+                    Desactivar Alumno
                   </span>
                 </Button>
               </div>
@@ -664,7 +645,7 @@ export default function StudentsPage() {
                             <Edit className="mr-1 h-3 w-3" /> Editar
                           </Button>
                           <Button variant="destructive" size="sm" onClick={() => openDeleteAlert(student)}>
-                            <Trash2 className="mr-1 h-3 w-3" /> Borrar
+                            <Trash2 className="mr-1 h-3 w-3" /> Desactivar
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -1125,32 +1106,24 @@ export default function StudentsPage() {
         </DialogContent>
     </Dialog>
     
-    <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
-        <AlertDialogContent>
-        <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás absolutely seguro?</AlertDialogTitle>
-            <AlertDialogDescription>
-            Esta acción no se puede deshacer. Esto eliminará permanentemente al estudiante
-            y sus datos de nuestros servidores.
-            </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setStudentToDelete(null)}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteStudent} disabled={isDeleting} className={buttonVariants({ variant: "destructive" })}>
-                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Continuar
-            </AlertDialogAction>
-        </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+        open={isDeleteAlertOpen}
+        onOpenChange={setIsDeleteAlertOpen}
+        title="¿Desactivar este estudiante?"
+        description={`Esta acción marcará a ${studentToDelete?.primer_nombre} ${studentToDelete?.apellido} como 'Inactivo' y no aparecerá en las listas activas. No se borrarán sus datos históricos. ¿Desea continuar?`}
+        confirmText="Sí, desactivar"
+        cancelText="Cancelar"
+        onConfirm={handleDeleteStudent}
+        variant="destructive"
+    />
 
     {/* Modal de eliminación rápida */}
     <Dialog open={isQuickDeleteOpen} onOpenChange={setIsQuickDeleteOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Eliminar Alumno</DialogTitle>
+          <DialogTitle>Desactivar Alumno</DialogTitle>
           <DialogDescription>
-            Busca y selecciona el alumno que deseas eliminar.
+            Busca y selecciona el alumno que deseas desactivar.
           </DialogDescription>
         </DialogHeader>
         <Input
@@ -1187,7 +1160,7 @@ export default function StudentsPage() {
                     openDeleteAlert(student);
                   }}
                 >
-                  <Trash2 className="h-4 w-4 mr-1" /> Eliminar
+                  <Trash2 className="h-4 w-4 mr-1" /> Desactivar
                 </Button>
               </div>
             ))}

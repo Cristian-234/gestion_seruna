@@ -19,11 +19,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             e.*,
             CONCAT(e.grado, '° de ', e.nivel) as clase_display
           FROM estudiantes e
-          WHERE e.id = ?
+          WHERE e.id = ? AND e.estado = 'Activo'
         `, [id]);
 
         if (!Array.isArray(estudiantes) || estudiantes.length === 0) {
-          return res.status(404).json({ error: 'Estudiante no encontrado' });
+          return res.status(404).json({ error: 'Estudiante no encontrado o inactivo.' });
         }
 
         res.status(200).json(estudiantes[0]);
@@ -41,7 +41,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(404).json({ error: 'Estudiante no encontrado' });
         }
 
-        // Remove nivel_grado if it exists, as it's not a real column
         if ('nivel_grado' in updateData) {
           delete updateData.nivel_grado;
         }
@@ -67,57 +66,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       case 'DELETE':
-        try {
-          await conn.beginTransaction();
-
-          const [studentToDelete] = await conn.query(
-            'SELECT id FROM estudiantes WHERE id = ?',
-            [id]
-          );
-
-          if (!Array.isArray(studentToDelete) || studentToDelete.length === 0) {
-            await conn.rollback();
-            return res.status(404).json({ error: 'Estudiante no encontrado' });
-          }
-          
-          await conn.query('DELETE FROM entregas WHERE id_estudiante = ?', [id]);
-          await conn.query('DELETE FROM registros_asistencia WHERE id_estudiante = ?', [id]);
-          await conn.query('DELETE FROM estudiantes_cursos WHERE id_estudiante = ?', [id]);
-          
-          // Assuming puntuaciones_notas are linked to a student
-          const [puntuaciones] = await conn.query<any[]>('SELECT id FROM puntuaciones_notas WHERE id_estudiante = ?', [id]);
-          if(puntuaciones.length > 0){
-            const puntuacionIds = puntuaciones.map(p => p.id);
-            await conn.query('DELETE FROM valores_puntuaciones_notas WHERE id_puntuacion_nota IN (?)', [puntuacionIds]);
-            await conn.query('DELETE FROM puntuaciones_notas WHERE id_estudiante = ?', [id]);
-          }
-
-          const [notas_bimestre] = await conn.query<any[]>('SELECT id FROM notas_bimestre WHERE id_estudiante = ?', [id]);
-           if(notas_bimestre.length > 0){
-            const notaBimestreIds = notas_bimestre.map(p => p.id);
-            await conn.query('DELETE FROM entradas_notas WHERE id_nota_bimestre IN (?)', [notaBimestreIds]);
-            await conn.query('DELETE FROM notas_bimestre WHERE id_estudiante = ?', [id]);
-          }
-          
-          await conn.query('DELETE FROM estudiantes WHERE id = ?', [id]);
-          await conn.query('DELETE FROM usuarios WHERE identificador = ?', [id]);
-
-          await conn.commit();
-          res.status(200).json({ mensaje: 'Estudiante eliminado exitosamente' });
-
-        } catch (deleteError) {
-          await conn.rollback();
-          console.error('Error específico al eliminar estudiante:', deleteError);
-          res.status(500).json({ error: 'Error al eliminar estudiante: ' + (deleteError as Error).message });
+        // Soft delete: Change student status to 'Inactivo'
+        const [deleteResult] = await conn.query(
+          "UPDATE estudiantes SET estado = 'Inactivo' WHERE id = ?",
+          [id]
+        );
+        
+        if ((deleteResult as any).affectedRows === 0) {
+          return res.status(404).json({ error: 'Estudiante no encontrado.' });
         }
+        
+        await conn.query(
+          "UPDATE usuarios SET rol = 'inactivo' WHERE identificador = ?",
+          [id]
+        );
+
+        res.status(200).json({ mensaje: 'Estudiante desactivado exitosamente.' });
         break;
 
       default:
+        res.setHeader('Allow', ['GET', 'PUT', 'DELETE']);
         res.status(405).json({ error: 'Método no permitido' });
     }
   } catch (error) {
     console.error('Error en API de estudiante:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
     conn.release();
   }

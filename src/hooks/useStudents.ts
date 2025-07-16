@@ -2,6 +2,7 @@
 
 
 
+
 import { useState, useCallback, useEffect } from 'react';
 
 export interface Student {
@@ -28,6 +29,7 @@ export interface Student {
   nivel?: 'Primaria' | 'Secundaria';
   grado?: number;
   id_clase?: string | null;
+  estado?: 'Activo' | 'Inactivo';
 }
 
 export interface CreateStudentData {
@@ -144,13 +146,13 @@ export const useStudents = () => {
       });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'No se pudo eliminar el estudiante');
+        throw new Error(errorData.error || 'No se pudo desactivar el estudiante');
       }
       const result = await response.json();
       await fetchStudents(); // Refresh the list
       return result;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar estudiante');
+      setError(err instanceof Error ? err.message : 'Error al desactivar estudiante');
       throw err;
     } finally {
       setLoading(false);
