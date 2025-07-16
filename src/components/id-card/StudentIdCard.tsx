@@ -80,7 +80,7 @@ export function StudentIdCard({ student, logo, colors }: StudentIdCardProps) {
         style={{ backgroundColor: colors.primary }}
         className="h-16 flex items-center px-6 relative"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 z-10">
           {logo && (
             <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center p-1">
               <Image src={logo} alt="Logo Institucional" width={36} height={36} className="object-contain" />
@@ -88,19 +88,18 @@ export function StudentIdCard({ student, logo, colors }: StudentIdCardProps) {
           )}
           <span className="text-white font-bold text-lg tracking-wider">SOFIA EDUCA</span>
         </div>
-        <div 
-            className="absolute -right-10 -top-8 w-40 h-24 opacity-80"
+         <div 
+            className="absolute -right-8 -top-12 w-36 h-36 rounded-full"
             style={{ 
               backgroundColor: colors.secondary,
-              clipPath: 'path("M 50 0 C 77.61 0 100 22.39 100 50 C 100 77.61 77.61 100 50 100 C 22.39 100 0 77.61 0 50 C 0 22.39 22.39 0 50 0 Z M 120 0 L 120 100 L 20 100")'
             }}
         />
       </div>
 
       {/* Body */}
-      <div className="flex-1 px-6 py-4 flex gap-5 items-center">
+      <div className="flex-1 px-6 py-4 flex gap-5 items-center z-10">
         {/* Photo */}
-        <div className="w-28 h-36 rounded-lg overflow-hidden border-4 border-white shadow-md flex-shrink-0">
+        <div className="w-28 h-36 rounded-lg overflow-hidden border-4 border-white shadow-md flex-shrink-0 ml-2">
           <Image
             src={studentData.url_avatar || 'https://placehold.co/200x250.png'}
             alt={studentData.nombre}
@@ -140,13 +139,13 @@ export function StudentIdCard({ student, logo, colors }: StudentIdCardProps) {
 
       {/* Decorative elements */}
       <div 
-        className="absolute -left-12 -bottom-16 w-48 h-48 rounded-full opacity-80"
+        className="absolute -left-20 -bottom-28 w-64 h-64 rounded-full opacity-80"
         style={{ backgroundColor: colors.secondary }}
       />
        <div 
-        className="absolute -right-8 top-20 w-24 h-24 rounded-full"
+        className="absolute top-16 right-0 w-1/2 h-full"
         style={{ 
-            backgroundImage: 'radial-gradient(circle, hsla(180, 50%, 70%, 0.2) 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(circle at 1px 1px, hsla(0, 0%, 0%, 0.08) 1px, transparent 0)',
             backgroundSize: '8px 8px'
         }}
       />

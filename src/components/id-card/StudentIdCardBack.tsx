@@ -31,7 +31,7 @@ export function StudentIdCardBack({ logo, termsText, contact, colors }: StudentI
         style={{ backgroundColor: colors.primary }}
         className="h-16 flex items-center justify-between px-6 relative"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 z-10">
           {logo && (
             <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center p-1">
               <Image src={logo} alt="Logo Institucional" width={36} height={36} className="object-contain" />
@@ -40,10 +40,9 @@ export function StudentIdCardBack({ logo, termsText, contact, colors }: StudentI
           <span className="text-white font-bold text-lg tracking-wider">SOFIA EDUCA</span>
         </div>
         <div 
-            className="absolute -right-10 -top-8 w-40 h-24 opacity-80"
+            className="absolute -right-8 -top-12 w-36 h-36 rounded-full"
             style={{ 
               backgroundColor: colors.secondary,
-              clipPath: 'path("M 50 0 C 77.61 0 100 22.39 100 50 C 100 77.61 77.61 100 50 100 C 22.39 100 0 77.61 0 50 C 0 22.39 22.39 0 50 0 Z M 120 0 L 120 100 L 20 100")'
             }}
         />
       </div>
@@ -70,19 +69,14 @@ export function StudentIdCardBack({ logo, termsText, contact, colors }: StudentI
       </div>
 
       {/* Footer decorative element */}
-      <div className="h-10 relative overflow-hidden">
-        <div 
-          className="absolute -left-12 -bottom-2 w-full h-24 opacity-80"
-          style={{ 
-            backgroundColor: colors.primary,
-            transform: 'skewY(-5deg)',
-          }}
-        />
+      <div 
+        className="h-8 absolute bottom-0 left-0 right-0"
+        style={{ backgroundColor: colors.primary }}
+      >
          <div 
-          className="absolute -right-10 -bottom-16 w-48 h-24"
+          className="absolute -bottom-16 right-8 w-32 h-32 rounded-full"
           style={{ 
             backgroundColor: colors.secondary,
-            clipPath: 'path("M 50 0 C 77.61 0 100 22.39 100 50 C 100 77.61 77.61 100 50 100 C 22.39 100 0 77.61 0 50 C 0 22.39 22.39 0 50 0 Z")'
           }}
         />
       </div>
