@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -16,25 +17,25 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace('/login');
         return;
       }
 
       if (allowedRoles && usuario && !allowedRoles.includes(usuario.rol)) {
-        // Redirigir según el rol del usuario si no tiene permisos
+        // Redirect based on the user's actual role if they try to access a forbidden page
         switch (usuario.rol) {
           case 'admin':
           case 'propietario':
-            router.push('/admin/dashboard');
+            router.replace('/admin/dashboard');
             break;
           case 'profesor':
-            router.push('/teacher/dashboard');
+            router.replace('/teacher/dashboard');
             break;
           case 'estudiante':
-            router.push('/student/dashboard');
+            router.replace('/student/dashboard');
             break;
           default:
-            router.push('/dashboard');
+            router.replace('/login');
         }
       }
     }
@@ -42,19 +43,20 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
-  if (!isAuthenticated) {
-    return null;
-  }
-
-  if (allowedRoles && usuario && !allowedRoles.includes(usuario.rol)) {
-    return null;
+  // If not authenticated or role not allowed, render nothing while redirecting
+  if (!isAuthenticated || (allowedRoles && usuario && !allowedRoles.includes(usuario.rol))) {
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-background">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        </div>
+    );
   }
 
   return <>{children}</>;
-} 
+}
