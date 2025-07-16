@@ -82,7 +82,7 @@ export function NewsPageClient() {
   const { teachers } = useTeachers();
   const { courses } = useCoursesList();
 
-  const defaultTab = searchParams.get('tab') === 'crear-aviso' ? 'crear-aviso' : 'tablon-de-anuncios';
+  const defaultTab = searchParams?.get('tab') === 'crear-aviso' ? 'crear-aviso' : 'tablon-de-anuncios';
 
   const form = useForm<NoticeFormValues>({
     resolver: zodResolver(noticeFormSchema),
