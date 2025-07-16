@@ -69,9 +69,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const params: (string | number)[] = [];
 
         if (q && typeof q === 'string') {
-          query += " AND (LOWER(e.nombre) LIKE ? OR LOWER(e.apellido) LIKE ? OR LOWER(e.id) LIKE ?)";
+          query += " AND (LOWER(e.nombre) LIKE ? OR LOWER(e.id) LIKE ?)";
           const search = `%${q.toLowerCase()}%`;
-          params.push(search, search, search);
+          params.push(search, search);
         }
 
         if (nivel && typeof nivel === 'string') {
