@@ -28,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning className={inter.className}>
+    <html lang="es" suppressHydrationWarning className={inter.variable}>
       <head>
         {/* Google Font links are removed as next/font handles this optimally */}
       </head>
