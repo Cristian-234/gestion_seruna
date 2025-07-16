@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -181,7 +182,7 @@ export default function StudentsPage() {
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
 
-  // Estado para el modal de eliminación rápida
+  // Modal de eliminación rápida
   const [isQuickDeleteOpen, setIsQuickDeleteOpen] = useState(false);
   const [quickDeleteSearch, setQuickDeleteSearch] = useState("");
 
@@ -338,28 +339,19 @@ export default function StudentsPage() {
   };
 
   const nextStep = async () => {
-    let isValid = false;
-    
+    let fieldsToValidate: (keyof StudentFormValues)[] = [];
     if (step === 1) {
-        isValid = await form.trigger([
-          'primer_nombre',
-          'apellido', 
-          'nombre_tutor',
-          'fecha_nacimiento',
-          'genero',
-          'nivel',
-          'grado',
-          'seccion'
-        ]);
-      } else if (step === 2) {
-        isValid = await form.trigger([
-          'telefono',
-          'correo',
-          'direccion',
-          'departamento',
-          'ciudad'
-        ]);
+      fieldsToValidate = [
+        'primer_nombre', 'apellido', 'nombre_tutor', 'fecha_nacimiento',
+        'genero', 'nivel', 'grado', 'seccion'
+      ];
+    } else if (step === 2) {
+      fieldsToValidate = [
+        'telefono', 'correo', 'direccion', 'departamento', 'ciudad'
+      ];
     }
+  
+    const isValid = await form.trigger(fieldsToValidate);
     
     if (isValid) {
       setStep(step + 1);
