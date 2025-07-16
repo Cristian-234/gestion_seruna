@@ -55,7 +55,7 @@ async function getCourseData(courseId: string) {
 export default async function CourseDetailPage({ params }: { params: { id: string } }) {
   const courseData = await getCourseData(params.id);
 
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   const userCookie = cookieStore.get('user');
   let studentId = '';
   if (userCookie) {
