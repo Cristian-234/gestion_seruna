@@ -29,55 +29,56 @@ export function StudentIdCardBack({ logo, termsText, contact, colors }: StudentI
       {/* Header */}
       <div 
         style={{ backgroundColor: colors.primary }}
-        className="h-16 flex items-center justify-between px-6 relative"
+        className="h-[64px] flex-shrink-0 flex items-center px-6 relative"
       >
-        <div className="flex items-center gap-3 z-10">
+        <div className="flex items-center gap-4 z-10">
           {logo && (
             <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center p-1">
               <Image src={logo} alt="Logo Institucional" width={36} height={36} className="object-contain" />
             </div>
           )}
-          <span className="text-white font-bold text-lg tracking-wider">SOFIA EDUCA</span>
+          <span className="text-white font-bold text-xl tracking-wider">SOFIA EDUCA</span>
         </div>
-        <div 
-            className="absolute -right-8 -top-12 w-36 h-36 rounded-full"
-            style={{ 
-              backgroundColor: colors.secondary,
-            }}
-        />
       </div>
 
+      {/* Top right decorative circle */}
+      <div
+        className="absolute -top-16 -right-16 w-48 h-48 rounded-full"
+        style={{
+          backgroundColor: colors.secondary,
+        }}
+      />
+      
       {/* Body */}
-      <div className="flex-1 px-8 py-6 flex flex-col justify-between">
-        <p className="text-xs leading-relaxed" style={{ color: colors.text }}>
+      <div className="flex-grow px-8 py-4 flex flex-col justify-between">
+        <p className="text-xs leading-normal" style={{ color: colors.text }}>
           {termsText}
         </p>
-        <div className="flex justify-between items-center text-xs" style={{ color: colors.text }}>
-          <div className="flex items-center gap-2">
-            <Phone className="h-4 w-4" />
-            <span>{contact.phone}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4" />
-            <span>{contact.website}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4" />
-            <span>{contact.address}</span>
-          </div>
-        </div>
       </div>
 
-      {/* Footer decorative element */}
-      <div 
-        className="h-8 absolute bottom-0 left-0 right-0"
+      {/* Footer */}
+      <div
         style={{ backgroundColor: colors.primary }}
+        className="h-12 flex-shrink-0 flex items-center justify-between px-8 text-white text-xs relative overflow-hidden"
       >
-         <div 
-          className="absolute -bottom-16 right-8 w-32 h-32 rounded-full"
-          style={{ 
+        <div className="flex items-center gap-2 z-10">
+            <Phone className="h-4 w-4" />
+            <span>{contact.phone}</span>
+        </div>
+        <div className="flex items-center gap-2 z-10">
+            <Globe className="h-4 w-4" />
+            <span>{contact.website}</span>
+        </div>
+        <div className="flex items-center gap-2 z-10">
+            <MapPin className="h-4 w-4" />
+            <span>{contact.address}</span>
+        </div>
+        {/* Bottom right decorative circle */}
+        <div
+            className="absolute -bottom-24 -right-16 w-48 h-48 rounded-full"
+            style={{
             backgroundColor: colors.secondary,
-          }}
+            }}
         />
       </div>
     </div>
