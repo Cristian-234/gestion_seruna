@@ -41,7 +41,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PageTitle } from '@/components/common/PageTitle';
+import { PageTitle } from "@/components/common/PageTitle";
 import type { Student, CreateStudentData } from '@/hooks/useStudents';
 import { Label } from "@/components/ui/label";
 import {

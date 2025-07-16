@@ -8,14 +8,8 @@ import { Button } from '@/components/ui/button';
 import { getConnection } from '@/lib/db';
 import { CourseDetailTabs } from './CourseDetailTabs';
 import { unstable_noStore as noStore } from 'next/cache';
-import { useAuth } from '@/hooks/useAuth'; // We will use this to get the user ID
 import { cookies } from 'next/headers'
 
-
-// NOTE: Since this is a server component, we can't use the useAuth hook directly.
-// We'd typically get the session from the server context (e.g., NextAuth.js, cookies).
-// For now, we will use a mocked ID but acknowledge the correct approach.
-const MOCKED_STUDENT_ID = 'S001';
 
 interface CourseDetails {
   id: string;
@@ -61,11 +55,17 @@ async function getCourseData(courseId: string) {
 export default async function CourseDetailPage({ params }: { params: { id: string } }) {
   const courseData = await getCourseData(params.id);
 
-  // In a real app, you'd get the studentId from the session on the server
-  // For example, by reading a secure, http-only cookie.
-  // const session = await getSession(); // hypothetical function
-  // const studentId = session?.user?.identificador || MOCKED_STUDENT_ID;
-  const studentId = MOCKED_STUDENT_ID; 
+  const cookieStore = cookies()
+  const userCookie = cookieStore.get('user');
+  let studentId = '';
+  if (userCookie) {
+    try {
+      const userData = JSON.parse(userCookie.value);
+      studentId = userData?.identificador || '';
+    } catch(e) {
+      console.error("Error parsing user cookie", e);
+    }
+  }
 
   if (!courseData) {
     notFound();

@@ -72,8 +72,8 @@ export default function LeavePage() {
     const fetchHistory = async (teacherId: string) => {
         setIsLoadingHistory(true);
         try {
-            const response = await fetch(`/api/permisos?studentId=${teacherId}`);
-            if (!response.ok) throw new Error("No se pudo cargar el historial.");
+            const response = await fetch(`/api/permisos?identificador=${teacherId}`);
+            if (!response.ok) throw new Error("No se pudo cargar el historial de licencias.");
             const data = await response.json();
             setLeaveRequests(data);
         } catch (error) {
@@ -104,7 +104,7 @@ export default function LeavePage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                studentId: usuario.identificador, // API expects studentId, which is just an identifier
+                identificador: usuario.identificador,
                 type: leaveType,
                 description,
                 startDate: format(startDate, 'yyyy-MM-dd'),
@@ -119,7 +119,7 @@ export default function LeavePage() {
 
         toast({
           title: "Solicitud Enviada",
-          description: "Tu solicitud de permiso ha sido enviada para su revisión.",
+          description: "Tu solicitud de licencia ha sido enviada para su revisión.",
           variant: "success"
         });
         
@@ -156,7 +156,7 @@ export default function LeavePage() {
                 throw new Error(errorData.error || 'No se pudo eliminar la solicitud.');
             }
 
-            toast({ title: "Solicitud Retirada", description: "Tu solicitud de permiso ha sido eliminada.", variant: "success"});
+            toast({ title: "Solicitud Retirada", description: "Tu solicitud de licencia ha sido eliminada.", variant: "success"});
             if(usuario?.identificador) {
               await fetchHistory(usuario.identificador);
             }
@@ -183,32 +183,34 @@ export default function LeavePage() {
     return (
         <>
             <div className="space-y-6">
-                <PageTitle title="Licencia y Permisos" icon={Hourglass} />
+                <PageTitle title="Solicitar Licencia" icon={Hourglass} />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
                     <form onSubmit={handleSubmit}>
                         <Card className="shadow-lg">
                             <CardHeader>
-                                <CardTitle>Nueva licencia</CardTitle>
+                                <CardTitle>Nueva Licencia</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="leave-type">Tipo de licencia</Label>
+                                    <Label htmlFor="leave-type">Tipo de Licencia</Label>
                                     <Select value={leaveType} onValueChange={setLeaveType} disabled={isSubmitting}>
                                         <SelectTrigger id="leave-type">
-                                            <SelectValue placeholder="--seleccionar--" />
+                                            <SelectValue placeholder="-- Seleccionar tipo --" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="Licencia casual">Licencia casual</SelectItem>
-                                            <SelectItem value="Licencia médica">Licencia médica</SelectItem>
-                                            <SelectItem value="Licencia personal">Licencia personal</SelectItem>
+                                            <SelectItem value="Enfermedad">Licencia por Enfermedad</SelectItem>
+                                            <SelectItem value="Asunto Personal">Licencia por Asunto Personal</SelectItem>
+                                            <SelectItem value="Capacitación">Licencia por Capacitación</SelectItem>
+                                            <SelectItem value="Otro">Otro</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="leave-description">Descripción de la licencia</Label>
+                                    <Label htmlFor="leave-description">Motivo de la Licencia</Label>
                                     <Textarea 
                                         id="leave-description" 
+                                        placeholder="Describa brevemente el motivo de su ausencia..." 
                                         className="min-h-[100px]" 
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
@@ -278,7 +280,7 @@ export default function LeavePage() {
                             <CardFooter>
                                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    {isSubmitting ? 'Enviando...' : 'ENTREGAR'}
+                                    {isSubmitting ? 'Enviando...' : 'Enviar Solicitud'}
                                 </Button>
                             </CardFooter>
                         </Card>
@@ -286,7 +288,9 @@ export default function LeavePage() {
 
                     <Card className="shadow-lg">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><Hourglass className="h-5 w-5" /> Hojas</CardTitle>
+                            <CardTitle className="flex items-center gap-2">
+                            <Hourglass className="h-5 w-5" /> Historial de Licencias
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             {isLoadingHistory ? (
@@ -298,25 +302,25 @@ export default function LeavePage() {
                                     {leaveRequests.map(request => (
                                         <AccordionItem key={request.id} value={`item-${request.id}`}>
                                             <AccordionTrigger className="hover:no-underline">
-                                                <div className="flex justify-between items-center w-full pr-4">
-                                                    <span className="font-medium text-primary">{request.tipo}</span>
-                                                    <span className="text-sm text-muted-foreground">{format(new Date(request.fecha_solicitud), "dd 'de' MMMM, yyyy", {locale: es})}</span>
-                                                </div>
+                                            <div className="flex justify-between items-center w-full pr-4">
+                                                <span className="font-medium text-foreground">{request.tipo}</span>
+                                                <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.estado])}>
+                                                    {request.estado}
+                                                </Badge>
+                                            </div>
                                             </AccordionTrigger>
                                             <AccordionContent className="p-4 space-y-3 bg-muted/30 rounded-md">
                                                 <div>
-                                                    <h4 className="font-semibold text-xs text-muted-foreground">ESTADO</h4>
-                                                     <Badge variant="outline" className={cn("capitalize", statusBadgeColors[request.estado])}>
-                                                        {request.estado}
-                                                    </Badge>
-                                                </div>
-                                                <div>
-                                                    <h4 className="font-semibold text-xs text-muted-foreground">DESCRIPCIÓN</h4>
-                                                    <p className="text-sm">{request.descripcion}</p>
+                                                    <h4 className="font-semibold text-xs text-muted-foreground">FECHA DE SOLICITUD</h4>
+                                                    <p className="text-sm">{format(new Date(request.fecha_solicitud), "dd 'de' MMMM, yyyy", {locale: es})}</p>
                                                 </div>
                                                 <div>
                                                     <h4 className="font-semibold text-xs text-muted-foreground">RANGO DE FECHAS</h4>
                                                     <p className="text-sm">{formatDateRange(request.fecha_inicio, request.fecha_fin)}</p>
+                                                </div>
+                                                <div>
+                                                    <h4 className="font-semibold text-xs text-muted-foreground">DESCRIPCIÓN</h4>
+                                                    <p className="text-sm">{request.descripcion}</p>
                                                 </div>
                                                 {request.estado === 'Pendiente' && (
                                                 <div>
@@ -332,14 +336,14 @@ export default function LeavePage() {
                                     ))}
                                 </Accordion>
                             ) : (
-                                <p className="text-center text-muted-foreground py-8">No tienes solicitudes de permiso.</p>
+                                <p className="text-center text-muted-foreground py-8">No tienes solicitudes de licencia.</p>
                             )}
                         </CardContent>
                         {leaveRequests.length > 5 && (
                             <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
-                                <Button variant="outline" size="sm">anterior</Button>
+                                <Button variant="outline" size="sm">Anterior</Button>
                                 <Button variant="default" size="sm">1</Button>
-                                <Button variant="outline" size="sm">próximo</Button>
+                                <Button variant="outline" size="sm">Siguiente</Button>
                             </CardFooter>
                         )}
                     </Card>
@@ -349,7 +353,7 @@ export default function LeavePage() {
                 open={isConfirmOpen}
                 onOpenChange={setIsConfirmOpen}
                 title="¿Estás seguro de que quieres retirar esta solicitud?"
-                description="Esta acción no se puede deshacer. Tu solicitud de permiso será eliminada permanentemente."
+                description="Esta acción no se puede deshacer. Tu solicitud de licencia será eliminada permanentemente."
                 onConfirm={handleDeleteRequest}
                 confirmText="Sí, retirar"
                 variant="destructive"
