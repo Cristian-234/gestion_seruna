@@ -30,9 +30,8 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning className={inter.variable}>
       <head>
-        {/* Google Font links are removed as next/font handles this optimally */}
       </head>
-      <body className="font-body antialiased bg-background text-foreground" suppressHydrationWarning>
+      <body className="font-body antialiased" suppressHydrationWarning>
         <AuthProvider>
           <ThemeProvider
             attribute="class"
