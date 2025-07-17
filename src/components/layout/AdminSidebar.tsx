@@ -1,3 +1,4 @@
+
 "use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -48,6 +49,7 @@ const managementNav = [
   { href: '/admin/students', label: 'Estudiantes', icon: GraduationCap },
   { href: '/admin/enrollment', label: 'Matrículas', icon: ClipboardEdit },
   { href: '/admin/courses', label: 'Cursos', icon: BookOpenText },
+  { href: '/admin/course-assignment', label: 'Asignación de Cursos', icon: NotebookText },
   { href: '/admin/id-card', label: 'Carnet de Estudiante', icon: CreditCard },
   { href: '/admin/attendance', label: 'Asistencias', icon: ClipboardCheck },
   { href: '/admin/news', label: 'Avisos', icon: Newspaper },

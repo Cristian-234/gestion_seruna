@@ -1,4 +1,5 @@
 
+
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -28,11 +29,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const updateFields = Object.keys(updateData)
-          .filter(key => updateData[key] !== undefined)
           .map(key => `${key} = ?`);
-        const updateValues = Object.keys(updateData)
-          .filter(key => updateData[key] !== undefined)
-          .map(key => updateData[key]);
+        
+        const updateValues = Object.values(updateData);
 
         if (updateFields.length === 0) {
           return res.status(400).json({ error: 'No hay campos para actualizar' });
