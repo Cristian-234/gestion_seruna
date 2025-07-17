@@ -3,6 +3,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
+import { serialize } from 'cookie';
 
 interface RawUsuario {
   id: number;
@@ -27,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     const [rows]: any[] = await conn.query(
-      'SELECT id, identificador, correo, contrasena, rol, tema FROM usuarios WHERE correo = ?',
+      'SELECT * FROM usuarios WHERE correo = ?',
       [correo]
     );
 
@@ -44,15 +45,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
     
+    // Fetch full user data to include in the cookie
+    let fullUsuarioData: any = { ...usuario };
+    if (usuario.rol === 'estudiante') {
+      const [studentRows]: any[] = await conn.query('SELECT * FROM estudiantes WHERE id = ?', [usuario.identificador]);
+      if (studentRows.length > 0) {
+        fullUsuarioData = { ...studentRows[0], ...usuario };
+      }
+    } else if (usuario.rol === 'profesor') {
+      const [teacherRows]: any[] = await conn.query('SELECT * FROM profesores WHERE id = ?', [usuario.identificador]);
+      if (teacherRows.length > 0) {
+        fullUsuarioData = { ...teacherRows[0], ...usuario };
+      }
+    }
+    
     conn.release();
 
-    const { contrasena: _, ...usuarioSinPassword } = usuario;
+    const { contrasena: _, ...usuarioSinPassword } = fullUsuarioData;
+    
+    const cookie = serialize('auth_token', JSON.stringify(usuarioSinPassword), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV !== 'development',
+      sameSite: 'strict',
+      maxAge: 60 * 60 * 24 * 7, // 1 week
+      path: '/',
+    });
 
+    res.setHeader('Set-Cookie', cookie);
     res.status(200).json({ 
       mensaje: 'Login exitoso', 
       usuario: usuarioSinPassword,
-      rol: usuario.rol,
-      tema: usuario.tema
     });
   } catch (error) {
     if (conn) conn.release();

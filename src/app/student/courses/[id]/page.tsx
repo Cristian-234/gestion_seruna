@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -55,8 +56,8 @@ async function getCourseData(courseId: string) {
 export default async function CourseDetailPage({ params }: { params: { id: string } }) {
   const courseData = await getCourseData(params.id);
 
-  const cookieStore = await cookies()
-  const userCookie = cookieStore.get('user');
+  const cookieStore = cookies()
+  const userCookie = cookieStore.get('auth_token');
   let studentId = '';
   if (userCookie) {
     try {

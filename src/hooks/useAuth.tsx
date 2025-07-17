@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,7 +7,7 @@ interface Usuario {
   id: number;
   identificador: string;
   correo: string;
-  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
+  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario' | 'inactivo';
   tema: 'claro' | 'oscuro';
   // Add more fields from 'estudiantes' or 'profesores' table if needed for display
   nombre?: string;
@@ -25,6 +26,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+async function fetchUser(): Promise<Usuario | null> {
+  try {
+    const res = await fetch('/api/user/session');
+    if (res.ok) {
+      const data = await res.json();
+      return data.user;
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching user session:", error);
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,16 +47,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Verify if a user is saved in localStorage on load
   useEffect(() => {
-    const usuarioGuardado = localStorage.getItem('user');
-    if (usuarioGuardado) {
-      try {
-        setUsuario(JSON.parse(usuarioGuardado));
-      } catch (error) {
-        console.error('Error parsing stored user:', error);
-        localStorage.removeItem('user');
-      }
-    }
-    setIsLoading(false);
+    fetchUser().then(user => {
+      setUsuario(user);
+      setIsLoading(false);
+    });
   }, []);
 
   const login = async (correo: string, contrasena: string): Promise<boolean> => {
@@ -59,7 +68,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (response.ok) {
         setUsuario(data.usuario);
-        localStorage.setItem('user', JSON.stringify(data.usuario));
         
         switch (data.usuario.rol) {
           case 'admin':
@@ -87,10 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = () => {
-    setUsuario(null);
-    localStorage.removeItem('user');
-    router.push('/login');
+  const logout = async () => {
+    try {
+      await fetch('/api/logout', { method: 'POST' });
+    } catch (error) {
+        console.error("Logout API call failed", error);
+    } finally {
+        setUsuario(null);
+        router.push('/login');
+    }
   };
 
   const updateTheme = async (tema: 'claro' | 'oscuro') => {
@@ -107,7 +120,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (response.ok) {
           const usuarioActualizado = { ...usuario, tema };
           setUsuario(usuarioActualizado);
-          localStorage.setItem('user', JSON.stringify(usuarioActualizado));
         } else {
           console.error('Error al actualizar tema en la base de datos');
         }
