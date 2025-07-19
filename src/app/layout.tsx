@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/hooks/useAuth';
 import { Inter } from 'next/font/google';
 import { initialConfig } from '@/lib/config';
+import Script from 'next/script';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -30,6 +31,11 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning className={inter.variable}>
       <head>
+        <Script 
+          src="https://unpkg.com/@elevenlabs/convai-widget-embed" 
+          async 
+          type="text/javascript"
+        />
       </head>
       <body className="font-body antialiased" suppressHydrationWarning>
         <AuthProvider>

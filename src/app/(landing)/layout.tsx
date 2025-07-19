@@ -9,6 +9,7 @@ export default function LandingLayout({
   return (
     <LandingShell>
       {children}
+      <elevenlabs-convai agent-id="agent_01k0f36bzdfc5b20nnvdswhxbj"></elevenlabs-convai>
     </LandingShell>
   );
 }
