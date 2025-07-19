@@ -46,6 +46,7 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
+            <elevenlabs-convai agent-id="agent_01k0f36bzdfc5b20nnvdswhxbj"></elevenlabs-convai>
             <Toaster />
           </ThemeProvider>
         </AuthProvider>
