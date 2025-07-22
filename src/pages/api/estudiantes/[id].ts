@@ -45,22 +45,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           delete updateData.nivel_grado;
         }
 
-        const updateFields = Object.keys(updateData)
-          .filter(key => updateData[key] !== undefined)
-          .map(key => `${key} = ?`);
+        const fieldsToUpdate = Object.entries(updateData)
+            .filter(([key, value]) => value !== undefined);
 
-        const updateValues = Object.keys(updateData)
-          .filter(key => updateData[key] !== undefined)
-          .map(key => updateData[key]);
-
-        if (updateFields.length === 0) {
-          return res.status(400).json({ error: 'No hay campos para actualizar' });
+        if (fieldsToUpdate.length === 0) {
+            return res.status(400).json({ error: 'No hay campos para actualizar' });
         }
 
-        const query = `UPDATE estudiantes SET ${updateFields.join(', ')} WHERE id = ?`;
-        updateValues.push(id);
+        const setClause = fieldsToUpdate.map(([key]) => `${key} = ?`).join(', ');
+        const values = fieldsToUpdate.map(([, value]) => value);
+        values.push(id);
+        
+        const query = `UPDATE estudiantes SET ${setClause} WHERE id = ?`;
 
-        await conn.query(query, updateValues);
+        await conn.query(query, values);
 
         res.status(200).json({ mensaje: 'Estudiante actualizado exitosamente' });
         break;
