@@ -31,7 +31,7 @@ import {
   CardTitle,
   CardFooter
 } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from '@/components/ui/input';
 import {
   Table,
@@ -339,29 +339,7 @@ export default function StudentsPage() {
   };
 
   const nextStep = async () => {
-    let fieldsToValidate: (keyof StudentFormValues)[] = [];
-    if (step === 1) {
-      fieldsToValidate = [
-        'primer_nombre', 'apellido', 'nombre_tutor', 'fecha_nacimiento',
-        'genero', 'nivel', 'grado', 'seccion'
-      ];
-    } else if (step === 2) {
-      fieldsToValidate = [
-        'telefono', 'correo', 'direccion', 'departamento', 'ciudad'
-      ];
-    }
-  
-    const isValid = await form.trigger(fieldsToValidate);
-    
-    if (isValid) {
-      setStep(step + 1);
-    } else {
-        toast({
-            title: "Campos incompletos",
-            description: "Por favor, revise los campos marcados en rojo.",
-            variant: "destructive"
-        })
-    }
+    setStep(step + 1);
   };
 
   const prevStep = () => {
@@ -372,27 +350,12 @@ export default function StudentsPage() {
     setIsSaving(true);
     try {
       const studentData: CreateStudentData = {
+        ...data,
         nombre: `${data.primer_nombre} ${data.apellido}`,
-        primer_nombre: data.primer_nombre,
-        apellido: data.apellido,
         url_avatar: photoPreview || "https://placehold.co/100x100.png",
-        correo: data.correo,
-        telefono: data.telefono,
-        fecha_matricula: data.fecha_matricula,
-        direccion: data.direccion,
-        id_clase: data.id_clase,
-        nombre_tutor: data.nombre_tutor,
-        contacto_tutor: data.contacto_tutor,
-        fecha_nacimiento: data.fecha_nacimiento,
-        genero: data.genero as any,
-        seccion: data.seccion,
-        departamento: data.departamento,
-        ciudad: data.ciudad,
-        correo_tutor: data.correo_tutor,
-        direccion_tutor: data.direccion_tutor,
-        fecha_nacimiento_tutor: data.fecha_nacimiento_tutor,
-        nivel: data.nivel,
         grado: Number(data.grado),
+        fecha_nacimiento: data.fecha_nacimiento || null,
+        fecha_nacimiento_tutor: data.fecha_nacimiento_tutor || null,
       };
 
       if (modalMode === 'add') {
@@ -1090,7 +1053,6 @@ export default function StudentsPage() {
                        <Button type="button" onClick={nextStep} className="bg-blue-600 hover:bg-blue-700">
                           próximo 
                           <ChevronRight className="ml-1 h-4 w-4" />
-                          <ChevronRight className="-ml-3 h-4 w-4" />
                       </Button>
                   ) : (
                       <Button type="submit" disabled={isSaving}>
@@ -1174,3 +1136,4 @@ export default function StudentsPage() {
     </>
   );
 }
+
