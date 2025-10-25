@@ -13,10 +13,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET':
-        // The ID here is the 'identificador' from the 'usuarios' table
         const [profesores] = await conn.query(`
           SELECT 
             p.*,
+            p.nombre as primer_nombre,
             CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
           LEFT JOIN clases c ON p.clase_id = c.id
@@ -33,6 +33,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'PUT':
         const updateData = req.body;
         
+        // The frontend sends 'primer_nombre', but the DB has 'nombre'. We need to map it.
+        if (updateData.primer_nombre) {
+            updateData.nombre = updateData.primer_nombre;
+            delete updateData.primer_nombre;
+        }
+
         const [existingTeacher] = await conn.query(
           'SELECT id FROM profesores WHERE identificador = ?',
           [id]
@@ -42,18 +48,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(404).json({ error: 'Profesor no encontrado' });
         }
 
-        const fieldsToUpdate = Object.keys(updateData)
+        const updateFields = Object.keys(updateData)
           .filter(key => updateData[key] !== undefined)
           .map(key => `${key} = ?`);
 
-        if (fieldsToUpdate.length === 0) {
+        if (updateFields.length === 0) {
           return res.status(400).json({ error: 'No hay campos para actualizar' });
         }
 
         const updateValues = Object.values(updateData).filter(v => v !== undefined);
         updateValues.push(id);
 
-        const query = `UPDATE profesores SET ${fieldsToUpdate.join(', ')} WHERE identificador = ?`;
+        const query = `UPDATE profesores SET ${updateFields.join(', ')} WHERE identificador = ?`;
         
         await conn.query(query, updateValues);
 

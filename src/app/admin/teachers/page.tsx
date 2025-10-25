@@ -91,17 +91,18 @@ export default function TeachersPage() {
   // Form fields state
   const [primer_nombre, setPrimerNombre] = useState('');
   const [apellido, setApellido] = useState('');
-  const [nivel, setNivel] = useState('');
-  const [grado, setGrado] = useState('');
-  const [seccion, setSeccion] = useState('');
-  const [materia_relacionada, setMateriaRelacionada] = useState('');
+  const [padre, setPadre] = useState('');
+  const [asignatura_id, setAsignaturaId] = useState('');
+  const [clase_id, setClaseId] = useState('');
   const [genero, setGenero] = useState('');
   const [fecha_nacimiento, setFechaNacimiento] = useState('');
-  const [numero_telefono, setNumeroTelefono] = useState('');
+  const [telefono, setTelefono] = useState('');
   const [correo, setCorreo] = useState('');
   const [direccion, setDireccion] = useState('');
-  const [contacto_referencia, setContactoReferencia] = useState('');
-  const [relacion_referencia, setRelacionReferencia] = useState('');
+  const [ciudad, setCiudad] = useState('');
+  const [codigo_postal, setCodigoPostal] = useState('');
+  const [estado, setEstado] = useState('Activo');
+
 
   // State for status management modal
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
@@ -146,17 +147,12 @@ export default function TeachersPage() {
       if (teacherToEdit) {
         setPrimerNombre(teacherToEdit.primer_nombre || '');
         setApellido(teacherToEdit.apellido || '');
-        setNivel(teacherToEdit.nivel || '');
-        setGrado(teacherToEdit.grado?.toString() || '');
-        setSeccion(teacherToEdit.seccion || '');
-        setMateriaRelacionada(teacherToEdit.materia_relacionada || '');
         setGenero(teacherToEdit.genero || '');
         setFechaNacimiento(teacherToEdit.fecha_nacimiento ? new Date(teacherToEdit.fecha_nacimiento).toISOString().split('T')[0] : '');
-        setNumeroTelefono(teacherToEdit.numero_telefono || '');
+        setTelefono(teacherToEdit.numero_telefono || '');
         setCorreo(teacherToEdit.correo || '');
         setDireccion(teacherToEdit.direccion || '');
-        setContactoReferencia(teacherToEdit.contacto_referencia || '');
-        setRelacionReferencia(teacherToEdit.relacion_referencia || '');
+        setEstado(teacherToEdit.estado || 'Activo');
       }
     }
   }, [modalMode, currentTeacherId, teachers]);
@@ -166,17 +162,17 @@ export default function TeachersPage() {
     setFormStep(1);
     setPrimerNombre('');
     setApellido('');
-    setNivel('');
-    setGrado('');
-    setSeccion('');
-    setMateriaRelacionada('');
+    setPadre('');
+    setAsignaturaId('');
+    setClaseId('');
     setGenero('');
     setFechaNacimiento('');
-    setNumeroTelefono('');
+    setTelefono('');
     setCorreo('');
     setDireccion('');
-    setContactoReferencia('');
-    setRelacionReferencia('');
+    setCiudad('');
+    setCodigoPostal('');
+    setEstado('Activo');
     setCurrentTeacherId(null);
   };
   
@@ -212,21 +208,20 @@ export default function TeachersPage() {
     e.preventDefault();
     setIsSubmitting(true);
     
-    const teacherDataPayload: CreateTeacherData = {
+    const teacherDataPayload: any = {
       primer_nombre,
       apellido,
       correo,
-      numero_telefono,
+      telefono,
       direccion,
       fecha_nacimiento,
       genero,
-      nivel: nivel as 'Primaria' | 'Secundaria',
-      grado: parseInt(grado),
-      seccion,
-      materia_relacionada,
-      contacto_referencia,
-      relacion_referencia,
-      estado: 'Activo'
+      padre,
+      asignatura_id: parseInt(asignatura_id),
+      clase_id: parseInt(clase_id),
+      ciudad,
+      codigo_postal,
+      estado
     };
 
     try {
@@ -290,14 +285,6 @@ export default function TeachersPage() {
   const filteredTeachers = teachers.filter(teacher => 
     `${teacher.primer_nombre} ${teacher.apellido}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
-  
-  const availableCoursesForForm = useMemo(() => {
-    if (!nivel || !grado || !courses) return [];
-    return courses.filter(course => 
-      course.nivel === nivel && 
-      course.grado?.toString() === grado
-    );
-  }, [nivel, grado, courses]);
 
   const selectedTeacherForStatusObject = teachers.find(t => t.id === selectedTeacherForStatus);
   const filteredTeachersForStatusModal = teachers.filter(t => 
@@ -652,52 +639,6 @@ export default function TeachersPage() {
                     <Input id="apellido" placeholder="Apellidos" value={apellido} onChange={e => setApellido(e.target.value)} required />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="level">Nivel</Label>
-                    <Select onValueChange={setNivel} value={nivel}>
-                      <SelectTrigger><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Primaria">Primaria</SelectItem>
-                        <SelectItem value="Secundaria">Secundaria</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="grade">Grado</Label>
-                    <Select onValueChange={setGrado} value={grado} disabled={!nivel}>
-                      <SelectTrigger><SelectValue placeholder={!nivel ? "Seleccione nivel" : "-- Grado --"}/></SelectTrigger>
-                      <SelectContent>
-                        {nivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                        {nivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="section">Sección</Label>
-                    <Select onValueChange={setSeccion} value={seccion}>
-                      <SelectTrigger><SelectValue placeholder="-- Sección --"/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                       <Label htmlFor="materia_relacionada">Materia Asignada</Label>
-                       <Select onValueChange={setMateriaRelacionada} value={materia_relacionada} disabled={availableCoursesForForm.length === 0}>
-                         <SelectTrigger><SelectValue placeholder={availableCoursesForForm.length === 0 ? "Filtros incompletos" : "-- Seleccionar Curso --"} /></SelectTrigger>
-                         <SelectContent>
-                           {availableCoursesForForm.map(course => (
-                             <SelectItem key={course.id} value={course.nombre}>{course.nombre}</SelectItem>
-                           ))}
-                         </SelectContent>
-                       </Select>
-                  </div>
-                </div>
                 <div className="grid gap-2">
                    <Label htmlFor="genero">Género</Label>
                    <Select onValueChange={setGenero} value={genero}>
@@ -724,33 +665,37 @@ export default function TeachersPage() {
            {formStep === 2 && (
              <>
               <DialogHeader>
-                <DialogTitle>Detalles de Contacto y Acceso</DialogTitle>
+                <DialogTitle>Detalles de Contacto y Asignación</DialogTitle>
                 <DialogDescription>
-                  Esta información será utilizada para las credenciales de acceso del docente.
+                  Información adicional y asignación académica.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmit}>
                   <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
-                      <div className="grid gap-2">
-                          <Label htmlFor="numero_telefono">Número de celular</Label>
-                          <Input id="numero_telefono" type="tel" maxLength={9} placeholder="987654321" value={numero_telefono} onChange={e => setNumeroTelefono(e.target.value.replace(/\D/g, ''))} required />
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="correo">Correo electrónico</Label>
-                          <Input id="correo" type="email" placeholder="Ej: docente@ejemplo.com" value={correo} onChange={e => setCorreo(e.target.value)} required />
+                      <div className="grid grid-cols-2 gap-4">
+                         <div className="grid gap-2">
+                              <Label htmlFor="telefono">Número de celular</Label>
+                              <Input id="telefono" type="tel" maxLength={20} placeholder="987654321" value={telefono} onChange={e => setTelefono(e.target.value.replace(/\D/g, ''))} required />
+                          </div>
+                          <div className="grid gap-2">
+                              <Label htmlFor="correo">Correo electrónico</Label>
+                              <Input id="correo" type="email" placeholder="Ej: docente@ejemplo.com" value={correo} onChange={e => setCorreo(e.target.value)} required />
+                          </div>
                       </div>
                       <div className="grid gap-2">
                           <Label htmlFor="direccion">Dirección</Label>
-                          <Input id="direccion" placeholder="Ej: Av. Principal 123, Ciudad" value={direccion} onChange={e => setDireccion(e.target.value)} />
+                          <Input id="direccion" placeholder="Ej: Av. Principal 123" value={direccion} onChange={e => setDireccion(e.target.value)} />
                       </div>
-                       <div className="grid gap-2">
-                          <Label htmlFor="contacto_referencia">Contacto de referencia</Label>
-                          <Input id="contacto_referencia" type="tel" maxLength={9} placeholder="912345678" value={contacto_referencia} onChange={e => setContactoReferencia(e.target.value.replace(/\D/g, ''))} />
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="relacion_referencia">Parentesco</Label>
-                          <Input id="relacion_referencia" placeholder="Ej: Esposa, Hermano, etc." value={relacion_referencia} onChange={e => setRelacionReferencia(e.target.value)} />
-                      </div>
+                       <div className="grid grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="ciudad">Ciudad</Label>
+                                <Input id="ciudad" placeholder="Ej: Lima" value={ciudad} onChange={e => setCiudad(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="codigo_postal">Código Postal</Label>
+                                <Input id="codigo_postal" placeholder="Ej: 15001" value={codigo_postal} onChange={e => setCodigoPostal(e.target.value)} />
+                            </div>
+                       </div>
                   </div>
                   <DialogFooter className="pt-4 mt-4 border-t">
                       <Button type="button" variant="outline" onClick={() => setFormStep(1)}>Atrás</Button>

@@ -21,7 +21,23 @@ interface Profesor {
   clase_id: number;
 }
 
-interface ProfesorInput extends Omit<Profesor, 'id' | 'identificador'> {}
+interface ProfesorInput {
+    primer_nombre: string;
+    apellido: string;
+    padre?: string;
+    asignatura_id: number;
+    genero: 'masculino' | 'femenino' | 'otro';
+    fecha_nacimiento: string;
+    imagen?: string;
+    telefono: string;
+    correo: string;
+    direccion: string;
+    ciudad: string;
+    codigo_postal: string;
+    estado: string;
+    clase_id: number;
+}
+
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
@@ -31,7 +47,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'GET':
         const [profesores] = await conn.query(`
           SELECT 
-            p.*,
+            p.id,
+            p.identificador,
+            p.nombre as primer_nombre,
+            p.apellido,
+            p.imagen as url_avatar,
+            p.correo,
+            p.telefono as numero_telefono,
+            p.estado,
             CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
           LEFT JOIN clases c ON p.clase_id = c.id
@@ -44,7 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'POST':
         const profesorData: ProfesorInput = req.body;
         
-        if (!profesorData.nombre || !profesorData.apellido || !profesorData.correo) {
+        if (!profesorData.primer_nombre || !profesorData.apellido || !profesorData.correo) {
           return res.status(400).json({ error: 'Nombre, apellido y correo son requeridos' });
         }
 
@@ -67,7 +90,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           profesorId,
-          profesorData.nombre,
+          profesorData.primer_nombre, // 'nombre' in DB
           profesorData.apellido,
           profesorData.padre || null,
           profesorData.asignatura_id,
