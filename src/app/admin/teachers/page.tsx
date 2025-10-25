@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -294,7 +295,7 @@ export default function TeachersPage() {
     if (!nivel || !grado || !courses) return [];
     return courses.filter(course => 
       course.nivel === nivel && 
-      course.grado.toString() === grado
+      course.grado?.toString() === grado
     );
   }, [nivel, grado, courses]);
 
@@ -357,7 +358,10 @@ export default function TeachersPage() {
         {requests.length > 0 ? (
           requests.map(req => (
             <div key={req.id} className="grid grid-cols-1 md:grid-cols-5 gap-4 py-3 border-b last:border-b-0 text-sm items-center">
-              <div className="font-medium text-foreground">{req.nombre_personal || 'N/A'}</div>
+              <div className="font-medium text-foreground flex items-center gap-2">
+                {req.nombre_personal || 'N/A'}
+                <Badge variant="outline" className="capitalize">{req.rol}</Badge>
+              </div>
               <div>{req.tipo}</div>
               <div>{format(new Date(req.fecha_solicitud), 'dd MMM, yyyy', { locale: es })}</div>
               <div>{`${format(new Date(req.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(req.fecha_fin), 'dd/MM/yy')}`}</div>
@@ -629,59 +633,60 @@ export default function TeachersPage() {
 
       <Dialog open={isModalOpen} onOpenChange={handleModalChange}>
         <DialogContent className="sm:max-w-lg">
-          <form onSubmit={handleSubmit}>
-            <DialogHeader>
-              <DialogTitle>{modalMode === 'add' ? 'Detalles del profesor' : 'Editar Detalles del Profesor'}</DialogTitle>
-              <DialogDescription>
-                Paso {formStep} de 2 - {formStep === 1 ? 'Información Personal' : 'Información de Contacto'}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
-              {formStep === 1 && (
-                <div className="space-y-4">
+          {formStep === 1 && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{modalMode === 'add' ? 'Detalles del profesor' : 'Editar Detalles del Profesor'}</DialogTitle>
+                <DialogDescription>
+                  {modalMode === 'add' 
+                    ? 'Complete la información básica del docente.' 
+                    : 'Modifique la información del docente según sea necesario.'
+                  }
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="name">Nombre completo</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Input id="primer_nombre" placeholder="Nombres" value={primer_nombre} onChange={e => setPrimerNombre(e.target.value)} required />
+                    <Input id="apellido" placeholder="Apellidos" value={apellido} onChange={e => setApellido(e.target.value)} required />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="name">Nombre completo</Label>
-                    <div className="grid grid-cols-2 gap-4">
-                      <Input id="primer_nombre" placeholder="Nombres" value={primer_nombre} onChange={e => setPrimerNombre(e.target.value)} required />
-                      <Input id="apellido" placeholder="Apellidos" value={apellido} onChange={e => setApellido(e.target.value)} required />
-                    </div>
+                    <Label htmlFor="level">Nivel</Label>
+                    <Select onValueChange={setNivel} value={nivel}>
+                      <SelectTrigger><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Primaria">Primaria</SelectItem>
+                        <SelectItem value="Secundaria">Secundaria</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="level">Nivel</Label>
-                      <Select onValueChange={setNivel} value={nivel}>
-                        <SelectTrigger><SelectValue placeholder="-- Nivel --"/></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Primaria">Primaria</SelectItem>
-                          <SelectItem value="Secundaria">Secundaria</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="grade">Grado</Label>
-                      <Select onValueChange={setGrado} value={grado} disabled={!nivel}>
-                        <SelectTrigger><SelectValue placeholder={!nivel ? "Seleccione nivel" : "-- Grado --"}/></SelectTrigger>
-                        <SelectContent>
-                          {nivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                          {nivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="grade">Grado</Label>
+                    <Select onValueChange={setGrado} value={grado} disabled={!nivel}>
+                      <SelectTrigger><SelectValue placeholder={!nivel ? "Seleccione nivel" : "-- Grado --"}/></SelectTrigger>
+                      <SelectContent>
+                        {nivel === 'Primaria' && primaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                        {nivel === 'Secundaria' && secondaryGrades.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="section">Sección</Label>
-                      <Select onValueChange={setSeccion} value={seccion}>
-                        <SelectTrigger><SelectValue placeholder="-- Sección --"/></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="A">A</SelectItem>
-                          <SelectItem value="B">B</SelectItem>
-                          <SelectItem value="C">C</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-2">
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="section">Sección</Label>
+                    <Select onValueChange={setSeccion} value={seccion}>
+                      <SelectTrigger><SelectValue placeholder="-- Sección --"/></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="A">A</SelectItem>
+                        <SelectItem value="B">B</SelectItem>
+                        <SelectItem value="C">C</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
                        <Label htmlFor="materia_relacionada">Materia Asignada</Label>
                        <Select onValueChange={setMateriaRelacionada} value={materia_relacionada} disabled={availableCoursesForForm.length === 0}>
                          <SelectTrigger><SelectValue placeholder={availableCoursesForForm.length === 0 ? "Filtros incompletos" : "-- Seleccionar Curso --"} /></SelectTrigger>
@@ -691,64 +696,72 @@ export default function TeachersPage() {
                            ))}
                          </SelectContent>
                        </Select>
-                    </div>
-                  </div>
-                  <div className="grid gap-2">
-                     <Label htmlFor="genero">Género</Label>
-                     <Select onValueChange={setGenero} value={genero}>
-                        <SelectTrigger id="genero"><SelectValue placeholder="Seleccionar género"/></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="masculino">Masculino</SelectItem>
-                            <SelectItem value="femenino">Femenino</SelectItem>
-                            <SelectItem value="otro">Otro</SelectItem>
-                        </SelectContent>
-                     </Select>
-                  </div>
-                   <div className="grid gap-2">
-                    <Label htmlFor="fecha_nacimiento">Fecha de nacimiento</Label>
-                     <Input id="fecha_nacimiento" type="date" value={fecha_nacimiento} onChange={(e) => setFechaNacimiento(e.target.value)} />
                   </div>
                 </div>
-              )}
-               {formStep === 2 && (
-                 <div className="space-y-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="numero_telefono">Número de celular</Label>
-                        <Input id="numero_telefono" type="tel" maxLength={9} placeholder="987654321" value={numero_telefono} onChange={e => setNumeroTelefono(e.target.value.replace(/\D/g, ''))} required />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="correo">Correo electrónico</Label>
-                        <Input id="correo" type="email" placeholder="Ej: docente@ejemplo.com" value={correo} onChange={e => setCorreo(e.target.value)} required />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="direccion">Dirección</Label>
-                        <Input id="direccion" placeholder="Ej: Av. Principal 123, Ciudad" value={direccion} onChange={e => setDireccion(e.target.value)} />
-                    </div>
-                     <div className="grid gap-2">
-                        <Label htmlFor="contacto_referencia">Contacto de referencia</Label>
-                        <Input id="contacto_referencia" type="tel" maxLength={9} placeholder="912345678" value={contacto_referencia} onChange={e => setContactoReferencia(e.target.value.replace(/\D/g, ''))} />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="relacion_referencia">Parentesco</Label>
-                        <Input id="relacion_referencia" placeholder="Ej: Esposa, Hermano, etc." value={relacion_referencia} onChange={e => setRelacionReferencia(e.target.value)} />
-                    </div>
+                <div className="grid gap-2">
+                   <Label htmlFor="genero">Género</Label>
+                   <Select onValueChange={setGenero} value={genero}>
+                      <SelectTrigger id="genero"><SelectValue placeholder="Seleccionar género"/></SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="masculino">Masculino</SelectItem>
+                          <SelectItem value="femenino">Femenino</SelectItem>
+                          <SelectItem value="otro">Otro</SelectItem>
+                      </SelectContent>
+                   </Select>
                 </div>
-              )}
-            </div>
-            
-            <DialogFooter className="pt-4 mt-4 border-t">
-              {formStep === 1 && <Button type="button" onClick={() => setFormStep(2)}>Siguiente <ChevronRight className="ml-2 h-4 w-4" /></Button>}
-              {formStep === 2 && (
-                <>
-                  <Button type="button" variant="outline" onClick={() => setFormStep(1)}>Atrás</Button>
-                  <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                    {modalMode === 'add' ? 'Guardar Maestro' : 'Guardar Cambios'}
-                  </Button>
-                </>
-              )}
-            </DialogFooter>
-          </form>
+                 <div className="grid gap-2">
+                  <Label htmlFor="fecha_nacimiento">Fecha de nacimiento</Label>
+                   <Input id="fecha_nacimiento" type="date" value={fecha_nacimiento} onChange={(e) => setFechaNacimiento(e.target.value)} />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => setFormStep(2)}>
+                  Próximo <ChevronRight className="ml-2 h-4 w-4" />
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+           {formStep === 2 && (
+             <>
+              <DialogHeader>
+                <DialogTitle>Detalles de Contacto y Acceso</DialogTitle>
+                <DialogDescription>
+                  Esta información será utilizada para las credenciales de acceso del docente.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit}>
+                  <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
+                      <div className="grid gap-2">
+                          <Label htmlFor="numero_telefono">Número de celular</Label>
+                          <Input id="numero_telefono" type="tel" maxLength={9} placeholder="987654321" value={numero_telefono} onChange={e => setNumeroTelefono(e.target.value.replace(/\D/g, ''))} required />
+                      </div>
+                      <div className="grid gap-2">
+                          <Label htmlFor="correo">Correo electrónico</Label>
+                          <Input id="correo" type="email" placeholder="Ej: docente@ejemplo.com" value={correo} onChange={e => setCorreo(e.target.value)} required />
+                      </div>
+                      <div className="grid gap-2">
+                          <Label htmlFor="direccion">Dirección</Label>
+                          <Input id="direccion" placeholder="Ej: Av. Principal 123, Ciudad" value={direccion} onChange={e => setDireccion(e.target.value)} />
+                      </div>
+                       <div className="grid gap-2">
+                          <Label htmlFor="contacto_referencia">Contacto de referencia</Label>
+                          <Input id="contacto_referencia" type="tel" maxLength={9} placeholder="912345678" value={contacto_referencia} onChange={e => setContactoReferencia(e.target.value.replace(/\D/g, ''))} />
+                      </div>
+                      <div className="grid gap-2">
+                          <Label htmlFor="relacion_referencia">Parentesco</Label>
+                          <Input id="relacion_referencia" placeholder="Ej: Esposa, Hermano, etc." value={relacion_referencia} onChange={e => setRelacionReferencia(e.target.value)} />
+                      </div>
+                  </div>
+                  <DialogFooter className="pt-4 mt-4 border-t">
+                      <Button type="button" variant="outline" onClick={() => setFormStep(1)}>Atrás</Button>
+                      <Button type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                        {modalMode === 'add' ? 'Guardar Maestro' : 'Guardar Cambios'}
+                      </Button>
+                  </DialogFooter>
+              </form>
+             </>
+          )}
         </DialogContent>
       </Dialog>
       

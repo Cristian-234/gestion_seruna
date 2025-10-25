@@ -16,15 +16,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             sp.estado, 
             sp.descripcion, 
             u.rol,
-            COALESCE(s.nombre, CONCAT(p.primer_nombre, ' ', p.apellido)) AS nombre_personal
+            COALESCE(s.nombre, CONCAT(p.nombre, ' ', p.apellido)) AS nombre_personal
         FROM 
             solicitudes_permiso sp
         JOIN 
             usuarios u ON sp.id_usuario = u.id
         LEFT JOIN 
-            estudiantes s ON u.identificador = s.id AND u.rol = 'estudiante'
+            estudiantes s ON u.identificador = s.identificador AND u.rol = 'estudiante'
         LEFT JOIN 
-            profesores p ON u.identificador = p.id AND u.rol = 'profesor'
+            profesores p ON u.identificador = p.identificador AND u.rol = 'profesor'
         ORDER BY 
             sp.fecha_solicitud DESC;
       `);
