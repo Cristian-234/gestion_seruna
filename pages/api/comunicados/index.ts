@@ -5,26 +5,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     if (req.method === 'GET') {
-      const [comunicados] = await conn.query('SELECT * FROM comunicados ORDER BY fecha DESC');
-      return res.status(200).json(comunicados);
+      const [avisos] = await conn.query('SELECT * FROM avisos ORDER BY fecha DESC');
+      return res.status(200).json(avisos);
     }
     if (req.method === 'POST') {
       const {
-        id,
+        identificador_emisor,
+        identificador_editor,
         titulo,
-        fecha,
-        remitente,
-        estado,
         contenido,
-        nombre_archivo,
-        tamano_archivo,
-        tipo_archivo
+        archivo,
+        importancia,
+        rol_destino,
+        clase_id
       } = req.body;
-      // Usar el procedimiento almacenado
-      await conn.query('CALL InsertarComunicado(?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-        id, titulo, fecha, remitente, estado, contenido, nombre_archivo, tamano_archivo, tipo_archivo
-      ]);
-      return res.status(201).json({ mensaje: 'Comunicado creado correctamente' });
+
+      await conn.query(
+        'INSERT INTO avisos (identificador_emisor, identificador_editor, titulo, contenido, archivo, importancia, rol_destino, clase_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+        [identificador_emisor, identificador_editor, titulo, contenido, archivo, importancia, rol_destino, clase_id]
+      );
+      return res.status(201).json({ mensaje: 'Aviso creado correctamente' });
     }
     res.status(405).json({ mensaje: 'Método no permitido' });
   } catch (error) {

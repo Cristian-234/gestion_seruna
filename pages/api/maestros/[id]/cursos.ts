@@ -4,7 +4,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   noStore();
-  const { id } = req.query;
+  const { id } = req.query; // 'id' is the professor's 'identificador'
 
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Método no permitido' });
@@ -17,19 +17,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
 
   try {
+    // Find the professor's numeric ID from 'profesores' table
+    const [profesorRows]: any[] = await conn.query('SELECT id FROM profesores WHERE identificador = ?', [id]);
+    if (profesorRows.length === 0) {
+      return res.status(404).json({ error: 'Profesor no encontrado' });
+    }
+    const profesorId = profesorRows[0].id;
+    
+    // Find courses where this professor is assigned via 'asignatura_id' in 'profesores' table
     const [rows] = await conn.query(`
       SELECT
-        id,
-        nombre,
-        nivel,
-        grado
+        c.id,
+        c.nombre,
+        c.seccion,
+        a.nombre as nombre_asignatura
       FROM
-        cursos
+        clases c
+      JOIN 
+        asignaturas a ON c.id = a.clase_id
+      JOIN
+        profesores p ON a.id = p.asignatura_id
       WHERE
-        id_instructor = ?
+        p.id = ?
       ORDER BY
-        nivel, grado, nombre;
-    `, [id]);
+        c.nombre, c.seccion;
+    `, [profesorId]);
 
     res.status(200).json(rows);
 

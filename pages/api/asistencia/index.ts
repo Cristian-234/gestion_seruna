@@ -1,57 +1,68 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { RowDataPacket } from 'mysql2';
 
 interface AttendanceRecord {
-  studentId: string;
-  courseId: string;
+  studentId: number; // Corresponds to 'estudiantes.id'
+  classId: number; // Corresponds to 'clases.id'
   date: string; // YYYY-MM-DD
-  status: 'Presente' | 'Ausente' | 'Tarde' | 'Justificado';
+  present: boolean;
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Método no permitido' });
-  }
-
-  const attendanceData: AttendanceRecord[] = req.body;
-
-  if (!Array.isArray(attendanceData) || attendanceData.length === 0) {
-    return res.status(400).json({ error: 'Datos de asistencia no válidos o vacíos.' });
-  }
-
   const conn = await getConnection();
   try {
-    await conn.beginTransaction();
+    if (req.method === 'POST') {
+      const attendanceData: AttendanceRecord[] = req.body;
 
-    const firstRecord = attendanceData[0];
-    const courseId = firstRecord.courseId;
-    const date = firstRecord.date;
+      if (!Array.isArray(attendanceData) || attendanceData.length === 0) {
+        return res.status(400).json({ error: 'Datos de asistencia no válidos o vacíos.' });
+      }
 
-    // Evitar duplicados: eliminar registros existentes para este curso y fecha
-    await conn.query(
-      'DELETE FROM registros_asistencia WHERE id_curso = ? AND fecha = ?',
-      [courseId, date]
-    );
+      await conn.beginTransaction();
 
-    // Preparar la consulta de inserción múltiple
-    const values = attendanceData.map(record => [
-      `ASIST-${record.studentId}-${Date.now()}`,
-      record.studentId,
-      record.courseId,
-      record.date,
-      record.status,
-    ]);
+      const firstRecord = attendanceData[0];
+      const classId = firstRecord.classId;
+      const date = firstRecord.date;
 
-    // Insertar los nuevos registros
-    await conn.query(
-      `INSERT INTO registros_asistencia (id, id_estudiante, id_curso, fecha, estado) VALUES ?`,
-      [values]
-    );
+      // Avoid duplicates: delete existing records for this class and date
+      await conn.query(
+        'DELETE FROM asistencia WHERE clase_id = ? AND DATE(fecha) = ?',
+        [classId, date]
+      );
 
-    await conn.commit();
-    res.status(201).json({ mensaje: 'Asistencia registrada exitosamente.' });
+      // Prepare the multi-insert query
+      const values = attendanceData.map(record => [
+        record.studentId,
+        record.present,
+        record.classId,
+        date // Use the same date for all records in the batch
+      ]);
+
+      if (values.length > 0) {
+        await conn.query(
+          `INSERT INTO asistencia (estudiante_id, presente, clase_id, fecha) VALUES ?`,
+          [values]
+        );
+      }
+      
+      await conn.commit();
+      res.status(201).json({ mensaje: 'Asistencia registrada exitosamente.' });
+
+    } else if (req.method === 'GET') {
+      // Handle fetching attendance if needed
+      const { clase_id, fecha } = req.query;
+      if(!clase_id || !fecha) {
+        return res.status(400).json({ error: 'Se requiere clase_id y fecha.' });
+      }
+      
+      const [rows] = await conn.query('SELECT * FROM asistencia WHERE clase_id = ? AND DATE(fecha) = ?', [clase_id, fecha]);
+      res.status(200).json(rows);
+
+    } else {
+      res.setHeader('Allow', ['GET', 'POST']);
+      res.status(405).json({ error: 'Método no permitido' });
+    }
   } catch (error) {
     await conn.rollback();
     console.error('Error al registrar la asistencia:', error);

@@ -2,19 +2,16 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
 export interface GradeEntry {
-  nombre_curso: string;
-  codigo_curso: string;
-  nota_final: number;
-};
-
-export interface BimesterGrades {
-  bimestre: number;
-  grades: GradeEntry[];
-  average: number;
-};
+  nombre_asignatura: string;
+  nombre_examen: string;
+  puntaje: number;
+  puntaje_total: number;
+  puntaje_aprobacion: number;
+  fecha: string;
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const { id } = req.query;
+  const { id } = req.query; // This is the student's numeric ID
 
   if (req.method !== 'GET') {
     return res.status(405).end('Método no permitido');
@@ -26,29 +23,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const conn = await getConnection();
   try {
-    const [bimesters]: any[] = await conn.query(
-      'SELECT id, bimestre, promedio FROM notas_bimestre WHERE id_estudiante = ? ORDER BY bimestre ASC',
+    // Calling a stored procedure to get student grades
+    const [grades]: any[] = await conn.query(
+      'CALL sp_obtener_notas_estudiante(?)',
       [id]
     );
-
-    const gradesData: BimesterGrades[] = [];
-
-    for (const bimester of bimesters) {
-      const [grades]: any[] = await conn.query(
-        'SELECT nombre_curso, codigo_curso, nota_final FROM entradas_notas WHERE id_nota_bimestre = ?',
-        [bimester.id]
-      );
-      
-      gradesData.push({
-        bimestre: bimester.bimestre,
-        grades: grades.map((g: any) => ({
-            nombre_curso: g.nombre_curso,
-            codigo_curso: g.codigo_curso,
-            nota_final: g.nota_final
-        })),
-        average: parseFloat(bimester.promedio),
-      });
-    }
+    
+    // The stored procedure returns an array of results inside an array.
+    const gradesData: GradeEntry[] = (grades[0] as any[]).map((g: any) => ({
+        nombre_asignatura: g.asignatura,
+        nombre_examen: g.examen,
+        puntaje: g.puntaje,
+        puntaje_total: g.puntaje_total,
+        puntaje_aprobacion: g.puntaje_aprobacion,
+        fecha: g.fecha,
+    }));
     
     res.status(200).json(gradesData);
   } catch (error) {

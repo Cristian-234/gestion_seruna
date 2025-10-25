@@ -6,66 +6,58 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     if (req.method === 'GET') {
-      let { nivel, grado, seccion, sesion, id_estudiante } = req.query;
-      if (!nivel || !grado || !seccion || !sesion) {
-        return res.status(400).json({ error: 'Faltan filtros requeridos: nivel, grado, sección y sesión' });
+      let { clase_id, sesion, id_estudiante } = req.query;
+      if (!clase_id || !sesion) {
+        return res.status(400).json({ error: 'Faltan filtros requeridos: clase_id y sesión' });
       }
-      if (Array.isArray(nivel)) nivel = nivel[0];
-      if (Array.isArray(grado)) grado = grado[0];
-      if (Array.isArray(seccion)) seccion = seccion[0];
+      if (Array.isArray(clase_id)) clase_id = clase_id[0];
       if (Array.isArray(sesion)) sesion = sesion[0];
       if (Array.isArray(id_estudiante)) id_estudiante = id_estudiante[0];
       
-      const nombre_clase = `${grado}º de ${nivel.charAt(0).toUpperCase() + nivel.slice(1)}`;
-      
-      const [reporteRows] = await conn.query(
-        'SELECT id FROM reportes_notas WHERE nombre_clase = ?',
-        [nombre_clase]
-      ) as RowDataPacket[][];
-
-      if (!Array.isArray(reporteRows) || reporteRows.length === 0) {
-        return res.status(404).json({ error: 'No existe reporte para la clase seleccionada' });
+      const [claseRows] = await conn.query('SELECT nombre, seccion FROM clases WHERE id = ?', [clase_id]) as RowDataPacket[][];
+      if (claseRows.length === 0) {
+        return res.status(404).json({ error: 'Clase no encontrada' });
       }
-      
-      const id_reporte = reporteRows[0].id;
-      
+      const nombre_clase = `${claseRows[0].nombre} - ${claseRows[0].seccion}`;
+
       const [materiasRows] = await conn.query(
-        'SELECT materia FROM materias_reportes_notas WHERE id_reporte_notas = ? ORDER BY id',
-        [id_reporte]
+        'SELECT nombre FROM asignaturas WHERE clase_id = ? ORDER BY id',
+        [clase_id]
       ) as RowDataPacket[][];
-      const materias = (materiasRows as RowDataPacket[]).map((row: any) => row.materia);
+      const materias = (materiasRows as RowDataPacket[]).map((row: any) => row.nombre);
       
       let puntuacionesQuery = `
         SELECT 
-          pn.id_estudiante,
-          pn.nombre_estudiante,
-          vn.id_materia,
-          mrn.materia,
-          vn.puntuacion
-        FROM puntuaciones_notas pn
-        JOIN valores_puntuaciones_notas vn ON pn.id = vn.id_puntuacion_nota
-        JOIN materias_reportes_notas mrn ON vn.id_materia = mrn.id
-        WHERE pn.id_reporte_notas = ?
+          n.estudiante_id,
+          CONCAT(e.nombre, ' ', e.apellido) as nombre_estudiante,
+          ex.asignatura_id,
+          a.nombre as materia,
+          n.puntaje
+        FROM notas n
+        JOIN estudiantes e ON n.estudiante_id = e.id
+        JOIN examenes ex ON n.examen_id = ex.id
+        JOIN asignaturas a ON ex.asignatura_id = a.id
+        WHERE ex.clase_id = ?
       `;
-      const queryParams = [id_reporte];
+      const queryParams: (string|number)[] = [clase_id];
 
       if (id_estudiante) {
-        puntuacionesQuery += ` AND pn.id_estudiante = ?`;
+        puntuacionesQuery += ` AND n.estudiante_id = ?`;
         queryParams.push(id_estudiante);
       }
-      puntuacionesQuery += ` ORDER BY pn.nombre_estudiante, mrn.id`;
+      puntuacionesQuery += ` ORDER BY nombre_estudiante, ex.asignatura_id`;
 
       const [puntuaciones] = await conn.query(puntuacionesQuery, queryParams) as RowDataPacket[][];
 
       const estudiantesMap: Record<string, { nombre: string, calificaciones: Record<string, number|null> }> = {};
       for (const row of puntuaciones as RowDataPacket[]) {
-        if (!estudiantesMap[row.id_estudiante]) {
-          estudiantesMap[row.id_estudiante] = {
+        if (!estudiantesMap[row.estudiante_id]) {
+          estudiantesMap[row.estudiante_id] = {
             nombre: row.nombre_estudiante,
             calificaciones: {}
           };
         }
-        estudiantesMap[row.id_estudiante].calificaciones[row.materia] = row.puntuacion;
+        estudiantesMap[row.estudiante_id].calificaciones[row.materia] = row.puntaje;
       }
       
       const estudiantes = Object.entries(estudiantesMap).map(([id, data]) => ({
@@ -84,7 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   } catch (error) {
     console.error('Error en reporte de calificaciones:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
     conn.release();
   }

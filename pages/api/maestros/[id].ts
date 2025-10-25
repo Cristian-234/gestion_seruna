@@ -13,12 +13,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET':
+        // The ID here is the 'identificador' from the 'usuarios' table
         const [profesores] = await conn.query(`
           SELECT 
             p.*,
-            CONCAT(p.clase, ' - ', p.seccion) as clase_display
+            CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
-          WHERE p.id = ?
+          LEFT JOIN clases c ON p.clase_id = c.id
+          WHERE p.identificador = ?
         `, [id]);
 
         if (!Array.isArray(profesores) || profesores.length === 0) {
@@ -32,7 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const updateData = req.body;
         
         const [existingTeacher] = await conn.query(
-          'SELECT id FROM profesores WHERE id = ?',
+          'SELECT id FROM profesores WHERE identificador = ?',
           [id]
         );
 
@@ -44,46 +46,35 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           .filter(key => updateData[key] !== undefined)
           .map(key => `${key} = ?`);
 
-        const updateValues = Object.keys(updateData)
-          .filter(key => updateData[key] !== undefined)
-          .map(key => updateData[key]);
-
         if (updateFields.length === 0) {
           return res.status(400).json({ error: 'No hay campos para actualizar' });
         }
 
-        const query = `UPDATE profesores SET ${updateFields.join(', ')} WHERE id = ?`;
+        const updateValues = Object.values(updateData);
         updateValues.push(id);
 
+        const query = `UPDATE profesores SET ${updateFields.join(', ')} WHERE identificador = ?`;
+        
         await conn.query(query, updateValues);
 
         res.status(200).json({ mensaje: 'Profesor actualizado exitosamente' });
         break;
 
       case 'DELETE':
-        const [teacherToDelete] = await conn.query(
-          'SELECT id FROM profesores WHERE id = ?',
-          [id]
-        );
-
-        if (!Array.isArray(teacherToDelete) || teacherToDelete.length === 0) {
-          return res.status(404).json({ error: 'Profesor no encontrado' });
-        }
-
+        // We delete from usuarios, and the foreign key constraint should cascade to 'profesores'
         await conn.query('DELETE FROM usuarios WHERE identificador = ?', [id]);
         
-        await conn.query('DELETE FROM profesores WHERE id = ?', [id]);
-
         res.status(200).json({ mensaje: 'Profesor eliminado exitosamente' });
         break;
 
       default:
+        res.setHeader('Allow', ['GET', 'PUT', 'DELETE']);
         res.status(405).json({ error: 'Método no permitido' });
     }
   } catch (error) {
     console.error('Error en API de profesor:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
     conn.release();
   }
-} 
+}

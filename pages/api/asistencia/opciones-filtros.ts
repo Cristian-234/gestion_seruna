@@ -1,4 +1,3 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -9,23 +8,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (req.method === 'GET') {
       const query = `
         SELECT DISTINCT
-          c.nivel,
-          c.grado,
-          c.seccion
-        FROM cursos c
-        WHERE c.nivel IS NOT NULL AND c.grado IS NOT NULL AND c.seccion IS NOT NULL
-        ORDER BY c.nivel, c.grado, c.seccion
+          nombre,
+          seccion
+        FROM clases
+        ORDER BY nombre, seccion
       `;
       
       const [rows] = await conn.query(query);
       
-      const niveles = [...new Set((rows as any[]).map(row => row.nivel))];
-      const grados = [...new Set((rows as any[]).map(row => row.grado))].sort((a, b) => a - b);
+      const clases = [...new Set((rows as any[]).map(row => row.nombre))];
       const secciones = [...new Set((rows as any[]).map(row => row.seccion).filter(Boolean))].sort();
       
       return res.status(200).json({
-        niveles,
-        grados,
+        clases,
         secciones
       });
     }

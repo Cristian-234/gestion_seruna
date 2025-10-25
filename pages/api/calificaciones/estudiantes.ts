@@ -6,27 +6,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     if (req.method === 'GET') {
-      let { nivel, grado, seccion } = req.query;
-      if (!nivel || !grado) { // Section is now optional for this endpoint
-        return res.status(400).json({ error: 'Faltan filtros requeridos: nivel y grado' });
+      let { clase_id } = req.query;
+      if (!clase_id) {
+        return res.status(400).json({ error: 'Falta el filtro requerido: clase_id' });
       }
-      if (Array.isArray(nivel)) nivel = nivel[0];
-      if (Array.isArray(grado)) grado = grado[0];
-      if (Array.isArray(seccion)) seccion = seccion[0];
+      if (Array.isArray(clase_id)) clase_id = clase_id[0];
       
       let query = `
-        SELECT id, nombre, primer_nombre, apellido, url_avatar, correo, nivel, grado, seccion, fecha_matricula
+        SELECT id, nombre, apellido, imagen as url_avatar, correo, clase_id
         FROM estudiantes
-        WHERE nivel = ? AND grado = ? AND estado = 'Activo'
+        WHERE clase_id = ?
       `;
-      const params: (string | number)[] = [nivel, Number(grado)];
+      const params: (string | number)[] = [clase_id];
       
-      if (seccion) {
-        query += ` AND seccion = ?`;
-        params.push(seccion);
-      }
-      
-      query += ` ORDER BY apellido, primer_nombre`;
+      query += ` ORDER BY apellido, nombre`;
       
       const [estudiantes] = await conn.query(query, params) as RowDataPacket[][];
       res.status(200).json({ estudiantes });

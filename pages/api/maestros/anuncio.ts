@@ -1,30 +1,22 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 interface AnnouncementRequest {
-    teacherId: string;
+    teacherId: string; // This is the 'identificador' from 'usuarios' table
     title: string;
     body: string;
     sendTo: 'all' | 'class' | 'student';
-    targetId: string; // Could be courseId or studentId or teacherId for 'all'
+    targetId: string; // Could be clase_id or estudiante_id
 }
 
-interface CourseAnnouncement extends RowDataPacket {
-  id: string;
+interface Notice extends RowDataPacket {
+  id: number;
   titulo: string;
   contenido: string;
   fecha: Date;
-  remitente: string;
-}
-
-interface GeneralAnnouncement extends RowDataPacket {
-  id: string;
-  titulo: string;
-  contenido: string;
-  fecha: Date;
-  remitente: string;
+  emisor_nombre: string;
+  emisor_apellido: string;
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -37,78 +29,51 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'ID del profesor es requerido.' });
         }
 
-        const [teacherDetails] = await conn.query<RowDataPacket[]>('SELECT primer_nombre, apellido FROM profesores WHERE id = ?', [queryTeacherId]);
-        const teacherName = teacherDetails.length > 0 ? `${teacherDetails[0].primer_nombre} ${teacherDetails[0].apellido}`.trim() : 'Docente';
-        
-        // Get announcements for specific courses taught by the teacher
-        const [courseAnnouncements] = await conn.query<CourseAnnouncement[]>(
-            `SELECT a.id, a.titulo, a.contenido, a.fecha, c.nombre AS remitente 
-             FROM anuncios_cursos a
-             JOIN cursos c ON a.id_curso = c.id
-             WHERE c.id_instructor = ? ORDER BY a.fecha DESC`,
+        // Get announcements sent by this teacher
+        const [generalAnnouncements] = await conn.query<Notice[]>(
+            `SELECT a.id, a.titulo, a.contenido, a.fecha, p.nombre as emisor_nombre, p.apellido as emisor_apellido
+             FROM avisos a
+             JOIN profesores p ON a.identificador_emisor = p.identificador
+             WHERE a.identificador_emisor = ? ORDER BY a.fecha DESC`,
             [queryTeacherId]
         );
 
-        // Get general announcements sent by this teacher
-        const [generalAnnouncements] = await conn.query<GeneralAnnouncement[]>(
-            `SELECT id, titulo, contenido, fecha, remitente 
-             FROM comunicados 
-             WHERE remitente = ? ORDER BY fecha DESC`,
-            [teacherName]
-        );
-
-        const allAnnouncements = [
-            ...courseAnnouncements.map(a => ({ ...a, tipo: 'Anuncio de Curso' as const })),
-            ...generalAnnouncements.map(a => ({ ...a, tipo: 'Comunicado General' as const }))
-        ].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+        const allAnnouncements = generalAnnouncements.map(a => ({ 
+            id: a.id,
+            titulo: a.titulo,
+            contenido: a.contenido,
+            fecha: a.fecha,
+            remitente: `${a.emisor_nombre} ${a.emisor_apellido}`,
+            tipo: a.clase_id ? 'Anuncio de Curso' : 'Comunicado General'
+        }));
 
         res.status(200).json(allAnnouncements);
         break;
 
       case 'POST':
         const { teacherId, title, body, sendTo, targetId } = req.body as AnnouncementRequest;
-        if (!teacherId || !title || !body || !sendTo || !targetId) {
+        if (!teacherId || !title || !body || !sendTo) {
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
 
         await conn.beginTransaction();
-        const [teacherNameResult] = await conn.query<RowDataPacket[]>('SELECT primer_nombre, apellido FROM profesores WHERE id = ?', [teacherId]);
-        const postTeacherName = teacherNameResult.length > 0 ? `${teacherNameResult[0].primer_nombre} ${teacherNameResult[0].apellido}`.trim() : 'Docente';
         
-        if (sendTo === 'class') {
-          const announcementId = `ANUNCIO-${Date.now()}`;
-          await conn.query(
-            `INSERT INTO anuncios_cursos (id, id_curso, titulo, contenido, fecha) VALUES (?, ?, ?, ?, NOW())`,
-            [announcementId, targetId, title, body]
-          );
-        } else {
-          const comunicadoId = `COM-${Date.now()}`;
-          await conn.query(
-            `INSERT INTO comunicados (id, titulo, contenido, fecha, remitente, estado) VALUES (?, ?, ?, NOW(), ?, 'informativo')`,
-            [comunicadoId, title, body, postTeacherName]
-          );
-          
-          let studentIds: string[] = [];
-
-          if (sendTo === 'student') {
-            studentIds.push(targetId);
-          } else if (sendTo === 'all') { // All students of this teacher
-            const [studentsResult] = await conn.query<RowDataPacket[]>(
-              `SELECT DISTINCT ec.id_estudiante 
-               FROM estudiantes_cursos ec
-               JOIN cursos c ON ec.id_curso = c.id
-               WHERE c.id_instructor = ?`,
-              [targetId] // Here, targetId is the teacherId
-            );
-            studentIds = studentsResult.map(row => row.id_estudiante);
-          }
-
-          // You would need a recipients table to link comunicados to specific students
-          // For now, this is a general broadcast to students of a teacher
-        }
+        const [result] = await conn.query<ResultSetHeader>(
+            `INSERT INTO avisos (identificador_emisor, identificador_editor, titulo, contenido, importancia, rol_destino, clase_id) 
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+                teacherId, 
+                teacherId, // Assuming teacher is also the editor
+                title, 
+                body, 
+                1, // Default importance
+                sendTo === 'student' ? 'estudiante' : null,
+                sendTo === 'class' ? targetId : null
+            ]
+        );
         
         await conn.commit();
-        res.status(201).json({ mensaje: 'Anuncio enviado exitosamente.' });
+        res.status(201).json({ mensaje: 'Anuncio enviado exitosamente.', id: result.insertId });
         break;
 
       case 'PUT':
@@ -117,27 +82,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             return res.status(400).json({ error: 'Faltan campos para actualizar.' });
         }
         
-        await conn.beginTransaction();
-        try {
-            if (String(updateId).startsWith('ANUNCIO-')) {
-                await conn.query(
-                    'UPDATE anuncios_cursos SET titulo = ?, contenido = ? WHERE id = ?',
-                    [updateTitle, updateBody, updateId]
-                );
-            } else if (String(updateId).startsWith('COM-')) {
-                await conn.query(
-                    'UPDATE comunicados SET titulo = ?, contenido = ? WHERE id = ?',
-                    [updateTitle, updateBody, updateId]
-                );
-            } else {
-                return res.status(400).json({ error: 'ID de anuncio no válido.' });
-            }
-            await conn.commit();
-            res.status(200).json({ mensaje: 'Anuncio actualizado correctamente.' });
-        } catch(e) {
-            await conn.rollback();
-            throw e;
-        }
+        await conn.query(
+            'UPDATE avisos SET titulo = ?, contenido = ? WHERE id = ?',
+            [updateTitle, updateBody, updateId]
+        );
+        res.status(200).json({ mensaje: 'Anuncio actualizado correctamente.' });
         break;
         
       case 'DELETE':
@@ -145,27 +94,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!deleteId) {
             return res.status(400).json({ error: 'ID del anuncio es requerido.' });
         }
-        await conn.beginTransaction();
-        try {
-            let deleted = false;
-            if (String(deleteId).startsWith('ANUNCIO-')) {
-                const [result] = await conn.query<ResultSetHeader>('DELETE FROM anuncios_cursos WHERE id = ?', [deleteId]);
-                if (result.affectedRows > 0) deleted = true;
-            } else if (String(deleteId).startsWith('COM-')) {
-                 const [result] = await conn.query<ResultSetHeader>('DELETE FROM comunicados WHERE id = ?', [deleteId]);
-                if (result.affectedRows > 0) deleted = true;
-            }
-            
-            if (!deleted) {
-                return res.status(404).json({ error: 'Anuncio no encontrado.' });
-            }
-            
-            await conn.commit();
-            res.status(200).json({ mensaje: 'Anuncio eliminado correctamente.' });
-        } catch (e) {
-            await conn.rollback();
-            throw e;
+        const [deleteResult] = await conn.query<ResultSetHeader>('DELETE FROM avisos WHERE id = ?', [deleteId]);
+        
+        if (deleteResult.affectedRows === 0) {
+            return res.status(404).json({ error: 'Anuncio no encontrado.' });
         }
+        
+        res.status(200).json({ mensaje: 'Anuncio eliminado correctamente.' });
         break;
 
       default:

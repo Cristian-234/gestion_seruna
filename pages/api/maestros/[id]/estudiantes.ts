@@ -1,11 +1,10 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   noStore();
-  const { id } = req.query;
+  const { id } = req.query; // 'id' is the professor's 'identificador'
 
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Método no permitido' });
@@ -22,27 +21,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       SELECT DISTINCT
         e.id,
         e.nombre,
-        e.primer_nombre,
         e.apellido,
-        e.url_avatar,
+        e.imagen as url_avatar,
         e.correo,
         e.telefono,
-        e.nivel,
-        e.grado,
-        e.seccion,
-        e.nombre_tutor
+        c.nombre as clase_nombre,
+        c.seccion
       FROM
         profesores p
       JOIN
-        cursos c ON p.id = c.id_instructor
+        clases c ON p.clase_id = c.id
       JOIN
-        estudiantes_cursos ec ON c.id = ec.id_curso
-      JOIN
-        estudiantes e ON ec.id_estudiante = e.id
+        estudiantes e ON c.id = e.clase_id
       WHERE
-        p.id = ?
+        p.identificador = ?
       ORDER BY
-        e.apellido, e.primer_nombre;
+        e.apellido, e.nombre;
     `, [id]);
 
     res.status(200).json(rows);

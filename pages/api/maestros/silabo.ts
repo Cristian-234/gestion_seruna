@@ -1,13 +1,13 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 
-interface CourseSyllabus extends RowDataPacket {
-  id: string;
-  nombre: string;
-  url_plan_estudios: string | null;
+interface Syllabus extends RowDataPacket {
+  id: number;
+  clase_id: number;
+  asignatura_id: number;
+  archivo: string;
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -17,40 +17,40 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET':
-        const { teacherId, level, grade } = req.query;
+        const { claseId, asignaturaId } = req.query;
 
-        if (!teacherId || typeof teacherId !== 'string') {
-          return res.status(400).json({ error: 'ID del docente es requerido.' });
-        }
-        if (!level || typeof level !== 'string' || !grade || typeof grade !== 'string') {
-          return res.status(400).json({ error: 'Nivel y grado son requeridos.' });
+        if (!claseId || typeof claseId !== 'string' || !asignaturaId || typeof asignaturaId !== 'string') {
+          return res.status(400).json({ error: 'ID de la clase y de la asignatura son requeridos.' });
         }
         
-        const [rows] = await conn.query<CourseSyllabus[]>(
-          `SELECT id, nombre, url_plan_estudios
-           FROM cursos 
-           WHERE id_instructor = ? AND nivel = ? AND grado = ?
-           ORDER BY nombre`,
-          [teacherId, level, grade]
+        const [rows] = await conn.query<Syllabus[]>(
+          `SELECT * FROM syllabus WHERE clase_id = ? AND asignatura_id = ?`,
+          [claseId, asignaturaId]
         );
         
         res.status(200).json(rows);
         break;
 
       case 'POST':
-        const { courseId, syllabusUrl } = req.body;
+        const { clase_id: postClaseId, asignatura_id: postAsignaturaId, archivo } = req.body;
 
-        if (!courseId || typeof courseId !== 'string' || !syllabusUrl || typeof syllabusUrl !== 'string') {
-          return res.status(400).json({ error: 'ID del curso y URL del sílabo son requeridos.' });
+        if (!postClaseId || !postAsignaturaId || !archivo) {
+          return res.status(400).json({ error: 'ID de clase, asignatura y URL del archivo son requeridos.' });
         }
 
-        const [updateResult] = await conn.query<ResultSetHeader>(
-          'UPDATE cursos SET url_plan_estudios = ? WHERE id = ?',
-          [syllabusUrl, courseId]
-        );
+        // Upsert logic: Update if exists, otherwise insert
+        const [existing] = await conn.query<Syllabus[]>('SELECT id FROM syllabus WHERE clase_id = ? AND asignatura_id = ?', [postClaseId, postAsignaturaId]);
 
-        if (updateResult.affectedRows === 0) {
-          return res.status(404).json({ error: 'Curso no encontrado.' });
+        if (existing.length > 0) {
+            await conn.query<ResultSetHeader>(
+                'UPDATE syllabus SET archivo = ? WHERE id = ?',
+                [archivo, existing[0].id]
+            );
+        } else {
+            await conn.query<ResultSetHeader>(
+                'INSERT INTO syllabus (clase_id, asignatura_id, archivo) VALUES (?, ?, ?)',
+                [postClaseId, postAsignaturaId, archivo]
+            );
         }
 
         res.status(200).json({ mensaje: 'Sílabo actualizado exitosamente.' });

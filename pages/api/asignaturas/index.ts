@@ -2,42 +2,20 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const conn = await getConnection();
   if (req.method === 'GET') {
     try {
-      const conn = await getConnection();
+      const { clase_id } = req.query;
       
-      const [tableExists] = await conn.query(`
-        SELECT COUNT(*) as count 
-        FROM information_schema.tables 
-        WHERE table_schema = DATABASE() 
-        AND table_name = 'materias_reportes_notas'
-      `);
-      
-      if ((tableExists as any[])[0].count === 0) {
-        const predefinedSubjects = [
-          { id: 1, name: 'Matemáticas' },
-          { id: 2, name: 'Lenguaje y Literatura' },
-          { id: 3, name: 'Ciencias Naturales' },
-          { id: 4, name: 'Ciencias Sociales' },
-          { id: 5, name: 'Inglés' },
-          { id: 6, name: 'Educación Física' },
-          { id: 7, name: 'Arte y Cultura' },
-          { id: 8, name: 'Tecnología' },
-          { id: 9, name: 'Religión' },
-          { id: 10, name: 'Música' }
-        ];
-        
-        conn.release();
-        return res.status(200).json(predefinedSubjects);
+      let query = 'SELECT id, nombre FROM asignaturas';
+      const params = [];
+      if(clase_id) {
+        query += ' WHERE clase_id = ?';
+        params.push(clase_id);
       }
-      
-      const [rows] = await conn.query(`
-        SELECT 
-          id,
-          materia as nombre
-        FROM materias_reportes_notas
-        ORDER BY materia
-      `);
+      query += ' ORDER BY nombre';
+
+      const [rows] = await conn.query(query, params);
       conn.release();
 
       const subjects = (rows as any[]).map((row: any) => ({
@@ -48,24 +26,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.status(200).json(subjects);
     } catch (error) {
       console.error('Error al obtener materias:', error);
-      
-      const fallbackSubjects = [
-        { id: 1, name: 'Matemáticas' },
-        { id: 2, name: 'Lenguaje y Literatura' },
-        { id: 3, name: 'Ciencias Naturales' },
-        { id: 4, name: 'Ciencias Sociales' },
-        { id: 5, name: 'Inglés' },
-        { id: 6, name: 'Educación Física' },
-        { id: 7, name: 'Arte y Cultura' },
-        { id: 8, name: 'Tecnología' },
-        { id: 9, name: 'Religión' },
-        { id: 10, name: 'Música' }
-      ];
-      
-      res.status(200).json(fallbackSubjects);
+      conn.release();
+      res.status(500).json({ error: 'Error interno del servidor' });
     }
     return;
   }
 
   return res.status(405).json({ error: 'Método no permitido' });
-} 
+}

@@ -3,48 +3,27 @@ import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
 interface Profesor {
-  id: string;
-  primer_nombre: string;
+  id: number;
+  identificador: string;
+  nombre: string;
   apellido: string;
-  url_avatar: string | null;
+  padre?: string;
+  asignatura_id: number;
+  genero: 'masculino' | 'femenino' | 'otro';
+  fecha_nacimiento: string;
+  imagen?: string;
+  telefono: string;
   correo: string;
-  numero_telefono: string | null;
-  direccion: string | null;
-  fecha_nacimiento: string | null;
-  genero: string | null;
-  nivel: string;
-  grado: number;
-  seccion: string | null;
-  materia_relacionada: string | null;
-  contacto_referencia: string | null;
-  relacion_referencia: string | null;
-  estado: 'Activo' | 'Inactivo';
+  direccion: string;
+  ciudad: string;
+  codigo_postal: string;
+  estado: string;
+  clase_id: number;
 }
 
-interface ProfesorInput {
-  primer_nombre: string;
-  apellido: string;
-  correo: string;
-  url_avatar?: string;
-  numero_telefono?: string;
-  direccion?: string;
-  fecha_nacimiento?: string;
-  genero?: string;
-  nivel?: string;
-  grado?: number;
-  seccion?: string;
-  materia_relacionada?: string;
-  contacto_referencia?: string;
-  relacion_referencia?: string;
-  estado?: 'Activo' | 'Inactivo';
-}
-
-function validateIdFormat(identifier: string): boolean {
-  if (identifier.length !== 11) return false;
-  const validTypes = ['T', 'S', 'O', 'A'];
-  if (!validTypes.includes(identifier[0])) return false;
-  const digits = identifier.slice(1);
-  return /^\d{10}$/.test(digits);
+interface ProfesorInput extends Omit<Profesor, 'id' | 'asignatura_id' | 'clase_id'> {
+  asignatura_id: number;
+  clase_id: number;
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -56,9 +35,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [profesores] = await conn.query(`
           SELECT 
             p.*,
-            CONCAT(p.nivel, ' ', p.grado, 'º - ', COALESCE(p.seccion, '')) as clase_display
+            CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
-          ORDER BY p.primer_nombre, p.apellido
+          LEFT JOIN clases c ON p.clase_id = c.id
+          ORDER BY p.nombre, p.apellido
         `);
         
         res.status(200).json(profesores);
@@ -67,12 +47,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'POST':
         const profesorData: ProfesorInput = req.body;
         
-        if (!profesorData.primer_nombre || !profesorData.apellido || !profesorData.correo) {
+        if (!profesorData.nombre || !profesorData.apellido || !profesorData.correo) {
           return res.status(400).json({ error: 'Nombre, apellido y correo son requeridos' });
-        }
-
-        if (!profesorData.nivel || !profesorData.grado) {
-          return res.status(400).json({ error: 'Nivel y grado son requeridos' });
         }
 
         const [existingUser] = await conn.query(
@@ -83,63 +59,61 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (Array.isArray(existingUser) && existingUser.length > 0) {
           return res.status(400).json({ error: 'El correo ya está registrado' });
         }
-
-        const { generateUniqueId } = require('../../../src/lib/idGenerator');
-        const profesorId = generateUniqueId('T');
+        
+        // This is a simplified ID generation. A real app might use UUIDs.
+        const profesorId = `T${Date.now()}`;
 
         const [result] = await conn.query(`
           INSERT INTO profesores (
-            id, primer_nombre, apellido, url_avatar, correo, numero_telefono,
-            direccion, fecha_nacimiento, genero, nivel, grado, seccion, materia_relacionada,
-            contacto_referencia, relacion_referencia, estado
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            identificador, nombre, apellido, padre, asignatura_id, genero,
+            fecha_nacimiento, imagen, telefono, correo, direccion, ciudad,
+            codigo_postal, estado, clase_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           profesorId,
-          profesorData.primer_nombre,
+          profesorData.nombre,
           profesorData.apellido,
-          profesorData.url_avatar || null,
+          profesorData.padre || null,
+          profesorData.asignatura_id,
+          profesorData.genero,
+          profesorData.fecha_nacimiento,
+          profesorData.imagen || 'default_user.png',
+          profesorData.telefono,
           profesorData.correo,
-          profesorData.numero_telefono || null,
-          profesorData.direccion || null,
-          profesorData.fecha_nacimiento || null,
-          profesorData.genero || null,
-          profesorData.nivel,  
-          profesorData.grado, 
-          profesorData.seccion || null,
-          profesorData.materia_relacionada || null,
-          profesorData.contacto_referencia || null,
-          profesorData.relacion_referencia || null,
-          profesorData.estado || 'Activo'
+          profesorData.direccion,
+          profesorData.ciudad,
+          profesorData.codigo_postal,
+          profesorData.estado,
+          profesorData.clase_id
         ]);
+        
+        const insertId = (result as any).insertId;
 
         let defaultPassword = '123456';
-        
         if (profesorData.fecha_nacimiento) {
-          try {
-            const [anio, mes, dia] = profesorData.fecha_nacimiento.split('-');
-            defaultPassword = `${dia.padStart(2, '0')}${mes.padStart(2, '0')}${anio}`;
-          } catch (error) {
-            console.error('Error formateando fecha para contraseña:', error);
-          }
+            const [year, month, day] = profesorData.fecha_nacimiento.split('-');
+            defaultPassword = `${day}${month}${year}`;
         }
         const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+        
         await conn.query(`
-          INSERT INTO usuarios (identificador, correo, contrasena, rol, tema)
-          VALUES (?, ?, ?, 'profesor', 'claro')
+          INSERT INTO usuarios (identificador, correo, contrasena, rol)
+          VALUES (?, ?, ?, 'profesor')
         `, [profesorId, profesorData.correo, hashedPassword]);
 
         res.status(201).json({ 
           mensaje: 'Profesor creado exitosamente',
-          id: profesorId 
+          id: insertId 
         });
         break;
 
       default:
+        res.setHeader('Allow', ['GET', 'POST']);
         res.status(405).json({ error: 'Método no permitido' });
     }
   } catch (error) {
     console.error('Error en API de profesores:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
     conn.release();
   }

@@ -6,14 +6,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (req.method === 'GET') {
       const [rows] = await conn.query(`
-        SELECT DISTINCT nivel, grado, seccion FROM cursos WHERE nivel IS NOT NULL ORDER BY nivel, grado, seccion
+        SELECT id, nombre, seccion FROM clases ORDER BY nombre, seccion
       `);
-      const niveles = [...new Set((rows as any[]).map(row => row.nivel))];
-      const grados = [...new Set((rows as any[]).map(row => row.grado))].sort((a, b) => a - b);
-      const secciones = [...new Set((rows as any[]).map(row => row.seccion).filter(Boolean))].sort();
-      // Sesiones simuladas (puedes adaptar a tu lógica real)
-      const sesiones = ['2025-26', '2024-25', '2023-24'];
-      res.status(200).json({ niveles, grados, secciones, sesiones });
+      
+      const clases = (rows as any[]).map(row => ({
+        id: row.id,
+        displayName: `${row.nombre} - ${row.seccion}`
+      }));
+      
+      const sesiones = ['2025-26', '2024-25', '2023-24']; // Mocked sessions
+      
+      res.status(200).json({ clases, sesiones });
     } else {
       res.status(405).json({ error: 'Método no permitido' });
     }
@@ -23,4 +26,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

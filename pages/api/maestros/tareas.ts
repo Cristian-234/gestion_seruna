@@ -10,61 +10,59 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET':
-        const { courseId, taskId } = req.query;
+        const { claseId, examenId } = req.query;
 
-        if (taskId) {
-            // Fetch a single task by its ID
-            const [task] = await conn.query<RowDataPacket[]>('SELECT * FROM tareas WHERE id = ?', [taskId]);
-            if (task.length === 0) {
-                return res.status(404).json({ error: 'Tarea no encontrada.' });
+        if (examenId) {
+            const [examen] = await conn.query<RowDataPacket[]>('SELECT * FROM examenes WHERE id = ?', [examenId]);
+            if (examen.length === 0) {
+                return res.status(404).json({ error: 'Examen no encontrado.' });
             }
-            res.status(200).json(task[0]);
-        } else if (courseId) {
-            // Fetch all tasks for a specific course
-            const [tasks] = await conn.query('SELECT * FROM tareas WHERE id_curso = ? ORDER BY fecha_entrega DESC', [courseId]);
-            res.status(200).json(tasks);
+            res.status(200).json(examen[0]);
+        } else if (claseId) {
+            const [examenes] = await conn.query('SELECT * FROM examenes WHERE clase_id = ? ORDER BY fecha DESC', [claseId]);
+            res.status(200).json(examenes);
         } else {
-            return res.status(400).json({ error: 'Se requiere ID del curso o de la tarea.' });
+            return res.status(400).json({ error: 'Se requiere ID de la clase o del examen.' });
         }
         break;
 
       case 'POST':
-        const { id_curso, titulo, descripcion, fecha_entrega } = req.body;
-        if (!id_curso || !titulo || !descripcion || !fecha_entrega) {
+        const { titulo, asignatura_id, clase_id, puntaje_total, puntaje_aprobacion } = req.body;
+        if (!titulo || !asignatura_id || !clase_id || !puntaje_total || !puntaje_aprobacion) {
           return res.status(400).json({ error: 'Faltan campos obligatorios.' });
         }
-        const newTaskId = `TASK-${Date.now()}`;
+        const newExamenId = `E${Date.now()}`;
         await conn.query(
-          `INSERT INTO tareas (id, id_curso, titulo, descripcion, fecha_entrega, estado, fecha_publicacion)
-           VALUES (?, ?, ?, ?, ?, 'Pendiente', NOW())`,
-          [newTaskId, id_curso, titulo, descripcion, fecha_entrega]
+          `INSERT INTO examenes (identificador, titulo, asignatura_id, clase_id, puntaje_total, puntaje_aprobacion)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [newExamenId, titulo, asignatura_id, clase_id, puntaje_total, puntaje_aprobacion]
         );
-        res.status(201).json({ mensaje: 'Tarea creada exitosamente', id: newTaskId });
+        res.status(201).json({ mensaje: 'Examen/Tarea creado exitosamente', identificador: newExamenId });
         break;
 
       case 'PUT':
-        const { id: updateId, titulo: updateTitulo, descripcion: updateDesc, fecha_entrega: updateFecha } = req.body;
-        if (!updateId || !updateTitulo || !updateDesc || !updateFecha) {
+        const { id: updateId, titulo: updateTitulo, puntaje_total: updatePuntajeTotal, puntaje_aprobacion: updatePuntajeAprobacion } = req.body;
+        if (!updateId || !updateTitulo || !updatePuntajeTotal || !updatePuntajeAprobacion) {
           return res.status(400).json({ error: 'Faltan campos obligatorios para actualizar.' });
         }
         await conn.query(
-          'UPDATE tareas SET titulo = ?, descripcion = ?, fecha_entrega = ? WHERE id = ?',
-          [updateTitulo, updateDesc, updateFecha, updateId]
+          'UPDATE examenes SET titulo = ?, puntaje_total = ?, puntaje_aprobacion = ? WHERE id = ?',
+          [updateTitulo, updatePuntajeTotal, updatePuntajeAprobacion, updateId]
         );
-        res.status(200).json({ mensaje: 'Tarea actualizada exitosamente' });
+        res.status(200).json({ mensaje: 'Examen/Tarea actualizado exitosamente' });
         break;
 
       case 'DELETE':
-        // Se espera que el ID venga en el body
         const { id: deleteId } = req.body;
         if (!deleteId) {
-          return res.status(400).json({ error: 'ID de la tarea es requerido.' });
+          return res.status(400).json({ error: 'ID del examen/tarea es requerido.' });
         }
-        const [deleteResult] = await conn.query('DELETE FROM tareas WHERE id = ?', [deleteId]) as [ResultSetHeader, any];
+        // Associated 'notas' will be deleted by cascade
+        const [deleteResult] = await conn.query('DELETE FROM examenes WHERE id = ?', [deleteId]) as [ResultSetHeader, any];
         if (deleteResult.affectedRows === 0) {
-            return res.status(404).json({ error: 'Tarea no encontrada o ya eliminada.' });
+            return res.status(404).json({ error: 'Examen no encontrado o ya eliminado.' });
         }
-        res.status(200).json({ mensaje: 'Tarea eliminada exitosamente' });
+        res.status(200).json({ mensaje: 'Examen/Tarea eliminado exitosamente' });
         break;
 
       default:
@@ -72,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         res.status(405).json({ error: `Método ${req.method} no permitido` });
     }
   } catch (error) {
-    console.error('Error en API de tareas de maestro:', error);
+    console.error('Error en API de examenes/tareas de maestro:', error);
     res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
     conn.release();

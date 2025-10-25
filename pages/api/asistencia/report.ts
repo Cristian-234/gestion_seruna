@@ -1,4 +1,3 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -9,25 +8,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  const { nivel, grado, seccion, date } = req.query;
+  const { clase_id, date } = req.query;
 
-  if (!nivel || !grado || !seccion || !date || typeof date !== 'string') {
-    return res.status(400).json({ error: 'Nivel, grado, sección y fecha son requeridos.' });
+  if (!clase_id || !date || typeof date !== 'string') {
+    return res.status(400).json({ error: 'clase_id y date son requeridos.' });
   }
 
   const conn = await getConnection();
   try {
     const [rows] = await conn.query(
       `SELECT
-        ra.id,
-        e.nombre as nombre_estudiante,
-        ra.estado
-       FROM registros_asistencia ra
-       JOIN estudiantes e ON ra.id_estudiante = e.id
-       JOIN cursos c ON ra.id_curso = c.id
-       WHERE c.nivel = ? AND c.grado = ? AND c.seccion = ? AND ra.fecha = ?
-       ORDER BY e.apellido, e.primer_nombre`,
-      [nivel, grado, seccion, date]
+        a.id,
+        CONCAT(e.nombre, ' ', e.apellido) as nombre_estudiante,
+        IF(a.presente, 'Presente', 'Ausente') as estado
+       FROM asistencia a
+       JOIN estudiantes e ON a.estudiante_id = e.id
+       WHERE a.clase_id = ? AND DATE(a.fecha) = ?
+       ORDER BY e.apellido, e.nombre`,
+      [clase_id, date]
     );
     res.status(200).json(rows);
   } catch (error) {
