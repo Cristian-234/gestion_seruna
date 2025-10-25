@@ -17,13 +17,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [estudiantes] = await conn.query(`
           SELECT 
             e.*,
-            CONCAT(e.grado, '° de ', e.nivel) as clase_display
+            CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM estudiantes e
-          WHERE e.id = ? AND e.estado = 'Activo'
+          LEFT JOIN clases c ON e.clase_id = c.id
+          WHERE e.identificador = ?
         `, [id]);
 
         if (!Array.isArray(estudiantes) || estudiantes.length === 0) {
-          return res.status(404).json({ error: 'Estudiante no encontrado o inactivo.' });
+          return res.status(404).json({ error: 'Estudiante no encontrado.' });
         }
 
         res.status(200).json(estudiantes[0]);
@@ -33,7 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const updateData = req.body;
         
         const [existingStudent] = await conn.query(
-          'SELECT id FROM estudiantes WHERE id = ?',
+          'SELECT id FROM estudiantes WHERE identificador = ?',
           [id]
         );
 
@@ -41,22 +42,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(404).json({ error: 'Estudiante no encontrado' });
         }
 
-        if ('nivel_grado' in updateData) {
-          delete updateData.nivel_grado;
+        // Clean up data before update to prevent errors
+        Object.keys(updateData).forEach(key => {
+            if (updateData[key] === '' || updateData[key] === undefined) {
+                updateData[key] = null;
+            }
+        });
+        
+        // This is a special case that shouldn't be in the DB
+        if ('clase_display' in updateData) {
+          delete updateData.clase_display;
         }
 
-        const fieldsToUpdate = Object.entries(updateData)
-            .filter(([key, value]) => value !== undefined);
+        const fieldsToUpdate = Object.keys(updateData);
 
         if (fieldsToUpdate.length === 0) {
             return res.status(400).json({ error: 'No hay campos para actualizar' });
         }
 
-        const setClause = fieldsToUpdate.map(([key]) => `${key} = ?`).join(', ');
-        const values = fieldsToUpdate.map(([, value]) => value);
+        const setClause = fieldsToUpdate.map(key => `${key} = ?`).join(', ');
+        const values = fieldsToUpdate.map(key => updateData[key]);
         values.push(id);
         
-        const query = `UPDATE estudiantes SET ${setClause} WHERE id = ?`;
+        const query = `UPDATE estudiantes SET ${setClause} WHERE identificador = ?`;
 
         await conn.query(query, values);
 
@@ -64,18 +72,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       case 'DELETE':
-        // Soft delete: Change student status to 'Inactivo'
+        // Soft delete: Change student status in 'usuarios' table
         const [deleteResult] = await conn.query(
-          "UPDATE estudiantes SET estado = 'Inactivo' WHERE id = ?",
+          "UPDATE usuarios SET rol = 'inactivo' WHERE identificador = ?",
           [id]
         );
         
         if ((deleteResult as any).affectedRows === 0) {
-          return res.status(404).json({ error: 'Estudiante no encontrado.' });
+          return res.status(404).json({ error: 'Estudiante no encontrado en usuarios.' });
         }
-        
+
+        // Optionally, update status in 'estudiantes' table too if it exists
         await conn.query(
-          "UPDATE usuarios SET rol = 'inactivo' WHERE identificador = ?",
+          "UPDATE estudiantes SET estado = 'Inactivo' WHERE identificador = ?",
           [id]
         );
 

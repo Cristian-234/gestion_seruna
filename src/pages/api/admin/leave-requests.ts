@@ -1,4 +1,3 @@
-
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -6,27 +5,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     if (req.method === 'GET') {
+      // NOTE: This query joins on `usuarios` to get the role, and then LEFT JOINs
+      // on `estudiantes` and `profesores` to get the name, regardless of the role.
+      // COALESCE is used to pick the first non-null name.
       const [rows] = await conn.query(`
         SELECT 
-            sp.id, 
-            sp.tipo, 
-            sp.fecha_solicitud, 
-            sp.fecha_inicio, 
-            sp.fecha_fin, 
-            sp.estado, 
-            sp.descripcion, 
+            p.id, 
+            p.tipo_permiso as tipo, 
+            p.fecha_envio as fecha_solicitud, 
+            p.fecha_inicio, 
+            p.fecha_fin, 
+            p.estado, 
+            p.descripcion, 
             u.rol,
-            COALESCE(s.nombre, p.nombre) AS nombre_personal
+            COALESCE(e.nombre, pr.nombre) AS nombre_personal
         FROM 
-            solicitudes_permiso sp
+            permisos p
         JOIN 
-            usuarios u ON sp.id_usuario = u.id
+            usuarios u ON p.identificador_emisor = u.identificador
         LEFT JOIN 
-            estudiantes s ON u.id = s.id AND u.rol = 'estudiante'
+            estudiantes e ON u.identificador = e.identificador AND u.rol = 'estudiante'
         LEFT JOIN 
-            profesores p ON u.id = p.id AND u.rol = 'profesor'
+            profesores pr ON u.identificador = pr.identificador AND u.rol = 'profesor'
         ORDER BY 
-            sp.fecha_solicitud DESC;
+            p.fecha_envio DESC;
       `);
       return res.status(200).json(rows);
     }
@@ -38,7 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       const [result] = await conn.query(
-        'UPDATE solicitudes_permiso SET estado = ? WHERE id = ?',
+        'UPDATE permisos SET estado = ? WHERE id = ?',
         [estado, id]
       );
 
@@ -49,6 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ mensaje: 'Estado de la solicitud actualizado correctamente.' });
     }
 
+    res.setHeader('Allow', ['GET', 'PUT']);
     res.status(405).json({ error: 'Método no permitido' });
   } catch (error) {
     console.error('Error en la API de solicitudes de permiso:', error);

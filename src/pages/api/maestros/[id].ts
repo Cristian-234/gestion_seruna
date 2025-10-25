@@ -16,7 +16,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const [profesores] = await conn.query(`
           SELECT 
             p.*,
-            p.nombre as primer_nombre,
             CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
           LEFT JOIN clases c ON p.clase_id = c.id
@@ -33,12 +32,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'PUT':
         const updateData = req.body;
         
-        // The frontend sends 'nombre', but the DB has 'nombre'. No mapping needed.
-        // Let's ensure primer_nombre is not in the payload if it exists from older logic
-        if (updateData.primer_nombre) {
-            delete updateData.primer_nombre;
-        }
-
         const [existingTeacher] = await conn.query(
           'SELECT id FROM profesores WHERE identificador = ?',
           [id]
@@ -67,10 +60,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break;
 
       case 'DELETE':
-        // We delete from usuarios, and the foreign key constraint should cascade to 'profesores'
-        await conn.query('DELETE FROM usuarios WHERE identificador = ?', [id]);
+        // Soft delete by updating user role to 'inactivo'
+        const [deleteResult] = await conn.query(
+          'UPDATE usuarios SET rol = ? WHERE identificador = ?',
+          ['inactivo', id]
+        );
         
-        res.status(200).json({ mensaje: 'Profesor eliminado exitosamente' });
+        if ((deleteResult as any).affectedRows === 0) {
+            return res.status(404).json({ error: 'Profesor no encontrado.' });
+        }
+
+        // Also update the status in the 'profesores' table
+        await conn.query(
+            "UPDATE profesores SET estado = 'Inactivo' WHERE identificador = ?",
+            [id]
+        );
+
+        res.status(200).json({ mensaje: 'Profesor desactivado exitosamente' });
         break;
 
       default:

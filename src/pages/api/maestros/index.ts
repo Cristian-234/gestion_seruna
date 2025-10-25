@@ -2,27 +2,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
-interface Profesor {
-  id: number;
-  identificador: string;
-  nombre: string;
-  apellido: string;
-  padre?: string;
-  asignatura_id: number;
-  genero: 'masculino' | 'femenino' | 'otro';
-  fecha_nacimiento: string;
-  imagen?: string;
-  telefono: string;
-  correo: string;
-  direccion: string;
-  ciudad: string;
-  codigo_postal: string;
-  estado: string;
-  clase_id: number;
-}
-
 interface ProfesorInput {
-    nombre: string; // Changed from primer_nombre
+    nombre: string;
     apellido: string;
     padre?: string;
     asignatura_id: number;
@@ -58,7 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             CONCAT(c.nombre, ' - ', c.seccion) as clase_display
           FROM profesores p
           LEFT JOIN clases c ON p.clase_id = c.id
-          ORDER BY p.nombre, p.apellido
+          ORDER BY p.apellido, p.nombre
         `);
         
         res.status(200).json(profesores);
@@ -72,7 +53,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const [existingUser] = await conn.query(
-          'SELECT id FROM profesores WHERE correo = ?',
+          'SELECT id FROM usuarios WHERE correo = ?',
           [profesorData.correo]
         );
 
@@ -81,6 +62,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
         
         const profesorId = `T${Date.now()}`;
+        
+        let defaultPassword = profesorData.telefono || '123456';
+        const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+        
+        await conn.beginTransaction();
+        
+        await conn.query(`
+          INSERT INTO usuarios (identificador, correo, contrasena, rol)
+          VALUES (?, ?, ?, 'profesor')
+        `, [profesorId, profesorData.correo, hashedPassword]);
 
         const [result] = await conn.query(`
           INSERT INTO profesores (
@@ -106,19 +97,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           profesorData.clase_id
         ]);
         
-        const insertId = (result as any).insertId;
-
-        let defaultPassword = '123456';
-        if (profesorData.fecha_nacimiento) {
-            const [year, month, day] = profesorData.fecha_nacimiento.split('-');
-            defaultPassword = `${day}${month}${year}`;
-        }
-        const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+        await conn.commit();
         
-        await conn.query(`
-          INSERT INTO usuarios (identificador, correo, contrasena, rol)
-          VALUES (?, ?, ?, 'profesor')
-        `, [profesorId, profesorData.correo, hashedPassword]);
+        const insertId = (result as any).insertId;
 
         res.status(201).json({ 
           mensaje: 'Profesor creado exitosamente',
@@ -131,9 +112,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         res.status(405).json({ error: 'Método no permitido' });
     }
   } catch (error) {
+    if(conn) await conn.rollback();
     console.error('Error en API de profesores:', error);
     res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
   } finally {
-    conn.release();
+    if(conn) conn.release();
   }
 }
