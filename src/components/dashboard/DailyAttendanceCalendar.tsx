@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 
 export function DailyAttendanceCalendar({ className }: { className?: string }) {
-  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
+  const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(undefined);
   const [attendanceData, setAttendanceData] = React.useState<AttendanceData[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const { toast } = useToast();
@@ -24,6 +24,10 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
     tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
     justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
   } satisfies ChartConfig;
+  
+  React.useEffect(() => {
+    setSelectedDate(new Date());
+  }, []);
 
   React.useEffect(() => {
     const fetchAttendanceStats = async (date: Date) => {
