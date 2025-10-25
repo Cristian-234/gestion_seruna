@@ -2,10 +2,10 @@ import mysql from 'mysql2/promise';
 
 // Configuración usando los datos proporcionados
 const pool = mysql.createPool({
-  host: 'MYSQL1003.site4now.net',
-  user: 'abb6c5_gestion',
-  password: 'gestion23',
-  database: 'db_abb6c5_gestion',
+  host: '158.69.18.253',
+  user: 'teclatin_educacionf',
+  password: 'tSfHIi6Xpb@GP;IR',
+  database: 'teclatin_gestion_edu',
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
