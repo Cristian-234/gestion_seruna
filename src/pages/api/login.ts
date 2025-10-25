@@ -1,4 +1,3 @@
-
 // pages/api/auth/login.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
@@ -48,12 +47,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Fetch full user data to include in the cookie
     let fullUsuarioData: any = { ...usuario };
     if (usuario.rol === 'estudiante') {
-      const [studentRows]: any[] = await conn.query('SELECT * FROM estudiantes WHERE id = ?', [usuario.identificador]);
+      const [studentRows]: any[] = await conn.query('SELECT * FROM estudiantes WHERE identificador = ?', [usuario.identificador]);
       if (studentRows.length > 0) {
         fullUsuarioData = { ...studentRows[0], ...usuario };
       }
     } else if (usuario.rol === 'profesor') {
-      const [teacherRows]: any[] = await conn.query('SELECT * FROM profesores WHERE id = ?', [usuario.identificador]);
+      const [teacherRows]: any[] = await conn.query('SELECT * FROM profesores WHERE identificador = ?', [usuario.identificador]);
       if (teacherRows.length > 0) {
         fullUsuarioData = { ...teacherRows[0], ...usuario };
       }
