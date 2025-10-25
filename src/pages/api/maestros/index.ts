@@ -22,7 +22,7 @@ interface Profesor {
 }
 
 interface ProfesorInput {
-    primer_nombre: string;
+    nombre: string; // Changed from primer_nombre
     apellido: string;
     padre?: string;
     asignatura_id: number;
@@ -67,7 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'POST':
         const profesorData: ProfesorInput = req.body;
         
-        if (!profesorData.primer_nombre || !profesorData.apellido || !profesorData.correo) {
+        if (!profesorData.nombre || !profesorData.apellido || !profesorData.correo) {
           return res.status(400).json({ error: 'Nombre, apellido y correo son requeridos' });
         }
 
@@ -90,7 +90,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           profesorId,
-          profesorData.primer_nombre, // 'nombre' in DB
+          profesorData.nombre,
           profesorData.apellido,
           profesorData.padre || null,
           profesorData.asignatura_id,

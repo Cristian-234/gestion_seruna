@@ -33,9 +33,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'PUT':
         const updateData = req.body;
         
-        // The frontend sends 'primer_nombre', but the DB has 'nombre'. We need to map it.
+        // The frontend sends 'nombre', but the DB has 'nombre'. No mapping needed.
+        // Let's ensure primer_nombre is not in the payload if it exists from older logic
         if (updateData.primer_nombre) {
-            updateData.nombre = updateData.primer_nombre;
             delete updateData.primer_nombre;
         }
 

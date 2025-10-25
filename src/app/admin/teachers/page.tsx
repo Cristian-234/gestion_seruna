@@ -89,7 +89,7 @@ export default function TeachersPage() {
   const [formStep, setFormStep] = useState(1);
   
   // Form fields state
-  const [primer_nombre, setPrimerNombre] = useState('');
+  const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
   const [padre, setPadre] = useState('');
   const [asignatura_id, setAsignaturaId] = useState('');
@@ -145,7 +145,7 @@ export default function TeachersPage() {
     if (modalMode === 'edit' && currentTeacherId) {
       const teacherToEdit = teachers.find(t => t.id === currentTeacherId);
       if (teacherToEdit) {
-        setPrimerNombre(teacherToEdit.primer_nombre || '');
+        setNombre(teacherToEdit.primer_nombre || '');
         setApellido(teacherToEdit.apellido || '');
         setGenero(teacherToEdit.genero || '');
         setFechaNacimiento(teacherToEdit.fecha_nacimiento ? new Date(teacherToEdit.fecha_nacimiento).toISOString().split('T')[0] : '');
@@ -160,7 +160,7 @@ export default function TeachersPage() {
 
   const resetForm = () => {
     setFormStep(1);
-    setPrimerNombre('');
+    setNombre('');
     setApellido('');
     setPadre('');
     setAsignaturaId('');
@@ -209,7 +209,7 @@ export default function TeachersPage() {
     setIsSubmitting(true);
     
     const teacherDataPayload: any = {
-      primer_nombre,
+      nombre,
       apellido,
       correo,
       telefono,
@@ -227,10 +227,10 @@ export default function TeachersPage() {
     try {
       if (modalMode === 'add') {
         await createTeacher(teacherDataPayload);
-        toast({ title: "Docente Agregado", description: `Se ha registrado a ${primer_nombre} ${apellido}.`, variant: "success"});
+        toast({ title: "Docente Agregado", description: `Se ha registrado a ${nombre} ${apellido}.`, variant: "success"});
       } else if (currentTeacherId) {
         await updateTeacher(currentTeacherId, teacherDataPayload);
-        toast({ title: "Docente Actualizado", description: `Se han guardado los cambios para ${primer_nombre} ${apellido}.` });
+        toast({ title: "Docente Actualizado", description: `Se han guardado los cambios para ${nombre} ${apellido}.` });
       }
       handleModalChange(false);
     } catch (error) {
@@ -635,7 +635,7 @@ export default function TeachersPage() {
                 <div className="grid gap-2">
                   <Label htmlFor="name">Nombre completo</Label>
                   <div className="grid grid-cols-2 gap-4">
-                    <Input id="primer_nombre" placeholder="Nombres" value={primer_nombre} onChange={e => setPrimerNombre(e.target.value)} required />
+                    <Input id="nombre" placeholder="Nombres" value={nombre} onChange={e => setNombre(e.target.value)} required />
                     <Input id="apellido" placeholder="Apellidos" value={apellido} onChange={e => setApellido(e.target.value)} required />
                   </div>
                 </div>
