@@ -1,6 +1,5 @@
 import mysql from 'mysql2/promise';
 
-// Configuración usando los datos proporcionados
 const pool = mysql.createPool({
   host: 'MYSQL5044.site4now.net',
   user: 'acbf0e_gestion',
