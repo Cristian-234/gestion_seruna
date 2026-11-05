@@ -3,54 +3,53 @@ import { getConnection } from '@/lib/db';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
-  
+
   try {
     if (req.method === 'GET') {
-      const { clase_id, fecha, periodo } = req.query;
-      
+      const { clase_id, curso, fecha, periodo } = req.query;
+
       let whereClause = 'WHERE 1=1';
       const params: any[] = [];
-      
-      if (clase_id) {
-        whereClause += ' AND a.clase_id = ?';
-        params.push(clase_id);
+      const courseId = curso || clase_id;
+
+      if (courseId) {
+        whereClause += ' AND a.id_curso = ?';
+        params.push(courseId);
       }
-      
+
       if (fecha) {
         whereClause += ' AND DATE(a.fecha) = ?';
         params.push(fecha);
       }
-      
+
       if (periodo) {
         const [inicio, fin] = (periodo as string).split('_');
         whereClause += ' AND DATE(a.fecha) BETWEEN ? AND ?';
         params.push(inicio, fin);
       }
-      
-      const generalStatsQuery = `
-        SELECT 
-          IF(presente, 'Presente', 'Ausente') as estado,
+
+      const [generalStats] = await conn.query(`
+        SELECT
+          estado,
           COUNT(*) as total,
-          CASE 
-            WHEN presente = 1 THEN 'hsl(var(--chart-1))'
-            ELSE 'hsl(var(--chart-2))'
+          CASE
+            WHEN estado = 'Presente' THEN 'hsl(var(--chart-1))'
+            WHEN estado = 'Ausente' THEN 'hsl(var(--chart-2))'
+            WHEN estado = 'Tarde' THEN 'hsl(var(--chart-3))'
+            ELSE 'hsl(var(--chart-4))'
           END as color_relleno
-        FROM asistencia a
+        FROM registros_asistencia a
         ${whereClause}
-        GROUP BY presente
+        GROUP BY estado
         ORDER BY total DESC
-      `;
-      
-      const [generalStats] = await conn.query(generalStatsQuery, params);
-      
-      return res.status(200).json({
-        generalStats
-      });
+      `, params);
+
+      return res.status(200).json({ generalStats });
     }
-    
-    res.status(405).json({ error: 'Método no permitido' });
+
+    res.status(405).json({ error: 'Metodo no permitido' });
   } catch (error) {
-    console.error('Error al obtener estadísticas de asistencia:', error);
+    console.error('Error al obtener estadisticas de asistencia:', error);
     res.status(500).json({ error: 'Error interno del servidor', detalle: (error as Error).message });
   } finally {
     conn.release();

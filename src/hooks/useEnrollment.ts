@@ -5,7 +5,7 @@ export interface Enrollment {
   id: number;
   id_estudiante: string;
   id_curso: string;
-  fecha_inscripcion: string;
+  fecha_inscripcion?: string;
   progreso: number;
   nombre_curso?: string;
   descripcion_curso?: string;

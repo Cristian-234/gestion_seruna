@@ -17,8 +17,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           url_avatar,
           telefono,
           nombre_tutor,
-          nivel,
-          grado,
+          CASE
+            WHEN LOWER(COALESCE(nivel_grado, id_clase, '')) LIKE '%prim%' THEN 'Primaria'
+            WHEN LOWER(COALESCE(nivel_grado, id_clase, '')) LIKE '%sec%' THEN 'Secundaria'
+            ELSE NULL
+          END AS nivel,
+          CAST(NULLIF(REGEXP_SUBSTR(COALESCE(nivel_grado, id_clase, ''), '[0-9]+'), '') AS UNSIGNED) AS grado,
           seccion
         FROM estudiantes 
         WHERE 1=1
@@ -26,11 +30,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const params: any[] = [];
 
       if (nivel) {
-        query += ' AND nivel = ?';
-        params.push(nivel);
+        query += " AND LOWER(COALESCE(nivel_grado, id_clase, '')) LIKE ?";
+        params.push(`%${String(nivel).toLowerCase().slice(0, 3)}%`);
       }
       if (grado) {
-        query += ' AND grado = ?';
+        query += " AND CAST(NULLIF(REGEXP_SUBSTR(COALESCE(nivel_grado, id_clase, ''), '[0-9]+'), '') AS UNSIGNED) = ?";
         params.push(parseInt(grado as string, 10));
       }
       if (seccion) {

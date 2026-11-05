@@ -25,8 +25,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         e.apellido,
         e.url_avatar,
         e.correo,
-        e.nivel,
-        e.grado,
+        CASE
+          WHEN LOWER(COALESCE(e.nivel_grado, e.id_clase, '')) LIKE '%prim%' THEN 'Primaria'
+          WHEN LOWER(COALESCE(e.nivel_grado, e.id_clase, '')) LIKE '%sec%' THEN 'Secundaria'
+          ELSE NULL
+        END AS nivel,
+        CAST(NULLIF(REGEXP_SUBSTR(COALESCE(e.nivel_grado, e.id_clase, ''), '[0-9]+'), '') AS UNSIGNED) AS grado,
         e.seccion
       FROM estudiantes_cursos ec
       INNER JOIN estudiantes e ON ec.id_estudiante = e.id

@@ -69,6 +69,16 @@ export default function SchedulePage() {
 
   const [displayFilters, setDisplayFilters] = useState({ level: '', grade: '', section: '' });
 
+  const normalizeScheduleEntries = (schedule: string) => {
+    const matches = [...schedule.matchAll(/((?:(?:Lun|Mar|Mie|Mié|Jue|Vie|Sab|Sáb)\s*,?\s*)+)\s+(\d{1,2}:\d{2}-\d{1,2}:\d{2})/gi)];
+    if (matches.length === 0) return schedule.split(',').map(s => s.trim()).filter(Boolean);
+
+    return matches.flatMap(match => {
+      const days = match[1].split(',').map(day => day.trim()).filter(Boolean);
+      return days.map(day => `${day} ${match[2]}`);
+    });
+  };
+
   const processSchedules = (courses: CourseSchedule[]) => {
     const groupedByDay: Record<string, ScheduleEntry[]> = {};
     daysOfWeek.forEach(day => { groupedByDay[day.key] = []; });
@@ -76,7 +86,7 @@ export default function SchedulePage() {
     courses.forEach(course => {
       if (course.horario) {
         // Example: "Mar 09:00-10:00, Jue 11:00-12:00"
-        const scheduleEntries = course.horario.split(',').map(s => s.trim());
+        const scheduleEntries = normalizeScheduleEntries(course.horario);
         
         scheduleEntries.forEach(entry => {
           const parts = entry.match(/([a-zA-ZáéíóúÁÉÍÓÚ]+)\s+([\d]{1,2}:[\d]{2}-[\d]{1,2}:[\d]{2})/);

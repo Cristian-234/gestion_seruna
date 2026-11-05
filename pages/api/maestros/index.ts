@@ -2,52 +2,52 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
-interface Profesor {
-  id: number;
-  identificador: string;
-  nombre: string;
-  apellido: string;
-  padre?: string;
-  asignatura_id: number;
-  genero: 'masculino' | 'femenino' | 'otro';
-  fecha_nacimiento: string;
+type ProfesorInput = {
+  primer_nombre?: string;
+  nombre?: string;
+  apellido?: string;
+  url_avatar?: string;
   imagen?: string;
-  telefono: string;
-  correo: string;
-  direccion: string;
-  ciudad: string;
-  codigo_postal: string;
-  estado: string;
-  clase_id: number;
-}
-
-interface ProfesorInput extends Omit<Profesor, 'id' | 'asignatura_id' | 'clase_id'> {
-  asignatura_id: number;
-  clase_id: number;
-}
+  correo?: string;
+  numero_telefono?: string;
+  telefono?: string;
+  direccion?: string;
+  fecha_nacimiento?: string;
+  genero?: 'masculino' | 'femenino' | 'otro';
+  clase?: string;
+  seccion?: string;
+  materia_relacionada?: string;
+  contacto_referencia?: string;
+  relacion_referencia?: string;
+  estado?: 'Activo' | 'Inactivo';
+};
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
 
   try {
     switch (req.method) {
-      case 'GET':
+      case 'GET': {
         const [profesores] = await conn.query(`
-          SELECT 
+          SELECT
             p.*,
-            CONCAT(c.nombre, ' - ', c.seccion) as clase_display
+            p.primer_nombre AS nombre,
+            p.numero_telefono AS telefono,
+            p.url_avatar AS imagen,
+            p.clase AS clase_display
           FROM profesores p
-          LEFT JOIN clases c ON p.clase_id = c.id
-          ORDER BY p.nombre, p.apellido
+          ORDER BY p.apellido, p.primer_nombre
         `);
-        
+
         res.status(200).json(profesores);
         break;
+      }
 
-      case 'POST':
+      case 'POST': {
         const profesorData: ProfesorInput = req.body;
-        
-        if (!profesorData.nombre || !profesorData.apellido || !profesorData.correo) {
+        const primerNombre = profesorData.primer_nombre || profesorData.nombre;
+
+        if (!primerNombre || !profesorData.apellido || !profesorData.correo) {
           return res.status(400).json({ error: 'Nombre, apellido y correo son requeridos' });
         }
 
@@ -57,59 +57,57 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         );
 
         if (Array.isArray(existingUser) && existingUser.length > 0) {
-          return res.status(400).json({ error: 'El correo ya está registrado' });
+          return res.status(400).json({ error: 'El correo ya esta registrado' });
         }
-        
-        // This is a simplified ID generation. A real app might use UUIDs.
+
         const profesorId = `T${Date.now()}`;
 
-        const [result] = await conn.query(`
+        await conn.query(`
           INSERT INTO profesores (
-            identificador, nombre, apellido, padre, asignatura_id, genero,
-            fecha_nacimiento, imagen, telefono, correo, direccion, ciudad,
-            codigo_postal, estado, clase_id
+            id, primer_nombre, apellido, url_avatar, correo, numero_telefono,
+            direccion, fecha_nacimiento, genero, clase, seccion,
+            materia_relacionada, contacto_referencia, relacion_referencia, estado
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           profesorId,
-          profesorData.nombre,
+          primerNombre,
           profesorData.apellido,
-          profesorData.padre || null,
-          profesorData.asignatura_id,
-          profesorData.genero,
-          profesorData.fecha_nacimiento,
-          profesorData.imagen || 'default_user.png',
-          profesorData.telefono,
+          profesorData.url_avatar || profesorData.imagen || 'default_user.png',
           profesorData.correo,
-          profesorData.direccion,
-          profesorData.ciudad,
-          profesorData.codigo_postal,
-          profesorData.estado,
-          profesorData.clase_id
+          profesorData.numero_telefono || profesorData.telefono || null,
+          profesorData.direccion || null,
+          profesorData.fecha_nacimiento || null,
+          profesorData.genero || null,
+          profesorData.clase || null,
+          profesorData.seccion || null,
+          profesorData.materia_relacionada || null,
+          profesorData.contacto_referencia || null,
+          profesorData.relacion_referencia || null,
+          profesorData.estado || 'Activo',
         ]);
-        
-        const insertId = (result as any).insertId;
 
         let defaultPassword = '123456';
         if (profesorData.fecha_nacimiento) {
-            const [year, month, day] = profesorData.fecha_nacimiento.split('-');
-            defaultPassword = `${day}${month}${year}`;
+          const [year, month, day] = profesorData.fecha_nacimiento.split('-');
+          defaultPassword = `${day}${month}${year}`;
         }
         const hashedPassword = await bcrypt.hash(defaultPassword, 10);
-        
+
         await conn.query(`
-          INSERT INTO usuarios (identificador, correo, contrasena, rol)
-          VALUES (?, ?, ?, 'profesor')
+          INSERT INTO usuarios (identificador, correo, contrasena, rol, tema)
+          VALUES (?, ?, ?, 'profesor', 'claro')
         `, [profesorId, profesorData.correo, hashedPassword]);
 
-        res.status(201).json({ 
+        res.status(201).json({
           mensaje: 'Profesor creado exitosamente',
-          id: insertId 
+          id: profesorId,
         });
         break;
+      }
 
       default:
         res.setHeader('Allow', ['GET', 'POST']);
-        res.status(405).json({ error: 'Método no permitido' });
+        res.status(405).json({ error: 'Metodo no permitido' });
     }
   } catch (error) {
     console.error('Error en API de profesores:', error);

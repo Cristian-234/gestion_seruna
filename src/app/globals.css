@@ -1,114 +1,119 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 220 20% 96%; /* Lighter Gray F5F7FA */
-    --foreground: 220 15% 25%; /* Darker Blue-Gray */
+    /* Fondo limpio con un matiz neutro cálido institucional */
+    --background: 40 20% 98%; 
+    --foreground: 348 20% 15%; 
 
-    --muted: 220 20% 90%;
-    --muted-foreground: 220 15% 45%;
+    --muted: 40 15% 92%;
+    --muted-foreground: 348 10% 45%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 15% 15%;
+    --popover-foreground: 348 20% 15%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 15% 15%;
+    --card-foreground: 348 20% 15%;
 
-    --border: 220 15% 88%;
-    --input: 220 15% 92%;
+    --border: 40 15% 88%;
+    --input: 40 15% 90%;
 
-    --primary: 210 90% 55%; /* Brighter Blue */
-    --primary-foreground: 210 90% 10%; 
+    /* Color Primario: Granate / Vino Tinto Institucional de Excelencia Seruna */
+    --primary: 348 72% 28%; 
+    --primary-foreground: 45 80% 98%; 
 
-    --secondary: 262 84% 60%;
-    --secondary-foreground: 262 84% 10%;
+    /* Color Secundario: Dorado suave / Marfil refinado */
+    --secondary: 42 35% 92%;
+    --secondary-foreground: 348 65% 22%;
 
-    --accent: 36 100% 60%; /* Vibrant Orange */
-    --accent-foreground: 36 100% 10%; 
+    /* Color de Acento: Dorado / Oro brillante de las estrellas y orla */
+    --accent: 43 90% 48%; 
+    --accent-foreground: 348 80% 12%; 
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 84% 50%;
     --destructive-foreground: 0 0% 98%;
 
-    --success: 145 63% 42%;
+    --success: 145 63% 38%;
     --success-foreground: 145 63% 95%;
 
-    --warning: 45 93% 47%;
-    --warning-foreground: 45 93% 10%;
+    --warning: 40 95% 45%;
+    --warning-foreground: 40 95% 10%;
 
-    --ring: 210 90% 50%;
+    --ring: 348 72% 35%;
 
     --radius: 0.75rem;
 
-    /* Sidebar specific colors */
-    --sidebar-background: 224 30% 12%; /* Dark Blue */
-    --sidebar-foreground: 224 20% 88%; /* Light Gray/Blue for text */
-    --sidebar-primary: 158 75% 55%; /* Bright Green */
-    --sidebar-primary-foreground: 158 75% 10%;
-    --sidebar-accent: 224 30% 20%;  /* Slightly lighter dark blue for hover */
-    --sidebar-accent-foreground: 0 0% 100%; /* White text on hover */
-    --sidebar-border: 224 30% 18%; /* Border for dark sidebar */
-    --sidebar-ring: 158 75% 60%;
+    /* Barra lateral (Sidebar): Granate solemne con detalles en Oro */
+    --sidebar-background: 348 65% 13%; 
+    --sidebar-foreground: 40 30% 92%; 
+    --sidebar-primary: 43 92% 50%; 
+    --sidebar-primary-foreground: 348 75% 12%;
+    --sidebar-accent: 348 45% 20%;  
+    --sidebar-accent-foreground: 45 90% 98%; 
+    --sidebar-border: 348 40% 18%; 
+    --sidebar-ring: 43 90% 52%;
 
-    --chart-1: 210 90% 55%;
-    --chart-2: 36 100% 60%;
-    --chart-3: 173 58% 39%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    /* Paleta para gráficos estadísticos */
+    --chart-1: 348 72% 32%; /* Granate */
+    --chart-2: 43 90% 48%;  /* Oro */
+    --chart-3: 15 85% 52%;  /* Ámbar / Cobre */
+    --chart-4: 48 80% 62%;  /* Dorado suave */
+    --chart-5: 348 40% 50%; /* Granate pastel */
   }
 
   .dark {
-    --background: 224 30% 12%; /* Dark Blue */
-    --foreground: 224 20% 92%; /* Light Gray/Blue */
+    --background: 348 25% 9%; 
+    --foreground: 40 25% 94%; 
 
-    --muted: 224 30% 18%;
-    --muted-foreground: 224 20% 65%;
+    --muted: 348 20% 16%;
+    --muted-foreground: 40 15% 65%;
 
-    --popover: 224 30% 10%;
-    --popover-foreground: 224 20% 92%;
+    --popover: 348 22% 11%;
+    --popover-foreground: 40 25% 94%;
 
-    --card: 224 30% 15%;
-    --card-foreground: 224 20% 92%;
+    --card: 348 22% 12%;
+    --card-foreground: 40 25% 94%;
 
-    --border: 224 30% 22%;
-    --input: 224 30% 20%;
+    --border: 348 18% 22%;
+    --input: 348 18% 20%;
 
-    --primary: 158 75% 55%; /* Bright Green */
-    --primary-foreground: 158 75% 10%;
+    /* En modo oscuro el Dorado ilumina como primario */
+    --primary: 43 90% 52%; 
+    --primary-foreground: 348 80% 12%;
 
-    --secondary: 262 84% 70%;
-    --secondary-foreground: 262 84% 95%;
+    --secondary: 348 30% 20%;
+    --secondary-foreground: 40 30% 95%;
     
-    --accent: 36 100% 60%; 
-    --accent-foreground: 36 100% 10%;
+    --accent: 348 72% 45%; 
+    --accent-foreground: 0 0% 98%;
 
-    --destructive: 0 74% 55%;
+    --destructive: 0 75% 55%;
     --destructive-foreground: 0 0% 98%;
 
-    --success: 145 63% 49%;
-    --success-foreground: 145 63% 95%;
+    --success: 145 60% 45%;
+    --success-foreground: 145 60% 95%;
 
-    --warning: 45 93% 55%;
-    --warning-foreground: 45 93% 10%;
+    --warning: 43 92% 52%;
+    --warning-foreground: 43 92% 10%;
 
-    --ring: 158 75% 60%;
+    --ring: 43 90% 52%;
 
     --radius: 0.75rem;
 
-    /* Dark Sidebar specific colors - re-using light theme for consistency */
-    --sidebar-background: 224 30% 12%; 
-    --sidebar-foreground: 224 20% 88%; 
-    --sidebar-primary: 158 75% 55%; 
-    --sidebar-primary-foreground: 158 75% 10%;
-    --sidebar-accent: 224 30% 20%; 
-    --sidebar-accent-foreground: 0 0% 100%; 
-    --sidebar-border: 224 30% 18%;
-    --sidebar-ring: 158 75% 60%;
+    /* Sidebar oscuro en armonía */
+    --sidebar-background: 348 50% 9%; 
+    --sidebar-foreground: 40 25% 90%; 
+    --sidebar-primary: 43 92% 52%; 
+    --sidebar-primary-foreground: 348 80% 12%;
+    --sidebar-accent: 348 35% 17%; 
+    --sidebar-accent-foreground: 45 90% 98%; 
+    --sidebar-border: 348 25% 16%;
+    --sidebar-ring: 43 90% 52%;
 
-    --chart-1: 158 75% 55%;
-    --chart-2: 36 100% 60%;
+    --chart-1: 43 90% 52%;
+    --chart-2: 348 72% 45%;
   }
 }
 

@@ -1,10 +1,11 @@
 
 import type { LucideIcon } from "lucide-react";
+import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface SimpleMetricCardProps {
   title: string;
-  value: string | number;
+  value: React.ReactNode;
   icon: LucideIcon;
   iconBgClass?: string;
   iconColorClass?: string;

@@ -2,6 +2,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
+import { serialize } from 'cookie';
 
 interface RawUsuario {
   id: number;
@@ -62,6 +63,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const { contrasena: _, ...usuarioSinPassword } = fullUsuarioData;
 
+    const cookie = serialize('auth_token', JSON.stringify(usuarioSinPassword), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV !== 'development',
+      sameSite: 'strict',
+      maxAge: 60 * 60 * 24 * 7,
+      path: '/',
+    });
+
+    res.setHeader('Set-Cookie', cookie);
     res.status(200).json({ 
       mensaje: 'Login exitoso', 
       usuario: usuarioSinPassword,

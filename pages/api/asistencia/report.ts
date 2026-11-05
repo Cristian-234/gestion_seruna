@@ -1,32 +1,46 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
-import { unstable_noStore as noStore } from 'next/cache';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  noStore();
   if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Método no permitido' });
+    return res.status(405).json({ error: 'Metodo no permitido' });
   }
 
-  const { clase_id, date } = req.query;
+  const { clase_id, curso, nivel, grado, seccion, date } = req.query;
+  const courseId = curso || clase_id;
 
-  if (!clase_id || !date || typeof date !== 'string') {
-    return res.status(400).json({ error: 'clase_id y date son requeridos.' });
+  if (!date || typeof date !== 'string') {
+    return res.status(400).json({ error: 'date es requerido.' });
   }
 
   const conn = await getConnection();
   try {
-    const [rows] = await conn.query(
-      `SELECT
-        a.id,
-        CONCAT(e.nombre, ' ', e.apellido) as nombre_estudiante,
-        IF(a.presente, 'Presente', 'Ausente') as estado
-       FROM asistencia a
-       JOIN estudiantes e ON a.estudiante_id = e.id
-       WHERE a.clase_id = ? AND DATE(a.fecha) = ?
-       ORDER BY e.apellido, e.nombre`,
-      [clase_id, date]
-    );
+    let query = `
+      SELECT
+        ra.id,
+        COALESCE(ra.nombre_estudiante, e.nombre) AS nombre_estudiante,
+        ra.estado
+      FROM registros_asistencia ra
+      LEFT JOIN estudiantes e ON ra.id_estudiante = e.id
+      LEFT JOIN cursos c ON ra.id_curso = c.id
+      WHERE DATE(ra.fecha) = ?
+    `;
+    const params: any[] = [date];
+
+    if (courseId) {
+      query += ' AND ra.id_curso = ?';
+      params.push(courseId);
+    } else {
+      if (!nivel || !grado || !seccion) {
+        return res.status(400).json({ error: 'nivel, grado y seccion son requeridos.' });
+      }
+      query += ' AND c.nivel = ? AND c.grado = ? AND c.seccion = ?';
+      params.push(nivel, grado, seccion);
+    }
+
+    query += ' ORDER BY nombre_estudiante';
+
+    const [rows] = await conn.query(query, params);
     res.status(200).json(rows);
   } catch (error) {
     console.error('Error al obtener el historial de asistencia:', error);

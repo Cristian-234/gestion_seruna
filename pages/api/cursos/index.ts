@@ -8,7 +8,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     switch (req.method) {
       case 'GET': {
         const [cursos] = await conn.query(`
-          SELECT * FROM clases ORDER BY nombre, seccion
+          SELECT * FROM cursos ORDER BY nivel, grado, seccion, nombre
         `);
         res.status(200).json(cursos);
         break;
@@ -17,26 +17,56 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         await conn.beginTransaction();
         
         const {
-          nombre, seccion, cuota
+          id,
+          codigo,
+          nombre,
+          descripcion,
+          horario,
+          instructor,
+          id_instructor,
+          avatar_instructor,
+          capacidad,
+          departamento,
+          url_plan_estudios,
+          id_clase,
+          nivel,
+          grado,
+          seccion,
         } = req.body;
 
-        if (!nombre || !seccion || cuota == null) {
+        if (!codigo || !nombre || !capacidad) {
           await conn.rollback();
-          return res.status(400).json({ error: 'Faltan campos obligatorios: nombre, seccion y cuota.' });
+          return res.status(400).json({ error: 'Faltan campos obligatorios: codigo, nombre y capacidad.' });
         }
 
-        const [result] = await conn.query(`
-          INSERT INTO clases (
-            nombre, seccion, cuota
-          ) VALUES (?, ?, ?)
-        `, [
-          nombre, seccion, cuota
-        ]);
+        const courseId = id || `C${Date.now()}`;
 
-        const newId = (result as any).insertId;
+        await conn.query(`
+          INSERT INTO cursos (
+            id, codigo, nombre, descripcion, horario, instructor, id_instructor,
+            avatar_instructor, cantidad_estudiantes_matriculados, capacidad,
+            departamento, url_plan_estudios, id_clase, nivel, grado, seccion
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          courseId,
+          codigo,
+          nombre,
+          descripcion || null,
+          horario || null,
+          instructor || null,
+          id_instructor || null,
+          avatar_instructor || 'https://placehold.co/40x40.png',
+          capacidad,
+          departamento || null,
+          url_plan_estudios || null,
+          id_clase || (nivel && grado ? `${grado}-${String(nivel).toLowerCase().slice(0, 3)}` : null),
+          nivel || null,
+          grado || null,
+          seccion || null,
+        ]);
         
         await conn.commit();
-        res.status(201).json({ mensaje: 'Clase creada exitosamente', id: newId });
+        res.status(201).json({ mensaje: 'Curso creado exitosamente', id: courseId });
         break;
       }
       default:

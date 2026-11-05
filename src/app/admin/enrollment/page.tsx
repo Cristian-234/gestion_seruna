@@ -160,20 +160,20 @@ export default function EnrollmentPage() {
     const pageH = doc.internal.pageSize.getHeight();
     const margin = 15;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
-    doc.setTextColor(40, 52, 71);
-    doc.text("Sofía Educa", margin, 20);
+    doc.setFontSize(20);
+    doc.setTextColor(114, 24, 40); // Granate institucional
+    doc.text("Colegio y Academia Excelencia Seruna", margin, 20);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setTextColor(100);
-    doc.text("Sistema Integral de Aprendizaje", margin, 26);
-    doc.setDrawColor(64, 181, 246);
-    doc.setLineWidth(1);
-    doc.line(margin, 32, pageW - margin, 32);
+    doc.text("Oficina de Tecnologías de Información • Sede Principal Juliaca | Sede Puno", margin, 26);
+    doc.setDrawColor(212, 175, 55); // Dorado institucional
+    doc.setLineWidth(1.2);
+    doc.line(margin, 31, pageW - margin, 31);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.setTextColor(40, 52, 71);
-    doc.text("Ficha de Matrícula", pageW / 2, 45, { align: 'center' });
+    doc.setFontSize(15);
+    doc.setTextColor(114, 24, 40);
+    doc.text("FICHA OFICIAL DE MATRÍCULA Y ASIGNACIÓN", pageW / 2, 43, { align: 'center' });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(100);
@@ -230,11 +230,11 @@ export default function EnrollmentPage() {
           ]),
           theme: 'striped',
           headStyles: { 
-            fillColor: [45, 62, 80],
+            fillColor: [114, 24, 40], // Granate institucional
             textColor: [255, 255, 255], 
             fontStyle: 'bold' 
           },
-          alternateRowStyles: { fillColor: [240, 244, 248] },
+          alternateRowStyles: { fillColor: [248, 245, 240] },
           margin: { left: margin, right: margin }
       });
     } else {
@@ -260,14 +260,30 @@ export default function EnrollmentPage() {
     doc.setDrawColor(200);
     doc.line(margin, pageH - 20, pageW - margin, pageH - 20);
     doc.setFontSize(8);
-    doc.text(`Documento generado el ${new Date().toLocaleString('es-ES')}`, pageW/2, pageH - 15, { align: 'center' });
-    doc.text("Sofía Educa - Compromiso con la Excelencia", pageW/2, pageH - 10, { align: 'center' });
+    doc.text(`Documento oficial generado el ${new Date().toLocaleString('es-ES')}`, pageW/2, pageH - 15, { align: 'center' });
+    doc.text("Excelencia Seruna SRL - Colegio y Academia Preuniversitaria (Juliaca - Puno)", pageW/2, pageH - 10, { align: 'center' });
     doc.save(`ficha_matricula_${selectedStudent.id}.pdf`);
   };
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Módulo de Matrículas" subtitle="Busque un estudiante para matricularlo en sus cursos." icon={ClipboardEdit} />
+      {/* Encabezado Institucional del Módulo */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-card border border-border shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+            <ClipboardEdit className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-foreground">Módulo de Matrícula y Asignación de Cursos</h1>
+            <p className="text-xs text-muted-foreground">Excelencia Seruna • Sistema Administrativo Escolar y Preuniversitario</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-accent/20 text-accent border border-accent/30">
+            Sedes: Juliaca y Puno
+          </span>
+        </div>
+      </div>
       
       <Card className="shadow-lg">
         <CardHeader>
@@ -310,7 +326,7 @@ export default function EnrollmentPage() {
               {searchResults.map(student => (
                 <div key={student.id} onClick={() => handleSelectStudent(student)} className="flex items-center gap-3 p-3 hover:bg-muted cursor-pointer border-b last:border-b-0">
                   <Avatar>
-                    <AvatarImage src={student.url_avatar} data-ai-hint="student avatar"/>
+                    <AvatarImage src={student.url_avatar || undefined} data-ai-hint="student avatar"/>
                     <AvatarFallback>{(student.nombre || '').slice(0,2)}</AvatarFallback>
                   </Avatar>
                   <div>

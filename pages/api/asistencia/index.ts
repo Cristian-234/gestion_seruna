@@ -3,10 +3,12 @@ import { getConnection } from '@/lib/db';
 import { RowDataPacket } from 'mysql2';
 
 interface AttendanceRecord {
-  studentId: number; // Corresponds to 'estudiantes.id'
-  classId: number; // Corresponds to 'clases.id'
+  studentId: string;
+  classId?: string;
+  courseId?: string;
   date: string; // YYYY-MM-DD
   present: boolean;
+  status?: 'Presente' | 'Ausente' | 'Tarde' | 'Justificado';
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -22,26 +24,42 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       await conn.beginTransaction();
 
       const firstRecord = attendanceData[0];
-      const classId = firstRecord.classId;
+      const courseId = firstRecord.courseId || firstRecord.classId;
       const date = firstRecord.date;
+
+      if (!courseId || !date) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'Se requiere curso y fecha.' });
+      }
 
       // Avoid duplicates: delete existing records for this class and date
       await conn.query(
-        'DELETE FROM asistencia WHERE clase_id = ? AND DATE(fecha) = ?',
-        [classId, date]
+        'DELETE FROM registros_asistencia WHERE id_curso = ? AND DATE(fecha) = ?',
+        [courseId, date]
       );
 
+      const [courseRows] = await conn.query('SELECT nombre FROM cursos WHERE id = ? LIMIT 1', [courseId]) as any;
+      const courseName = Array.isArray(courseRows) && courseRows[0]?.nombre ? courseRows[0].nombre : null;
+
       // Prepare the multi-insert query
-      const values = attendanceData.map(record => [
-        record.studentId,
-        record.present,
-        record.classId,
-        date // Use the same date for all records in the batch
-      ]);
+      const values = [];
+      for (const [index, record] of attendanceData.entries()) {
+        const [studentRows] = await conn.query('SELECT nombre FROM estudiantes WHERE id = ? LIMIT 1', [record.studentId]) as any;
+        const studentName = Array.isArray(studentRows) && studentRows[0]?.nombre ? studentRows[0].nombre : null;
+        values.push([
+          `A${Date.now()}${index}`,
+          record.studentId,
+          studentName,
+          courseId,
+          courseName,
+          date,
+          record.status || (record.present ? 'Presente' : 'Ausente')
+        ]);
+      }
 
       if (values.length > 0) {
         await conn.query(
-          `INSERT INTO asistencia (estudiante_id, presente, clase_id, fecha) VALUES ?`,
+          `INSERT INTO registros_asistencia (id, id_estudiante, nombre_estudiante, id_curso, nombre_curso, fecha, estado) VALUES ?`,
           [values]
         );
       }
@@ -51,12 +69,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     } else if (req.method === 'GET') {
       // Handle fetching attendance if needed
-      const { clase_id, fecha } = req.query;
-      if(!clase_id || !fecha) {
-        return res.status(400).json({ error: 'Se requiere clase_id y fecha.' });
+      const { clase_id, curso, fecha } = req.query;
+      const courseId = curso || clase_id;
+      if(!courseId || !fecha) {
+        return res.status(400).json({ error: 'Se requiere curso y fecha.' });
       }
       
-      const [rows] = await conn.query('SELECT * FROM asistencia WHERE clase_id = ? AND DATE(fecha) = ?', [clase_id, fecha]);
+      const [rows] = await conn.query('SELECT * FROM registros_asistencia WHERE id_curso = ? AND DATE(fecha) = ?', [courseId, fecha]);
       res.status(200).json(rows);
 
     } else {

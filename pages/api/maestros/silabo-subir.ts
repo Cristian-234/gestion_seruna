@@ -2,7 +2,6 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import cloudinary from '@/lib/cloudinary';
 import formidable from 'formidable';
 import fs from 'fs';
-import type { Fields, Files } from 'formidable';
 import path from 'path';
 
 export const config = {
@@ -14,11 +13,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const form = formidable();
 
-  form.parse(req, async (err: any, fields: Fields, files: Files) => {
+  form.parse(req, async (err: any, fields: any, files: any) => {
     if (err) return res.status(500).json({ error: 'Error al procesar archivo' });
 
     // Soportar tanto un solo archivo como un array de archivos
-    let file = files.file as formidable.File | formidable.File[] | undefined;
+    let file = files.file as any | any[] | undefined;
     if (Array.isArray(file)) file = file[0];
     if (!file) return res.status(400).json({ error: 'Archivo no recibido' });
 

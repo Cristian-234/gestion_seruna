@@ -3,29 +3,31 @@ import { getConnection } from '@/lib/db';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
-  
+
   try {
     if (req.method === 'GET') {
-      const query = `
-        SELECT DISTINCT
-          nombre,
-          seccion
-        FROM clases
-        ORDER BY nombre, seccion
-      `;
-      
-      const [rows] = await conn.query(query);
-      
-      const clases = [...new Set((rows as any[]).map(row => row.nombre))];
-      const secciones = [...new Set((rows as any[]).map(row => row.seccion).filter(Boolean))].sort();
-      
+      const [rows] = await conn.query(`
+        SELECT DISTINCT nivel, grado, seccion
+        FROM cursos
+        WHERE nivel IS NOT NULL OR grado IS NOT NULL OR seccion IS NOT NULL
+        ORDER BY nivel, grado, seccion
+      `);
+
+      const data = rows as any[];
+      const niveles = [...new Set(data.map(row => row.nivel).filter(Boolean))].sort();
+      const grados = [...new Set(data.map(row => row.grado).filter((value) => value !== null && value !== undefined))]
+        .sort((a, b) => Number(a) - Number(b));
+      const secciones = [...new Set(data.map(row => row.seccion).filter(Boolean))].sort();
+
       return res.status(200).json({
-        clases,
-        secciones
+        niveles,
+        grados,
+        secciones,
+        clases: niveles,
       });
     }
-    
-    res.status(405).json({ error: 'Método no permitido' });
+
+    res.status(405).json({ error: 'Metodo no permitido' });
   } catch (error) {
     console.error('Error al obtener opciones de filtros:', error);
     res.status(500).json({ error: 'Error interno del servidor', detalle: (error as Error).message });

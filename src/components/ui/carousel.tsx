@@ -2,17 +2,18 @@
 "use client"
 
 import * as React from "react"
-import useEmblaCarousel, {
-  type EmblaOptionsType,
-  type EmblaPluginType,
-  type EmblaApiType,
-} from "embla-carousel-react"
+import type {
+  EmblaOptionsType,
+  EmblaPluginType,
+  EmblaCarouselType,
+} from "embla-carousel"
+import useEmblaCarousel from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-type CarouselApi = EmblaApiType | undefined
+type CarouselApi = EmblaCarouselType | undefined
 
 type CarouselContextProps = {
   carouselRef: ReturnType<typeof useEmblaCarousel>[0]

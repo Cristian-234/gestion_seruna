@@ -5,28 +5,40 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     if (req.method === 'GET') {
-      const [avisos] = await conn.query('SELECT * FROM avisos ORDER BY fecha DESC');
-      return res.status(200).json(avisos);
+      const [comunicados] = await conn.query('SELECT * FROM comunicados ORDER BY fecha DESC, id DESC');
+      return res.status(200).json(comunicados);
     }
+
     if (req.method === 'POST') {
       const {
-        identificador_emisor,
-        identificador_editor,
         titulo,
         contenido,
-        archivo,
-        importancia,
-        rol_destino,
-        clase_id
+        remitente,
+        estado,
+        nombre_archivo,
+        tamano_archivo,
+        tipo_archivo,
       } = req.body;
 
+      if (!titulo || !remitente) {
+        return res.status(400).json({ mensaje: 'Titulo y remitente son obligatorios' });
+      }
+
+      const [lastRows] = await conn.query('SELECT id FROM comunicados ORDER BY id DESC LIMIT 1') as any;
+      const lastId = Array.isArray(lastRows) && lastRows[0]?.id
+        ? Number(String(lastRows[0].id).replace(/\D/g, ''))
+        : 0;
+      const id = `N${String(lastId + 1).padStart(3, '0')}`;
+
       await conn.query(
-        'INSERT INTO avisos (identificador_emisor, identificador_editor, titulo, contenido, archivo, importancia, rol_destino, clase_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
-        [identificador_emisor, identificador_editor, titulo, contenido, archivo, importancia, rol_destino, clase_id]
+        'INSERT INTO comunicados (id, titulo, fecha, remitente, estado, contenido, nombre_archivo, tamano_archivo, tipo_archivo) VALUES (?, ?, CURDATE(), ?, ?, ?, ?, ?, ?)',
+        [id, titulo, remitente, estado || 'normal', contenido || null, nombre_archivo || null, tamano_archivo || null, tipo_archivo || null]
       );
-      return res.status(201).json({ mensaje: 'Aviso creado correctamente' });
+
+      return res.status(201).json({ mensaje: 'Comunicado creado correctamente', id });
     }
-    res.status(405).json({ mensaje: 'Método no permitido' });
+
+    res.status(405).json({ mensaje: 'Metodo no permitido' });
   } catch (error) {
     res.status(500).json({ mensaje: 'Error en el servidor', detalle: (error as Error).message });
   } finally {

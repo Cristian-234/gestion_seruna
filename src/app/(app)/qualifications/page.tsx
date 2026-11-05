@@ -1,1 +1,3 @@
-// This page is deprecated and has been removed.
+export default function DeprecatedQualificationsPage() {
+  return null;
+}

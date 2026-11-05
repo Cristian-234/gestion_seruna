@@ -6,19 +6,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (req.method === 'GET') {
       const [rows] = await conn.query(`
-        SELECT id, nombre, seccion FROM clases ORDER BY nombre, seccion
+        SELECT DISTINCT nivel, grado, seccion
+        FROM cursos
+        WHERE nivel IS NOT NULL OR grado IS NOT NULL OR seccion IS NOT NULL
+        ORDER BY nivel, grado, seccion
       `);
-      
-      const clases = (rows as any[]).map(row => ({
-        id: row.id,
-        displayName: `${row.nombre} - ${row.seccion}`
+
+      const data = rows as any[];
+      const niveles = [...new Set(data.map(row => row.nivel).filter(Boolean))].sort();
+      const grados = [...new Set(data.map(row => row.grado).filter((value) => value !== null && value !== undefined))]
+        .map(String)
+        .sort((a, b) => Number(a) - Number(b));
+      const secciones = [...new Set(data.map(row => row.seccion).filter(Boolean))].sort();
+      const sesiones = ['2026', '2025', '2024'];
+      const clases = data.map(row => ({
+        id: `${row.nivel}-${row.grado}-${row.seccion}`,
+        displayName: `${row.grado}° ${row.nivel} - ${row.seccion}`,
+        nivel: row.nivel,
+        grado: row.grado,
+        seccion: row.seccion,
       }));
-      
-      const sesiones = ['2025-26', '2024-25', '2023-24']; // Mocked sessions
-      
-      res.status(200).json({ clases, sesiones });
+
+      res.status(200).json({ niveles, grados, secciones, sesiones, clases });
     } else {
-      res.status(405).json({ error: 'Método no permitido' });
+      res.status(405).json({ error: 'Metodo no permitido' });
     }
   } catch (error) {
     console.error('Error en opciones de filtros:', error);

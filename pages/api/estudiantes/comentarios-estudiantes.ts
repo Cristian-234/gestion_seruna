@@ -1,9 +1,25 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
+async function ensureComentariosTable(conn: any) {
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS comentarios_estudiantes (
+      id INT NOT NULL AUTO_INCREMENT,
+      id_estudiante VARCHAR(50) NOT NULL,
+      autor VARCHAR(100) NOT NULL,
+      comentario TEXT NOT NULL,
+      fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      INDEX idx_comentarios_estudiante (id_estudiante)
+    )
+  `);
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const conn = await getConnection();
   try {
+    await ensureComentariosTable(conn);
+
     if (req.method === 'GET') {
       const { id_estudiante } = req.query;
       if (!id_estudiante || typeof id_estudiante !== 'string') {

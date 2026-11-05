@@ -3,6 +3,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import insigniaImg from '@/recursos/insignia_excelencia.png';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
 import { mockReminders, mockRecentActivities, type Reminder } from "@/lib/mockData";
@@ -99,43 +101,77 @@ export default function DashboardPage() {
 
   return (
       <div className="space-y-6 md:space-y-8">
-        <PageTitle title="Director del panel" subtitle="Analítica" icon={LayoutGrid} />
+        {/* Banner Institucional Superior */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-primary/95 to-primary/80 text-white p-6 md:p-8 shadow-xl border border-primary/20 animate-fade-in">
+          <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="relative w-14 h-18 md:w-16 md:h-20 shrink-0 drop-shadow-xl bg-white/10 p-2 rounded-xl border border-accent/40">
+                <Image
+                  src={insigniaImg}
+                  alt="Insignia Excelencia Seruna"
+                  fill
+                  className="object-contain"
+                  priority
+                />
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-bold uppercase tracking-wider mb-1.5 shadow-sm">
+                  Sede Principal Juliaca • Sede Puno
+                </div>
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+                  Colegio y Academia Excelencia Seruna
+                </h1>
+                <p className="text-xs md:text-sm text-white/80 mt-1">
+                  Panel de Control Administrativo • Oficina de Tecnologías de la Información
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3 self-stretch md:self-auto justify-end">
+              <div className="bg-black/20 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10 text-right">
+                <p className="text-[11px] uppercase tracking-wider text-accent font-semibold">Ciclo Académico</p>
+                <p className="text-sm font-bold">2026 • Operativo</p>
+              </div>
+            </div>
+          </div>
+          <div className="absolute -right-8 -bottom-10 w-64 h-64 bg-accent/15 rounded-full blur-3xl pointer-events-none" />
+        </div>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/admin/teachers" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Docentes"
+            title="Docentes Registrados"
             value={isLoadingTeachers ? <Loader2 className="h-6 w-6 animate-spin" /> : teachers.length}
             icon={Users}
-            iconBgClass="bg-blue-100 dark:bg-blue-500/30"
-            iconColorClass="text-blue-500 dark:text-blue-300"
+            iconBgClass="bg-primary/10 text-primary border border-primary/20"
+            iconColorClass="text-primary"
             />
         </Link>
         <Link href="/admin/students" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Estudiantes"
+            title="Estudiantes Activos"
             value={isLoadingStudents ? <Loader2 className="h-6 w-6 animate-spin" /> : students.length}
             icon={Users}
-            iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
-            iconColorClass="text-yellow-500 dark:text-yellow-300"
+            iconBgClass="bg-accent/20 text-accent border border-accent/30"
+            iconColorClass="text-accent"
             />
         </Link>
         <Link href="/admin/courses" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Cursos"
+            title="Cursos y Asignaturas"
             value={isLoadingCourses ? <Loader2 className="h-6 w-6 animate-spin" /> : courses.length}
             icon={FileTextIcon}
-            iconBgClass="bg-green-100 dark:bg-green-500/30"
-            iconColorClass="text-green-500 dark:text-green-300"
+            iconBgClass="bg-primary/10 text-primary border border-primary/20"
+            iconColorClass="text-primary"
             />
         </Link>
         <Link href="/admin/news" className="block hover:-translate-y-1 transition-transform duration-200">
             <SimpleMetricCard
-            title="Avisos"
+            title="Avisos y Comunicados"
             value={isLoadingNotices ? <Loader2 className="h-6 w-6 animate-spin" /> : notices.length}
             icon={Bookmark}
-            iconBgClass="bg-red-100 dark:bg-red-500/30"
-            iconColorClass="text-red-500 dark:text-red-300"
+            iconBgClass="bg-accent/20 text-accent border border-accent/30"
+            iconColorClass="text-accent"
             />
         </Link>
       </section>

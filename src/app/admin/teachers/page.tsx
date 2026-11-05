@@ -50,13 +50,26 @@ interface LeaveRequest {
   id: number;
   tipo: string;
   fecha_solicitud: string;
-  fecha_inicio: string;
-  fecha_fin: string;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  rango_fechas?: string | null;
   estado: 'Pendiente' | 'Aprobado' | 'Rechazado';
   descripcion: string;
   nombre_personal: string;
   rol: 'estudiante' | 'profesor';
 }
+
+const formatSafeDate = (value?: string | null, pattern = 'dd/MM/yy') => {
+  if (!value) return 'Sin fecha';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return format(parsed, pattern, { locale: es });
+};
+
+const formatLeaveDateRange = (request: LeaveRequest) => {
+  if (request.rango_fechas) return request.rango_fechas;
+  return `${formatSafeDate(request.fecha_inicio)} - ${formatSafeDate(request.fecha_fin)}`;
+};
 
 
 const primaryGrades = [
@@ -291,12 +304,12 @@ export default function TeachersPage() {
     `${t.primer_nombre} ${t.apellido}`.toLowerCase().includes(statusSearchTerm.toLowerCase())
   );
 
-  const handleLeaveRequestAction = async (id: number, newStatus: 'Aprobado' | 'Rechazado') => {
+  const handleLeaveRequestAction = async (request: LeaveRequest, newStatus: 'Aprobado' | 'Rechazado') => {
     try {
       const response = await fetch('/api/admin/leave-requests', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, estado: newStatus })
+        body: JSON.stringify({ id: request.id, estado: newStatus, rol: request.rol })
       });
       if (!response.ok) {
         const data = await response.json();
@@ -344,14 +357,14 @@ export default function TeachersPage() {
         </div>
         {requests.length > 0 ? (
           requests.map(req => (
-            <div key={req.id} className="grid grid-cols-1 md:grid-cols-5 gap-4 py-3 border-b last:border-b-0 text-sm items-center">
+            <div key={`${req.rol}-${req.id}`} className="grid grid-cols-1 md:grid-cols-5 gap-4 py-3 border-b last:border-b-0 text-sm items-center">
               <div className="font-medium text-foreground flex items-center gap-2">
                 {req.nombre_personal || 'N/A'}
                 <Badge variant="outline" className="capitalize">{req.rol}</Badge>
               </div>
               <div>{req.tipo}</div>
-              <div>{format(new Date(req.fecha_solicitud), 'dd MMM, yyyy', { locale: es })}</div>
-              <div>{`${format(new Date(req.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(req.fecha_fin), 'dd/MM/yy')}`}</div>
+              <div>{formatSafeDate(req.fecha_solicitud, 'dd MMM, yyyy')}</div>
+              <div>{formatLeaveDateRange(req)}</div>
               <div className="text-right flex justify-end gap-2 flex-wrap">
                 {req.estado === 'Pendiente' ? (
                   <DropdownMenu>
@@ -366,11 +379,11 @@ export default function TeachersPage() {
                         <Eye className="mr-2 h-4 w-4" />
                         Ver Detalles
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req.id, 'Aprobado')} className="text-green-600 focus:text-green-600">
+                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req, 'Aprobado')} className="text-green-600 focus:text-green-600">
                         <CheckCircle2 className="mr-2 h-4 w-4" />
                         Aprobar
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req.id, 'Rechazado')} className="text-red-600 focus:text-red-600">
+                      <DropdownMenuItem onClick={() => handleLeaveRequestAction(req, 'Rechazado')} className="text-red-600 focus:text-red-600">
                         <XCircle className="mr-2 h-4 w-4" />
                         Rechazar
                       </DropdownMenuItem>
@@ -740,7 +753,7 @@ export default function TeachersPage() {
                     </div>
                     <div className="flex justify-between">
                         <span className="font-semibold">Rango de Fechas:</span>
-                        <span>{`${format(new Date(viewingRequest.fecha_inicio), 'dd/MM/yy')} - ${format(new Date(viewingRequest.fecha_fin), 'dd/MM/yy')}`}</span>
+                        <span>{formatLeaveDateRange(viewingRequest)}</span>
                     </div>
                     <div>
                         <span className="font-semibold">Descripción:</span>

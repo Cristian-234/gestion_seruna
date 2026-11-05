@@ -39,11 +39,18 @@ next-env.d.ts
 
 .genkit/*
 .env*
+!.env.example
 .env.local
 .src/lib/schema.sql
 .db/*
 @/db
+tmp/
+output/
+test_*.js
 
 # firebase
 firebase-debug.log
 firestore-debug.log
+
+__pycache__/
+*.pyc

@@ -27,6 +27,8 @@ import { Separator } from '@/components/ui/separator';
 import { initialConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import React from 'react';
+import Image from 'next/image';
+import insigniaImg from '@/recursos/insignia_excelencia.png';
 import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
@@ -87,12 +89,25 @@ export function StudentSidebar() {
 
   return (
     <>
-      <SidebarHeader className="p-4">
-        <Link href="/student/dashboard" className="flex items-center gap-2 group/logo">
-          <LayoutGrid className="h-8 w-8 text-primary group-hover/logo:animate-pulse" /> 
-          <h1 className="text-xl font-semibold text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-            {schoolName}
-          </h1>
+      <SidebarHeader className="p-4 border-b border-sidebar-border/60">
+        <Link href="/student/dashboard" className="flex items-center gap-3 group/logo">
+          <div className="relative w-8 h-10 shrink-0 drop-shadow transition-transform duration-300 group-hover/logo:scale-105">
+            <Image
+              src={insigniaImg}
+              alt="Escudo Excelencia Seruna"
+              fill
+              className="object-contain"
+              priority
+            />
+          </div>
+          <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
+            <h1 className="text-base font-bold text-sidebar-foreground">
+              Excelencia <span className="text-sidebar-primary">Seruna</span>
+            </h1>
+            <p className="text-[10px] uppercase tracking-wider text-sidebar-foreground/70 font-medium">
+              Portal Estudiantil
+            </p>
+          </div>
         </Link>
       </SidebarHeader>
       
