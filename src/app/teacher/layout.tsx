@@ -10,7 +10,7 @@ export default function TeacherLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ProtectedRoute allowedRoles={['profesor']}>
+    <ProtectedRoute allowedRoles={['docente']}>
         <SidebarProvider defaultOpen={true}>
         <Sidebar variant="inset" collapsible="icon" side="left">
             <TeacherSidebar />

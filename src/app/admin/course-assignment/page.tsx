@@ -38,7 +38,7 @@ export default function CourseAssignmentPage() {
     
     const updateData = assign 
       ? { id_instructor: selectedTeacher.id, instructor: `${selectedTeacher.primer_nombre} ${selectedTeacher.apellido}` }
-      : { id_instructor: null, instructor: null };
+      : { id_instructor: undefined, instructor: undefined };
       
     try {
       await updateCourse(course.id, updateData);

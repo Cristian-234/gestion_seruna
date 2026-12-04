@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,7 +10,6 @@ import { Card } from '@/components/ui/card';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-react';
 import loginImg from '@/recursos/login_excelencia.jpg';
 import insigniaImg from '@/recursos/insignia_excelencia.png';
-import { initialConfig } from '@/lib/config';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -20,8 +18,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
-  const schoolName = initialConfig.name;
   const { toast } = useToast();
   const { login } = useAuth();
 
@@ -86,7 +82,7 @@ export default function LoginPage() {
             </div>
             
             <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">Inicia Sesión</h1>
-            <p className="text-xs text-muted-foreground mt-1">Portal institucional para Directivos, Docentes y Estudiantes</p>
+            <p className="text-xs text-muted-foreground mt-1">Portal institucional para administración, docentes, estudiantes y apoderados</p>
             <div className="mt-2.5 h-1 w-16 bg-primary mx-auto md:mx-0 rounded-full" />
           </div>
 

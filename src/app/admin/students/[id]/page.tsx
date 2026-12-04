@@ -16,16 +16,18 @@ async function getStudent(id: string): Promise<Student | undefined> {
   return mockStudents.find(s => s.id === id);
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
-  const student = await getStudent(params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const student = await getStudent(id);
   if (!student) {
     return { title: "Estudiante no encontrado" };
   }
   return { title: `Perfil de ${student.name}` };
 }
 
-export default async function StudentProfilePage({ params }: { params: { id: string } }) {
-  const student = await getStudent(params.id);
+export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const student = await getStudent(id);
 
   if (!student) {
     notFound();

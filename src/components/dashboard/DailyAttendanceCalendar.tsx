@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Calendar } from '@/components/ui/calendar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AttendanceDoughnutChart, type AttendanceData } from './AttendanceDoughnutChart';
+import { AttendanceDoughnutChart, type AttendanceData, type AttendanceStatus } from './AttendanceDoughnutChart';
 import { cn } from '@/lib/utils';
 import type { ChartConfig } from '@/components/ui/chart';
 import { useToast } from '@/hooks/use-toast';
@@ -44,7 +44,7 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
         const dataForChart: AttendanceData[] = Object.keys(chartConfig).map(key => {
             const stat = stats.find((s: any) => s.estado.toLowerCase() === key);
             return {
-                status: key as keyof ChartConfig,
+                status: key as AttendanceStatus,
                 students: stat ? stat.total : 0,
                 fill: chartConfig[key as keyof typeof chartConfig].color,
             };

@@ -395,8 +395,8 @@ export default function CourseProfilePage({ params }: { params: Promise<{ id: st
                       <div className="flex items-center gap-3">
                           <School className="h-5 w-5 text-primary"/>
                           <span className="font-medium">Nivel:</span>
-                          <Badge variant="secondary" className={levelBadgeColor(course.id_clase)}>
-                            {getLevelDisplay(course.id_clase)}
+                          <Badge variant="secondary" className={levelBadgeColor(course.id_clase ?? null)}>
+                            {getLevelDisplay(course.id_clase ?? null)}
                           </Badge>
                       </div>
                       <div className="flex items-center gap-3">

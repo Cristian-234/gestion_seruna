@@ -2,12 +2,12 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: ('admin' | 'profesor' | 'estudiante' | 'propietario')[];
+  allowedRoles?: ('admin' | 'docente' | 'estudiante' | 'apoderado')[];
 }
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
@@ -25,14 +25,16 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
         // Redirect based on the user's actual role if they try to access a forbidden page
         switch (usuario.rol) {
           case 'admin':
-          case 'propietario':
             router.replace('/admin/dashboard');
             break;
-          case 'profesor':
+          case 'docente':
             router.replace('/teacher/dashboard');
             break;
           case 'estudiante':
             router.replace('/student/dashboard');
+            break;
+          case 'apoderado':
+            router.replace('/apoderado/dashboard');
             break;
           default:
             router.replace('/login');
@@ -41,10 +43,8 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
     }
   }, [isAuthenticated, isLoading, usuario, allowedRoles, router]);
 
-  // If loading, or not authenticated, or role not allowed, render children but the useEffect will handle redirection.
-  // This prevents the loading screen from showing.
   if (isLoading) {
-    return <>{children}</>;
+    return <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-label="Verificando sesión"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   }
 
   if (!isAuthenticated || (allowedRoles && usuario && !allowedRoles.includes(usuario.rol))) {

@@ -199,7 +199,7 @@ export default function StudentDashboardPage() {
                 </Card>
                 
                 <div className="space-y-6">
-                    <StudentAttendanceChart attendanceSummary={asistencia} />
+                    <StudentAttendanceChart attendanceSummary={asistencia ?? null} />
                 </div>
             </section>
             

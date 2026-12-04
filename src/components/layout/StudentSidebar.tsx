@@ -49,7 +49,7 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
   const pathname = usePathname();
   const isActive = (href: string) => {
     if (href.endsWith('dashboard')) return pathname === href;
-    return pathname.startsWith(href);
+    return (pathname ?? '').startsWith(href);
   };
 
   return (

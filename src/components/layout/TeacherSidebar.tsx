@@ -15,6 +15,7 @@ import {
   LayoutGrid, 
   Users,
   ClipboardCheck,
+  ClipboardList,
   NotebookText, 
   CalendarClock,
   Newspaper,
@@ -26,7 +27,6 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
-import { initialConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import React from 'react';
 import Image from 'next/image';
@@ -37,6 +37,8 @@ const navItems = [
   { href: '/teacher/students', label: 'Mis Estudiantes', icon: Users },
   { href: '/teacher/attendance', label: 'Asistencia', icon: ClipboardCheck },
   { href: '/teacher/grades', label: 'Tareas y Calificaciones', icon: NotebookText },
+  { href: '/teacher/registro-calificaciones', label: 'Registro de calificaciones', icon: Award },
+  { href: '/teacher/convivencia', label: 'Convivencia', icon: ClipboardList },
   { href: '/teacher/schedule', label: 'Mi Horario', icon: CalendarClock },
   { href: '/teacher/leave', label: 'Licencia', icon: Hourglass },
   { href: '/teacher/news', label: 'Avisos', icon: Newspaper },
@@ -51,7 +53,7 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
   const pathname = usePathname();
   const isActive = (href: string) => {
     if (href.endsWith('dashboard')) return pathname === href;
-    return pathname.startsWith(href);
+    return (pathname ?? '').startsWith(href);
   };
 
   return (
@@ -79,8 +81,6 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
 
 
 export function TeacherSidebar() {
-  const schoolName = initialConfig.name;
-
   return (
     <>
       <SidebarHeader className="p-4 border-b border-sidebar-border/60">

@@ -23,7 +23,7 @@ const getPathBreadcrumbs = (pathname: string) => {
   if (segments.length === 0) return [];
   
   const role = segments[0];
-  const isRolePath = ['admin', 'teacher', 'student'].includes(role);
+  const isRolePath = ['admin', 'teacher', 'student', 'apoderado'].includes(role);
   
   if (!isRolePath) return [];
 
@@ -33,6 +33,17 @@ const getPathBreadcrumbs = (pathname: string) => {
     dashboard: 'Panel',
     teachers: 'Docentes',
     students: 'Gestión de Estudiantes',
+    matriculas: 'Matrículas',
+    fichas: 'Fichas escolares',
+    tesoreria: 'Tesorería',
+    morosidad: 'Morosidad',
+    planilla: 'Planilla docente',
+    academico: 'Académico',
+    reportes: 'Reportes',
+    documentos: 'Documentos individuales',
+    'asistencia-qr': 'Asistencia QR',
+    'registro-calificaciones': 'Registro de calificaciones',
+    convivencia: 'Convivencia',
     subjects: 'Temas',
     attendance: 'Asistencias',
     news: 'Avisos',
@@ -48,7 +59,7 @@ const getPathBreadcrumbs = (pathname: string) => {
     'style-guide': 'Guía de Estilos',
   };
   
-  const breadcrumbs = [];
+  const breadcrumbs: { href: string; label: string }[] = [];
   if (segments.length > 1) {
       breadcrumbs.push({ href: dashboardPath, label: 'Panel' });
   }
@@ -78,7 +89,7 @@ const getPathBreadcrumbs = (pathname: string) => {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const breadcrumbs = getPathBreadcrumbs(pathname);
+  const breadcrumbs = getPathBreadcrumbs(pathname ?? '');
   
   const pageTitle = breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].label : "Panel";
 
@@ -109,7 +120,7 @@ export function AppHeader() {
          <h1 className="text-2xl font-semibold mt-1 sm:hidden">{pageTitle}</h1>
       </div>
 
-      <div className="relative ml-auto flex-1 md:grow-0">
+      <div className="relative ml-auto min-w-0 flex-1 md:grow-0">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
           type="search"

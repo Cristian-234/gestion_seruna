@@ -16,6 +16,7 @@
 --    + índices adicionales        (mejora #10)
 --    + triggers para auditoría y historial de calificaciones
 --    + vistas soft-delete para usuarios activos
+--    + sp_procesar_cuotas_vencidas (reemplaza EVENTS para compatibilidad phpMyAdmin/hosting)
 -- ================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -1248,29 +1249,32 @@ DELIMITER ;
 
 -- ================================================================
 -- ================================================================
---  EVENTS  (Requiere: SET GLOBAL event_scheduler = ON)
+-- ================================================================
+--  PROCESO PROGRAMABLE DE CUOTAS VENCIDAS (Stored Procedure)
+--  Reemplaza a los EVENTs para evitar errores #130 en XAMPP/phpMyAdmin
+--  y problemas de privilegios SUPER en hostings compartidos.
+--  Ejecutar desde el backend (cron / endpoint Next.js):
+--      CALL sp_procesar_cuotas_vencidas();
 -- ================================================================
 -- ================================================================
 
-SET GLOBAL event_scheduler = ON;
+DELIMITER $$
 
--- Marcar cuotas vencidas diariamente a las 00:05
-CREATE EVENT IF NOT EXISTS ev_marcar_cuotas_vencidas
-ON SCHEDULE EVERY 1 DAY
-STARTS CONCAT(CURDATE(), ' 00:05:00')
-COMMENT 'Marca como vencidas las cuotas pendientes cuya fecha pasó'
-DO
+CREATE PROCEDURE sp_procesar_cuotas_vencidas()
+BEGIN
+    DECLARE v_cuotas_marcadas INT DEFAULT 0;
+    DECLARE v_notif_creadas   INT DEFAULT 0;
+
+    -- 1. Marcar como vencidas las cuotas pendientes cuya fecha ya pasó
     UPDATE cuotas_estudiante
     SET    estado = 'vencido'
     WHERE  estado IN ('pendiente', 'pagado_parcial')
       AND  fecha_vencimiento < CURDATE();
 
--- Generar notificaciones de cuotas vencidas diariamente a las 06:00
-CREATE EVENT IF NOT EXISTS ev_notificar_cuotas_vencidas
-ON SCHEDULE EVERY 1 DAY
-STARTS CONCAT(CURDATE(), ' 06:00:00')
-COMMENT 'Genera notificaciones push para apoderados con cuotas vencidas'
-DO
+    SET v_cuotas_marcadas = ROW_COUNT();
+
+    -- 2. Generar notificaciones para apoderados con cuotas vencidas
+    --    Evita duplicar notificaciones en el mismo día
     INSERT INTO notificaciones (id_usuario, tipo, titulo, mensaje, url_accion)
     SELECT DISTINCT
         u.id,
@@ -1280,22 +1284,30 @@ DO
                '" con saldo pendiente vencida desde ', ce.fecha_vencimiento),
         '/apoderado/pagos'
     FROM cuotas_estudiante ce
-    JOIN matriculas m          ON m.id  = ce.id_matricula
+    JOIN matriculas m            ON m.id  = ce.id_matricula
     JOIN apoderado_estudiante ae ON ae.id_estudiante = m.id_estudiante
                                 AND ae.puede_ver_pagos = 1
                                 AND ae.activo = 1
-    JOIN apoderados ap         ON ap.id  = ae.id_apoderado
-    JOIN usuarios u            ON u.id   = ap.id_usuario
-                               AND u.deleted_at IS NULL
+    JOIN apoderados ap           ON ap.id = ae.id_apoderado
+                                AND ap.deleted_at IS NULL
+    JOIN usuarios u              ON u.id  = ap.id_usuario
+                                AND u.deleted_at IS NULL
     WHERE ce.estado = 'vencido'
       AND m.estado  = 'activo'
-      -- Evitar duplicar notificaciones del mismo día
       AND NOT EXISTS (
           SELECT 1 FROM notificaciones n2
-          WHERE n2.id_usuario  = u.id
-            AND n2.tipo        = 'pago_vencido'
+          WHERE n2.id_usuario       = u.id
+            AND n2.tipo             = 'pago_vencido'
             AND DATE(n2.created_at) = CURDATE()
       );
+
+    SET v_notif_creadas = ROW_COUNT();
+
+    SELECT v_cuotas_marcadas AS cuotas_marcadas_vencidas,
+           v_notif_creadas   AS notificaciones_generadas;
+END$$
+
+DELIMITER ;
 
 -- ================================================================
 -- ================================================================

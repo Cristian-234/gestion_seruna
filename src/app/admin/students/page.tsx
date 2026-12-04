@@ -351,6 +351,7 @@ export default function StudentsPage() {
     try {
       const studentData: CreateStudentData = {
         ...data,
+        genero: data.genero as CreateStudentData['genero'],
         nombre: `${data.primer_nombre} ${data.apellido}`,
         url_avatar: photoPreview || "https://placehold.co/100x100.png",
         grado: Number(data.grado),

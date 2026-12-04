@@ -44,7 +44,7 @@ export default function GradeTaskPage() {
   const { usuario } = useAuth();
   const router = useRouter();
   const params = useParams();
-  const taskId = params.taskId as string;
+  const taskId = params?.taskId as string | undefined;
 
   const [task, setTask] = useState<Task | null>(null);
   const [students, setStudents] = useState<Student[]>([]);

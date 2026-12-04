@@ -1,20 +1,25 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { serialize } from 'cookie';
+import { getConnection } from '@/lib/db';
+import { getSessionUser, toPublicUser } from '@/lib/session';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Metodo no permitido' });
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Método no permitido' });
   }
-
-  const token = req.cookies.auth_token;
-
-  if (!token) {
-    return res.status(401).json({ error: 'No autenticado' });
-  }
-
+  const conn = await getConnection();
   try {
-    const user = JSON.parse(token);
-    res.status(200).json({ user });
+    const user = await getSessionUser(conn, req);
+    if (!user) {
+      res.setHeader('Set-Cookie', serialize('auth_token', '', { httpOnly: true, path: '/', maxAge: 0 }));
+      return res.status(401).json({ error: 'No autenticado' });
+    }
+    return res.status(200).json({ user: toPublicUser(user) });
   } catch (error) {
-    res.status(400).json({ error: 'Token invalido' });
+    console.error('Error al validar sesión:', error);
+    return res.status(500).json({ error: 'No se pudo validar la sesión' });
+  } finally {
+    conn.release();
   }
 }

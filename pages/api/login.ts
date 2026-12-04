@@ -1,88 +1,67 @@
-// pages/api/auth/login.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { getConnection } from '@/lib/db';
-import bcrypt from 'bcryptjs';
 import { serialize } from 'cookie';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { getConnection } from '@/lib/db';
+import { createSessionToken, toPublicUser, type SessionUser } from '@/lib/session';
 
-interface RawUsuario {
-  id: number;
-  identificador: string;
-  correo: string;
-  contrasena: string;
-  rol: 'admin' | 'profesor' | 'estudiante' | 'propietario';
-  tema: 'claro' | 'oscuro';
-}
+const credentialsSchema = z.object({
+  email: z.string().email().max(150).optional(),
+  password: z.string().min(1).max(200).optional(),
+  correo: z.string().email().max(150).optional(),
+  contrasena: z.string().min(1).max(200).optional(),
+}).refine((value) => Boolean(value.email || value.correo) && Boolean(value.password || value.contrasena));
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  const { correo, contrasena } = req.body;
-
-  if (!correo || !contrasena) {
-    return res.status(400).json({ error: 'Correo y contraseña son requeridos' });
-  }
-
+  const parsed = credentialsSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Correo o contraseña inválidos' });
+  const email = (parsed.data.email ?? parsed.data.correo ?? '').trim().toLowerCase();
+  const password = parsed.data.password ?? parsed.data.contrasena ?? '';
   const conn = await getConnection();
+
   try {
-    const [rows]: any[] = await conn.query(
-      'SELECT id, identificador, correo, contrasena, rol, tema FROM usuarios WHERE correo = ?',
-      [correo]
-    );
-
-    if (rows.length === 0) {
-      conn.release();
+    const [rows] = await conn.query<SessionUser[]>(`
+      SELECT u.id, u.nombre, u.apellidos, u.email, u.password_hash, u.rol, u.avatar_url,
+        CASE u.rol
+          WHEN 'estudiante' THEN e.id
+          WHEN 'docente' THEN p.id
+          WHEN 'apoderado' THEN a.id
+          ELSE NULL
+        END AS profile_id
+      FROM usuarios u
+      LEFT JOIN estudiantes e ON e.id_usuario = u.id AND e.deleted_at IS NULL AND u.rol = 'estudiante'
+      LEFT JOIN profesores p ON p.id_usuario = u.id AND p.deleted_at IS NULL AND p.activo = 1 AND u.rol = 'docente'
+      LEFT JOIN apoderados a ON a.id_usuario = u.id AND a.deleted_at IS NULL AND u.rol = 'apoderado'
+      WHERE u.email = ? AND u.activo = 1 AND u.deleted_at IS NULL
+      LIMIT 1
+    `, [email]);
+    const row = rows[0] as (SessionUser & { password_hash: string }) | undefined;
+    if (!row || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
-
-    const usuario: RawUsuario = rows[0];
-    const passwordMatch = await bcrypt.compare(contrasena, usuario.contrasena);
-
-    if (!passwordMatch) {
-      conn.release();
-      return res.status(401).json({ error: 'Credenciales inválidas' });
+    if (row.rol !== 'admin' && row.profile_id === null) {
+      return res.status(401).json({ error: 'La cuenta no tiene un perfil escolar activo' });
     }
 
-    let fullUsuarioData: any = { ...usuario };
-    
-    // Si es estudiante o profesor, obtener sus datos adicionales en la misma transacción
-    if (usuario.rol === 'estudiante') {
-      const [studentRows]: any[] = await conn.query('SELECT * FROM estudiantes WHERE id = ?', [usuario.identificador]);
-      if (studentRows.length > 0) {
-        fullUsuarioData = { ...studentRows[0], ...usuario };
-      }
-    } else if (usuario.rol === 'profesor') {
-      const [teacherRows]: any[] = await conn.query('SELECT * FROM profesores WHERE id = ?', [usuario.identificador]);
-      if (teacherRows.length > 0) {
-        fullUsuarioData = { ...teacherRows[0], ...usuario };
-      }
-    }
-    
-    conn.release();
-
-    const { contrasena: _, ...usuarioSinPassword } = fullUsuarioData;
-
-    const cookie = serialize('auth_token', JSON.stringify(usuarioSinPassword), {
+    await conn.query('UPDATE usuarios SET ultimo_login = NOW() WHERE id = ? AND activo = 1 AND deleted_at IS NULL', [row.id]);
+    const cookie = serialize('auth_token', createSessionToken(row.id), {
       httpOnly: true,
-      secure: process.env.NODE_ENV !== 'development',
-      sameSite: 'strict',
-      maxAge: 60 * 60 * 24 * 7,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 12,
       path: '/',
     });
-
     res.setHeader('Set-Cookie', cookie);
-    res.status(200).json({ 
-      mensaje: 'Login exitoso', 
-      usuario: usuarioSinPassword,
-      rol: usuario.rol,
-      tema: usuario.tema
-    });
+    return res.status(200).json({ mensaje: 'Login exitoso', usuario: toPublicUser(row) });
   } catch (error) {
-    if (conn) conn.release();
-    console.error('Error interno del servidor:', error);
-    return res.status(500).json({
-      error: 'Ocurrió un error inesperado. Por favor, intenta más tarde.',
-    });
+    console.error('Error al iniciar sesión:', error);
+    return res.status(500).json({ error: 'No se pudo iniciar sesión' });
+  } finally {
+    conn.release();
   }
 }

@@ -5,8 +5,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
-import { Book, Users, CalendarCheck, Clock, StickyNote, Info, Trash2, Plus, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Book, Users, CalendarCheck, StickyNote, Info, Trash2, Plus } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,8 +20,6 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface Reminder {
@@ -30,18 +28,10 @@ interface Reminder {
   color?: string; // For the left accent bar
 }
 
-interface UpcomingClass {
-  id: string;
-  time: string;
-  subject: string;
-  classInfo: string;
-}
-
 interface DashboardMetrics {
     coursesCount: number;
     studentsCount: number;
-    todayAttendance: number;
-    todayClasses: UpcomingClass[];
+    todayQrEntries: number;
 }
 
 const MetricCardSkeleton = () => (
@@ -65,6 +55,7 @@ export default function TeacherDashboardPage() {
 
     const [metrics, setMetrics] = React.useState<DashboardMetrics | null>(null);
     const [isLoadingMetrics, setIsLoadingMetrics] = React.useState(true);
+    const [metricsError, setMetricsError] = React.useState('');
     
     // Fetch dashboard metrics
     React.useEffect(() => {
@@ -75,12 +66,11 @@ export default function TeacherDashboardPage() {
             }
             try {
                 const response = await fetch(`/api/teacher-dashboard/${usuario.identificador}`);
-                if (response.ok) {
-                    const data = await response.json();
-                    setMetrics(data);
-                }
+                if (!response.ok) throw new Error('No se pudo cargar el resumen docente.');
+                setMetrics(await response.json());
+                setMetricsError('');
             } catch (error) {
-                console.error("Error fetching dashboard metrics:", error);
+                setMetricsError(error instanceof Error ? error.message : 'No se pudo cargar el resumen docente.');
             } finally {
                 setIsLoadingMetrics(false);
             }
@@ -134,110 +124,61 @@ export default function TeacherDashboardPage() {
     
     const renderMetricCards = () => {
         if (isLoadingMetrics) {
-            return Array.from({ length: 4 }).map((_, index) => (
+            return Array.from({ length: 3 }).map((_, index) => (
                 <MetricCardSkeleton key={index} />
             ));
         }
 
         return (
             <>
-                <Link href="/teacher/curriculum" className="block hover:-translate-y-1 transition-transform duration-200">
+                <Link href="/teacher/registro-calificaciones" className="block hover:-translate-y-1 transition-transform duration-200">
                     <SimpleMetricCard
                         title="Mis Cursos"
-                        value={metrics?.coursesCount ?? 0}
+                        value={metrics?.coursesCount ?? '—'}
                         icon={Book}
                         iconBgClass="bg-blue-100 dark:bg-blue-500/30"
                         iconColorClass="text-blue-500 dark:text-blue-300"
                     />
                 </Link>
-                <Link href="/teacher/students" className="block hover:-translate-y-1 transition-transform duration-200">
+                <Link href="/teacher/convivencia" className="block hover:-translate-y-1 transition-transform duration-200">
                     <SimpleMetricCard
                         title="Total de Estudiantes"
-                        value={metrics?.studentsCount ?? 0}
+                        value={metrics?.studentsCount ?? '—'}
                         icon={Users}
                         iconBgClass="bg-yellow-100 dark:bg-yellow-500/30"
                         iconColorClass="text-yellow-500 dark:text-yellow-300"
                     />
                 </Link>
-                <Link href="/teacher/attendance" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Asistencia Hoy"
-                        value={`${metrics?.todayAttendance ?? 0}%`}
+                <SimpleMetricCard
+                        title="Entradas QR de hoy"
+                        value={metrics?.todayQrEntries ?? '—'}
                         icon={CalendarCheck}
                         iconBgClass="bg-green-100 dark:bg-green-500/30"
                         iconColorClass="text-green-500 dark:text-green-300"
-                    />
-                </Link>
-                <Link href="/teacher/schedule" className="block hover:-translate-y-1 transition-transform duration-200">
-                    <SimpleMetricCard
-                        title="Clases de Hoy"
-                        value={metrics?.todayClasses.length ?? 0}
-                        icon={Clock}
-                        iconBgClass="bg-purple-100 dark:bg-purple-500/30"
-                        iconColorClass="text-purple-500 dark:text-purple-300"
-                    />
-                </Link>
+                />
             </>
         );
     }
     
-    const formatTime = (time: string) => {
-        try {
-            const [hour, minute] = time.split(':');
-            const date = new Date();
-            date.setHours(parseInt(hour, 10), parseInt(minute, 10), 0, 0);
-            return {
-                main: format(date, 'hh:mm'),
-                ampm: format(date, 'a', { locale: es })
-            };
-        } catch {
-            return { main: 'N/A', ampm: '' };
-        }
-    };
-
     return (
         <div className="space-y-6 md:space-y-8">
             <PageTitle title="Panel del Docente" subtitle={`Bienvenido, ${usuario?.primer_nombre || 'Docente'}`} />
 
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {metricsError && <p role="alert" className="text-sm text-destructive">{metricsError}</p>}
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                {renderMetricCards()}
             </section>
 
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <Card className="shadow-lg animate-fade-in lg:col-span-2">
                     <CardHeader>
-                        <CardTitle>Clases de Hoy</CardTitle>
-                        <CardDescription>Su horario para hoy, {format(new Date(), "dd 'de' MMMM 'de' yyyy", { locale: es })}</CardDescription>
+                        <CardTitle>Gestión académica</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        {isLoadingMetrics ? (
-                            <div className="flex items-center justify-center py-10">
-                                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                            </div>
-                        ) : metrics && metrics.todayClasses.length > 0 ? (
-                            <ul className="space-y-4">
-                                {metrics.todayClasses.map((item, index) => {
-                                    const { main: mainTime, ampm } = formatTime(item.time);
-                                    return (
-                                        <li key={index} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
-                                            <div className="flex flex-col items-center justify-center p-2 bg-primary/10 rounded-md w-20">
-                                                <span className="font-bold text-lg text-primary">{mainTime}</span>
-                                                <span className="text-xs text-primary/80 uppercase">{ampm}</span>
-                                            </div>
-                                            <div className="flex-grow">
-                                                <h4 className="font-semibold text-foreground">{item.subject}</h4>
-                                                <p className="text-sm text-muted-foreground">{item.classInfo}</p>
-                                            </div>
-                                            <Button variant="outline" size="sm" asChild>
-                                                <Link href={`/teacher/grades`}>Ver Detalles</Link>
-                                            </Button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        ) : (
-                            <p className="text-center text-muted-foreground py-8">No tiene clases programadas para hoy.</p>
-                        )}
+                        <div className="flex flex-wrap gap-3">
+                            <Button asChild variant="outline"><Link href="/teacher/registro-calificaciones">Registro de calificaciones</Link></Button>
+                            <Button asChild variant="outline"><Link href="/teacher/convivencia">Convivencia</Link></Button>
+                        </div>
                     </CardContent>
                 </Card>
 

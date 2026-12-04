@@ -2,14 +2,14 @@
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { AttendanceDoughnutChart, type AttendanceData } from './AttendanceDoughnutChart';
+import { AttendanceDoughnutChart, type AttendanceData, type AttendanceStatus } from './AttendanceDoughnutChart';
 import type { ChartConfig } from '@/components/ui/chart';
 
 const chartConfig = {
-  Presente: { label: "Presente", color: "hsl(var(--chart-1))" },
-  Ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
-  Tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
-  Justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
+  presente: { label: "Presente", color: "hsl(var(--chart-1))" },
+  ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
+  tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
+  justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
 } satisfies ChartConfig;
 
 interface StudentAttendanceChartProps {
@@ -25,12 +25,12 @@ export function StudentAttendanceChart({ attendanceSummary }: StudentAttendanceC
   
   const chartData: AttendanceData[] = React.useMemo(() => {
       if (!attendanceSummary) {
-          return Object.keys(chartConfig).map(status => ({ status, students: 0, fill: chartConfig[status as keyof typeof chartConfig].color }));
+          return Object.keys(chartConfig).map(status => ({ status: status as AttendanceStatus, students: 0, fill: chartConfig[status as keyof typeof chartConfig].color }));
       }
       return Object.entries(attendanceSummary).map(([status, count]) => ({
-          status,
+          status: status.toLowerCase() as AttendanceStatus,
           students: count,
-          fill: chartConfig[status as keyof typeof chartConfig]?.color || 'hsl(var(--muted))'
+          fill: chartConfig[status.toLowerCase() as keyof typeof chartConfig]?.color || 'hsl(var(--muted))'
       }));
   }, [attendanceSummary]);
 
@@ -40,7 +40,7 @@ export function StudentAttendanceChart({ attendanceSummary }: StudentAttendanceC
   
   const presentPercentage = React.useMemo(() => {
     if (totalDays === 0) return 0;
-    const presentDays = chartData.find(d => d.status === 'Presente')?.students || 0;
+  const presentDays = chartData.find(d => d.status === 'presente')?.students || 0;
     return Math.round((presentDays / totalDays) * 100);
   }, [chartData, totalDays]);
 

@@ -53,10 +53,11 @@ async function getCourseData(courseId: string) {
 }
 
 
-export default async function CourseDetailPage({ params }: { params: { id: string } }) {
-  const courseData = await getCourseData(params.id);
+export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const courseData = await getCourseData(id);
 
-  const cookieStore = cookies()
+  const cookieStore = await cookies();
   const userCookie = cookieStore.get('auth_token');
   let studentId = '';
   if (userCookie) {

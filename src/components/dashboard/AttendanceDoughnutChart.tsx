@@ -9,8 +9,10 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 
+export type AttendanceStatus = 'presente' | 'ausente' | 'tarde' | 'justificado';
+
 export interface AttendanceData {
-  status: keyof ChartConfig;
+  status: AttendanceStatus;
   students: number;
   fill?: string;
 }
