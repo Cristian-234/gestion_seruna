@@ -20,6 +20,11 @@ export const academicAction = z.discriminatedUnion('action', [
     orden_display: z.number().int().min(0).max(255), activo: z.boolean(),
   }),
   z.object({
+    action: z.literal('capacidad'), id: academicId.optional(), id_area: academicId,
+    codigo: z.string().trim().min(1).max(10).regex(/^[A-Za-z0-9_.-]+$/, 'Use un código de capacidad válido.'),
+    nombre: z.string().trim().min(1).max(200), orden: z.number().int().min(1).max(255), activo: z.boolean(),
+  }),
+  z.object({
     action: z.literal('curso'), id_area: academicId, id_grado_seccion: academicId, anio: academicYear,
     nombre: z.string().trim().min(1).max(150), descripcion: z.string().trim().max(2000).default(''),
     id_profesor: academicId.nullable(),
@@ -33,6 +38,9 @@ export const academicAction = z.discriminatedUnion('action', [
 export interface AcademicArea {
   id: number; codigo_siagie: string; nombre: string; nivel: AreaLevel;
   activo: number; orden_display: number; en_uso: number; capacidades: number;
+}
+export interface AcademicCapability {
+  id: number; codigo: string; nombre: string; orden: number; activo: number; en_uso: number;
 }
 export interface AcademicSection { id: number; grado: number; seccion: string; nivel: SectionLevel; activo: number }
 export interface AcademicTeacher { id: number; nombre: string; especialidad: string | null }

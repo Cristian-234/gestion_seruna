@@ -4,12 +4,7 @@
 import { useState } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { CalendarClock, Search, Loader2 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -179,7 +174,8 @@ export default function SchedulePage() {
             <div className="grid gap-1.5 flex-grow sm:flex-grow-0">
               <Label htmlFor="level">Nivel</Label>
               <Select value={selectedLevel} onValueChange={(value) => {
-                  setSelectedLevel(value as any);
+                  if (value !== 'Primaria' && value !== 'Secundaria' && value !== '') return;
+                  setSelectedLevel(value);
                   setSelectedGrade('');
               }}>
                 <SelectTrigger id="level" className="w-full sm:w-[200px]">

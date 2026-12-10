@@ -2,10 +2,10 @@
 
 import { useEffect, useState, use, useCallback } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
-import { BookOpenText, Users, Clock, CalendarDays, BarChart, UserCircle, Edit, Trash2, User, ChevronLeft, ListOrdered, School, Loader2, Save, X } from "lucide-react";
+import { BookOpenText, Users, Clock, BarChart, UserCircle, Edit, Trash2, ChevronLeft, ListOrdered, School, Loader2, Save, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -524,7 +524,7 @@ export default function CourseProfilePage({ params }: { params: Promise<{ id: st
           <DialogHeader>
             <DialogTitle>Confirmar Eliminación</DialogTitle>
             <DialogDescription>
-              ¿Está seguro de que desea eliminar el curso "{course.nombre}"? Esta acción no se puede deshacer.
+              ¿Está seguro de que desea eliminar el curso &quot;{course.nombre}&quot;? Esta acción no se puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

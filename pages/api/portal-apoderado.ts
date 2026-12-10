@@ -112,7 +112,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const [rows] = await conn.execute<RowDataPacket[]>(`
       SELECT ae.${permissions[selectedModule]} AS permitido
       ${linked} JOIN matriculas m ON m.id_estudiante=e.id ${sectionJoin}
-      WHERE ${validLink} AND m.id=? FOR SHARE
+      WHERE ${validLink} AND m.id=? LOCK IN SHARE MODE
     `, [user.profile_id, mat]);
     if (!rows[0] || rows[0].permitido !== 1) {
       await conn.rollback();

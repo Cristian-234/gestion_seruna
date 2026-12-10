@@ -108,15 +108,15 @@ async function links(conn: PoolConnection, req: NextApiRequest, res: NextApiResp
     const student = await profile(conn, 'estudiante', v.id_estudiante, true);
     const guardian = await profile(conn, 'apoderado', v.id_apoderado, true);
     if (!student.activo || !guardian.activo) throw new RecordError(409, 'Ambas cuentas deben estar activas para guardar el vínculo.');
+    const access = [v.parentesco, +v.es_apoderado_legal, +v.puede_ver_pagos, +v.puede_ver_notas,
+      +v.puede_ver_asistencia, +v.puede_ver_obs];
     await conn.execute(`
       INSERT INTO apoderado_estudiante (id_estudiante,id_apoderado,parentesco,es_apoderado_legal,
         puede_ver_pagos,puede_ver_notas,puede_ver_asistencia,puede_ver_obs)
-      VALUES (?,?,?,?,?,?,?,?) AS nuevo
-      ON DUPLICATE KEY UPDATE parentesco=nuevo.parentesco, es_apoderado_legal=nuevo.es_apoderado_legal,
-        puede_ver_pagos=nuevo.puede_ver_pagos, puede_ver_notas=nuevo.puede_ver_notas,
-        puede_ver_asistencia=nuevo.puede_ver_asistencia, puede_ver_obs=nuevo.puede_ver_obs, activo=1
-    `, [v.id_estudiante, v.id_apoderado, v.parentesco, +v.es_apoderado_legal,
-      +v.puede_ver_pagos, +v.puede_ver_notas, +v.puede_ver_asistencia, +v.puede_ver_obs]);
+      VALUES (?,?,?,?,?,?,?,?)
+      ON DUPLICATE KEY UPDATE parentesco=?, es_apoderado_legal=?, puede_ver_pagos=?, puede_ver_notas=?,
+        puede_ver_asistencia=?, puede_ver_obs=?, activo=1
+    `, [v.id_estudiante, v.id_apoderado, ...access, ...access]);
     await audit(conn, admin, guardian.id_usuario, 'vincular_apoderado', `Vínculo y permisos guardados para estudiante #${v.id_estudiante}.`);
   }
   await conn.commit();
@@ -188,8 +188,9 @@ export function schoolRecordsHandler(storage: DocumentStorage) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     let conn: PoolConnection | undefined;
+    let resource: keyof typeof methods | undefined;
     try {
-      const resource = z.enum(['perfiles', 'vinculos', 'documentos']).parse(req.query.recurso ?? 'perfiles');
+      resource = z.enum(['perfiles', 'vinculos', 'documentos']).parse(req.query.recurso ?? 'perfiles');
       if (!methods[resource].includes(req.method ?? '')) {
         res.setHeader('Allow', methods[resource].join(', '));
         return res.status(405).json({ error: 'Método no permitido.' });
@@ -207,11 +208,15 @@ export function schoolRecordsHandler(storage: DocumentStorage) {
         const issue = error.issues[0];
         return res.status(400).json({ error: `Revise ${issue.path.join('.') || 'los datos'}: ${issue.message}` });
       }
-      if (typeof error === 'object' && error && 'code' in error && error.code === 'ER_DUP_ENTRY') {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      if (resource === 'perfiles' && code === 'ER_DUP_ENTRY') {
         return res.status(409).json({ error: 'El DNI, correo o código SIAGIE ya está registrado.' });
       }
-      console.error('Error en fichas escolares:', error instanceof Error ? error.name : 'operación fallida');
-      return res.status(500).json({ error: 'No se pudo completar la operación. Para archivos, verifique la configuración del almacenamiento privado.' });
+      console.error('Error en fichas escolares:', resource, code ?? (error instanceof Error ? error.name : 'operación fallida'));
+      const message = resource === 'vinculos' ? 'No se pudo completar la operación del vínculo. Intente de nuevo o contacte a soporte.' :
+        resource === 'documentos' ? 'No se pudo completar la operación del expediente. Si estaba usando un archivo, verifique el almacenamiento privado.' :
+          'No se pudo completar la operación de la ficha escolar.';
+      return res.status(500).json({ error: message });
     } finally { conn?.release(); }
   };
 }

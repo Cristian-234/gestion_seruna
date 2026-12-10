@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Download, QrCode, ScanLine, VideoOff } from 'lucide-react';
 import type { IScannerControls } from '@zxing/browser';
@@ -11,9 +13,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { qrPattern, type AttendanceMark, type IssuedCard, type MarkType, type StudentCardRow } from '@/lib/asistencia-qr';
+import { qrPattern, type AttendanceMark, type CardGroup, type CardRow, type IssuedCard, type MarkType } from '@/lib/asistencia-qr';
 
 const api = '/api/asistencia-qr';
+const groupLabels = { estudiante: 'Estudiante', docente: 'Docente' };
 
 async function request<T>(query = '', body?: object): Promise<T> {
   const res = await fetch(api + query, { cache: 'no-store', ...(body ? {
@@ -172,7 +175,7 @@ function Reader() {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {busy && <p role="status" className="text-sm text-muted-foreground">Registrando…</p>}
       {last && <p role="status" className="text-sm font-medium">
-        {last.tipo === 'entrada' ? 'Entrada' : 'Salida'} registrada: {last.nombre} · {last.hora} (Lima).
+        {last.tipo === 'entrada' ? 'Entrada' : 'Salida'} registrada: {last.nombre} · {groupLabels[last.grupo]} · {last.hora} (Lima).
       </p>}
     </section>
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -183,12 +186,13 @@ function Reader() {
     {historyError && <p role="alert" className="text-sm text-destructive">{historyError}</p>}
     {!history && !historyError && <p role="status" className="text-sm text-muted-foreground">Cargando marcaciones…</p>}
     {history && <Table>
-      <TableHeader><TableRow><TableHead>Hora (Lima)</TableHead><TableHead>Estudiante</TableHead><TableHead>Sección</TableHead><TableHead>Tipo</TableHead></TableRow></TableHeader>
-      <TableBody>{history.marks.map((mark) => <TableRow key={mark.id}>
-        <TableCell>{mark.hora}</TableCell><TableCell>{mark.nombre}</TableCell><TableCell className="capitalize">{section(mark)}</TableCell>
+      <TableHeader><TableRow><TableHead>Hora (Lima)</TableHead><TableHead>Nombre</TableHead><TableHead>Perfil</TableHead><TableHead>Sección</TableHead><TableHead>Tipo</TableHead></TableRow></TableHeader>
+      <TableBody>{history.marks.map((mark) => <TableRow key={mark.grupo + ':' + mark.id}>
+        <TableCell>{mark.hora}</TableCell><TableCell>{mark.nombre}</TableCell><TableCell>{groupLabels[mark.grupo]}</TableCell>
+        <TableCell className="capitalize">{mark.grupo === 'docente' ? '—' : section(mark)}</TableCell>
         <TableCell><Badge variant="outline">{mark.tipo === 'entrada' ? 'Entrada' : 'Salida'}</Badge></TableCell>
       </TableRow>)}
-      {!history.marks.length && <TableRow><TableCell colSpan={4}>No hay marcaciones QR para esta fecha.</TableCell></TableRow>}</TableBody>
+      {!history.marks.length && <TableRow><TableCell colSpan={5}>No hay marcaciones QR para esta fecha.</TableCell></TableRow>}</TableBody>
     </Table>}
     {history?.marks.length === 200 && <p className="text-sm text-muted-foreground">Se muestran las 200 marcaciones más recientes de la fecha.</p>}
   </div>;
@@ -206,22 +210,24 @@ async function downloadCard(card: IssuedCard) {
   pdf.setTextColor(20, 20, 20);
   pdf.addImage(qr, 'PNG', 53, 14, 30, 30);
   pdf.setFontSize(8);
-  pdf.text('Carnet estudiantil · ' + card.anio, 5, 18);
+  pdf.text((card.grupo === 'docente' ? 'Carnet docente' : 'Carnet estudiantil') + ' · ' + card.anio, 5, 18);
   pdf.setFontSize(10);
   const name = pdf.splitTextToSize(card.nombre, 45) as string[];
   if (name.length > 3) pdf.setFontSize(8);
   const lines = pdf.splitTextToSize(card.nombre, 45) as string[];
   pdf.text(lines.slice(0, 4).map((line, i) => i === 3 && lines.length > 4 ? line.trimEnd() + '…' : line), 5, 25);
   pdf.setFontSize(8);
-  pdf.text(section(card), 5, 44);
+  if (card.grupo === 'estudiante') pdf.text(section(card), 5, 44);
   pdf.text('Vigente hasta ' + card.vence, 5, 49);
-  pdf.save('carnet-' + card.id + '-' + card.anio + '.pdf');
+  pdf.save('carnet-' + card.grupo + '-' + card.id + '-' + card.anio + '.pdf');
 }
 
 function Cards() {
+  const confirmAction = useConfirmation();
+  const [group, setGroup] = useState<CardGroup>('estudiante');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [students, setStudents] = useState<StudentCardRow[]>();
+  const [rows, setRows] = useState<CardRow[]>();
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -229,24 +235,25 @@ function Cards() {
   const [card, setCard] = useState<IssuedCard>();
   useEffect(() => {
     let active = true;
-    request<{ students: StudentCardRow[] }>('?' + new URLSearchParams({ vista: 'carnets', q: query }))
-      .then((data) => { if (active) setStudents(data.students); })
+    request<{ students: CardRow[] } | { teachers: CardRow[] }>('?' + new URLSearchParams({ vista: 'carnets', grupo: group, q: query }))
+      .then((data) => { if (active) setRows('teachers' in data ? data.teachers : data.students); })
       .catch((err: Error) => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [query, refresh]);
+  }, [group, query, refresh]);
 
-  async function action(row: StudentCardRow, op: 'emitir' | 'revocar') {
+  async function action(row: CardRow, op: 'emitir' | 'revocar') {
     if (busy) return;
-    const prompt = op === 'revocar' ? '¿Revocar el carnet de ' + row.nombre + '?'
-      : row.emitido ? 'La reposición invalida el carnet anterior. ¿Continuar?' : '';
-    if (prompt && !window.confirm(prompt)) return;
+    if ((op === 'revocar' || row.emitido) && !await confirmAction(op === 'revocar'
+      ? { title: 'Revocar carnet', description: `El carnet de ${row.nombre} dejará de ser válido.`, confirmText: 'Revocar carnet', variant: 'destructive' }
+      : { title: 'Reponer carnet', description: `El carnet anterior de ${row.nombre} dejará de ser válido.`, confirmText: 'Emitir nuevo carnet' })) return;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      if (op === 'emitir') setCard(await request<IssuedCard>('', { action: op, estudiante: row.id }));
+      const payload = { action: op, [group]: row.id };
+      if (op === 'emitir') setCard(await request<IssuedCard>('', payload));
       else {
-        await request('', { action: op, estudiante: row.id });
+        await request('', payload);
         setMessage('Carnet revocado.');
       }
       setRefresh((n) => n + 1);
@@ -254,37 +261,50 @@ function Cards() {
     finally { setBusy(false); }
   }
 
+  const isTeacher = group === 'docente';
+  const columnCount = isTeacher ? 3 : 4;
   return <div className="space-y-4">
+    <Tabs value={group} onValueChange={(value) => {
+      setGroup(value as CardGroup);
+      setRows(undefined);
+      setQuery('');
+      setSearch('');
+      setMessage('');
+      setError('');
+    }}><TabsList aria-label="Perfil del carnet">
+      <TabsTrigger value="estudiante" disabled={busy}>Estudiantes</TabsTrigger>
+      <TabsTrigger value="docente" disabled={busy}>Docentes</TabsTrigger>
+    </TabsList></Tabs>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
       e.preventDefault();
       setError('');
       setQuery(search.trim());
       setRefresh((n) => n + 1);
     }}>
-      <div className="w-full max-w-sm space-y-1"><Label htmlFor="card-search">Estudiante</Label>
+      <div className="w-full max-w-sm space-y-1"><Label htmlFor="card-search">{groupLabels[group]}</Label>
         <Input id="card-search" maxLength={100} placeholder="Nombre o DNI" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       <Button type="submit" variant="outline">Buscar</Button>
     </form>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {message && <p role="status" className="text-sm">{message}</p>}
-    {!students && !error && <p role="status" className="text-sm text-muted-foreground">Cargando estudiantes…</p>}
-    {students && <Table>
-      <TableHeader><TableRow><TableHead>Estudiante</TableHead><TableHead>Sección</TableHead><TableHead>Carnet</TableHead><TableHead>Acciones</TableHead></TableRow></TableHeader>
-      <TableBody>{students.map((student) => <TableRow key={student.id + ':' + student.anio}>
-        <TableCell className="font-medium">{student.nombre}<span className="block text-xs text-muted-foreground">{student.dni}</span></TableCell>
-        <TableCell className="capitalize">{section(student)}</TableCell>
-        <TableCell><Badge variant={student.emitido ? 'default' : 'outline'}>{student.emitido ? 'Vigente' : 'Sin carnet vigente'}</Badge></TableCell>
+    {!rows && !error && <p role="status" className="text-sm text-muted-foreground">Cargando…</p>}
+    {rows && <Table>
+      <TableHeader><TableRow><TableHead>{groupLabels[group]}</TableHead>{!isTeacher && <TableHead>Sección</TableHead>}<TableHead>Carnet</TableHead><TableHead>Acciones</TableHead></TableRow></TableHeader>
+      <TableBody>{rows.map((row) => <TableRow key={row.id + ':' + row.anio}>
+        <TableCell className="font-medium">{row.nombre}<span className="block text-xs text-muted-foreground">{row.dni}</span></TableCell>
+        {!isTeacher && <TableCell className="capitalize">{section(row)}</TableCell>}
+        <TableCell><Badge variant={row.emitido ? 'default' : 'outline'}>{row.emitido ? 'Vigente' : 'Sin carnet vigente'}</Badge></TableCell>
         <TableCell><div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void action(student, 'emitir')}>{student.emitido ? 'Reponer carnet' : 'Emitir carnet'}</Button>
-          {!!student.emitido && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void action(student, 'revocar')}>Revocar</Button>}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void action(row, 'emitir')}>{row.emitido ? 'Reponer carnet' : 'Emitir carnet'}</Button>
+          {!!row.emitido && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void action(row, 'revocar')}>Revocar</Button>}
         </div></TableCell>
       </TableRow>)}
-      {!students.length && <TableRow><TableCell colSpan={4}>No se encontraron estudiantes con matrícula vigente.</TableCell></TableRow>}</TableBody>
+      {!rows.length && <TableRow><TableCell colSpan={columnCount}>{isTeacher ? 'No se encontraron docentes activos.' : 'No se encontraron estudiantes con matrícula vigente.'}</TableCell></TableRow>}</TableBody>
     </Table>}
-    {students?.length === 50 && <p className="text-sm text-muted-foreground">Se muestran 50 resultados. Busca por nombre o DNI para acotar la lista.</p>}
+    {rows?.length === 50 && <p className="text-sm text-muted-foreground">Se muestran 50 resultados. Busca por nombre o DNI para acotar la lista.</p>}
     {card && <Dialog open onOpenChange={(open) => { if (!open) setCard(undefined); }}>
       <DialogContent><DialogHeader><DialogTitle>Carnet emitido</DialogTitle>
-        <DialogDescription>{card.nombre} · {section(card)} · {card.anio}</DialogDescription></DialogHeader>
+        <DialogDescription>{card.nombre} · {card.grupo === 'docente' ? 'Docente' : section(card)} · {card.anio}</DialogDescription></DialogHeader>
         <p className="text-sm">Vence el {card.vence}. Descargue el PDF antes de cerrar.</p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button onClick={() => void downloadCard(card).catch(() => setError('No se pudo generar el PDF. Vuelva a intentar.'))}>

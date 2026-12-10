@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { PageTitle } from "@/components/common/PageTitle";
 import { LibraryBig, Upload, Download, Search, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -115,7 +115,7 @@ export default function TeacherCurriculumPage() {
     const [selectedGrade, setSelectedGrade] = useState('');
     
     // Fetch all courses for the logged-in teacher
-    const fetchAllTeacherCourses = async () => {
+    const fetchAllTeacherCourses = useCallback(async () => {
         if (!usuario?.identificador) {
             setIsLoading(false);
             return;
@@ -131,11 +131,11 @@ export default function TeacherCurriculumPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [usuario, toast]);
 
     useEffect(() => {
         fetchAllTeacherCourses();
-    }, [usuario]);
+    }, [fetchAllTeacherCourses]);
     
     const availableLevels = useMemo(() => Array.from(new Set(allCourses.map(c => c.nivel))), [allCourses]);
     const availableGrades = useMemo(() => {

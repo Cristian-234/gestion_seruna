@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -44,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }
 
             // Check if a 'nota' (grade) record already exists
-            const [existing]: any[] = await conn.query(
+            const [existing] = await conn.query<RowDataPacket[]>(
                 `SELECT id FROM notas WHERE examen_id = ? AND estudiante_id = ?`,
                 [currentExamenId, studentId]
             );

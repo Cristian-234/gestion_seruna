@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, ChevronsUpDown, Check, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle, Eye, MoreHorizontal } from "lucide-react";
+import { Users, Filter, UserPlus, ListOrdered, Search as SearchIcon, Edit, Trash2, UsersRound, UserCog, ChevronRight, Loader2, Hourglass, FileText as NoLeavesIcon, CheckCircle2, XCircle, Eye, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,14 +35,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import type { Teacher, CreateTeacherData } from '@/hooks/useTeachers';
+import type { Teacher } from '@/hooks/useTeachers';
 import { useToast } from '@/hooks/use-toast';
 import { useTeachers } from '@/hooks/useTeachers';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { useCourses } from '@/hooks/useCourses';
-import type { Course } from '@/hooks/useCourses';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -72,27 +68,9 @@ const formatLeaveDateRange = (request: LeaveRequest) => {
 };
 
 
-const primaryGrades = [
-  { value: '1', label: '1º de Primaria' },
-  { value: '2', label: '2º de Primaria' },
-  { value: '3', label: '3º de Primaria' },
-  { value: '4', label: '4º de Primaria' },
-  { value: '5', label: '5º de Primaria' },
-  { value: '6', label: '6º de Primaria' },
-];
-
-const secondaryGrades = [
-  { value: '1', label: '1º de Secundaria' },
-  { value: '2', label: '2º de Secundaria' },
-  { value: '3', label: '3º de Secundaria' },
-  { value: '4', label: '4º de Secundaria' },
-  { value: '5', label: '5º de Secundaria' },
-];
-
 export default function TeachersPage() {
   const { toast } = useToast();
-  const { teachers, loading, error, fetchTeachers, createTeacher, updateTeacher, deleteTeacher } = useTeachers();
-  const { courses } = useCourses();
+  const { teachers, loading, error, createTeacher, updateTeacher, deleteTeacher } = useTeachers();
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal and form state
@@ -114,15 +92,11 @@ export default function TeachersPage() {
   const [direccion, setDireccion] = useState('');
   const [ciudad, setCiudad] = useState('');
   const [codigo_postal, setCodigoPostal] = useState('');
-  const [estado, setEstado] = useState('Activo');
+  const [estado, setEstado] = useState<Teacher['estado']>('Activo');
 
 
   // State for status management modal
-  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
-  const [selectedTeacherForStatus, setSelectedTeacherForStatus] = useState<string | null>(null);
-  const [newStatus, setNewStatus] = useState<'Activo' | 'Inactivo'>('Activo');
-  const [statusSearchTerm, setStatusSearchTerm] = useState('');
-  const [isTeacherListOpen, setIsTeacherListOpen] = useState(false);
+  const [, setIsStatusModalOpen] = useState(false);
 
   // State for delete confirmation dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -196,14 +170,6 @@ export default function TeachersPage() {
     }
   }
   
-  const handleStatusModalChange = (open: boolean) => {
-      setIsStatusModalOpen(open);
-      if (!open) {
-          setSelectedTeacherForStatus(null);
-          setStatusSearchTerm('');
-      }
-  };
-
   const handleOpenAddModal = () => {
     resetForm();
     setModalMode('add');
@@ -221,7 +187,7 @@ export default function TeachersPage() {
     e.preventDefault();
     setIsSubmitting(true);
     
-    const teacherDataPayload: any = {
+    const teacherDataPayload = {
       nombre,
       apellido,
       correo,
@@ -253,29 +219,6 @@ export default function TeachersPage() {
     }
   };
 
-  const handleSelectTeacherForStatus = (teacherId: string) => {
-    const teacher = teachers.find(t => t.id === teacherId);
-    if (teacher) {
-        setSelectedTeacherForStatus(teacher.id);
-        setNewStatus(teacher.estado as 'Activo' | 'Inactivo');
-    }
-  };
-
-  const handleStatusUpdate = async () => {
-    if (!selectedTeacherForStatus) return;
-    setIsSubmitting(true);
-    try {
-      await updateTeacher(selectedTeacherForStatus, { estado: newStatus });
-      const updatedTeacher = teachers.find(t => t.id === selectedTeacherForStatus);
-      toast({ title: "Estado Actualizado", description: `El estado de ${updatedTeacher?.primer_nombre} ha sido cambiado a ${newStatus}.` });
-      handleStatusModalChange(false);
-    } catch (error) {
-      toast({ title: "Error", description: error instanceof Error ? error.message : "No se pudo actualizar el estado del docente.", variant: "destructive"});
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleDeleteClick = (teacher: Teacher) => {
     setTeacherToDelete(teacher);
     setIsDeleteDialogOpen(true);
@@ -297,11 +240,6 @@ export default function TeachersPage() {
 
   const filteredTeachers = teachers.filter(teacher => 
     `${teacher.primer_nombre} ${teacher.apellido}`.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const selectedTeacherForStatusObject = teachers.find(t => t.id === selectedTeacherForStatus);
-  const filteredTeachersForStatusModal = teachers.filter(t => 
-    `${t.primer_nombre} ${t.apellido}`.toLowerCase().includes(statusSearchTerm.toLowerCase())
   );
 
   const handleLeaveRequestAction = async (request: LeaveRequest, newStatus: 'Aprobado' | 'Rechazado') => {
@@ -451,7 +389,7 @@ export default function TeachersPage() {
 
                 <Button
                   variant="outline"
-                  onClick={() => handleStatusModalChange(true)}
+                  onClick={() => setIsStatusModalOpen(true)}
                   className="h-auto p-6 flex flex-col items-center justify-center space-y-4 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out transform hover:-translate-y-1 group border-border hover:border-purple-500/50"
                 >
                   <div className="bg-purple-100 dark:bg-purple-500/20 p-5 rounded-xl group-hover:bg-purple-200 dark:group-hover:bg-purple-500/30 transition-colors">

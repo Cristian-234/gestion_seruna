@@ -1,3 +1,4 @@
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -43,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         FROM solicitudes_licencia_estudiantes sle
       `);
 
-      const rows = [...(teacherRequests as any[]), ...(studentRequests as any[])]
+      const rows = [...(teacherRequests as RowDataPacket[]), ...(studentRequests as RowDataPacket[])]
         .sort((a, b) => String(b.fecha_solicitud || '').localeCompare(String(a.fecha_solicitud || '')));
 
       return res.status(200).json(rows);
@@ -61,7 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           'UPDATE solicitudes_licencia_estudiantes SET estado = ? WHERE id = ?',
           [estadoEstudiante, id]
         );
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Solicitud no encontrada.' });
         }
       } else {
@@ -69,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           'UPDATE permisos SET estado = ? WHERE id = ?',
           [estado, id]
         );
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Solicitud no encontrada.' });
         }
       }

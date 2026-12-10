@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -8,7 +9,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     switch (req.method) {
       case 'GET': {
-        const [programas] = await conn.query(`
+        const [programas] = await conn.query<RowDataPacket[]>(`
           SELECT 
             id,
             codigo,
@@ -23,7 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             id_instructor
           FROM cursos 
           WHERE id = ? AND url_plan_estudios IS NOT NULL AND url_plan_estudios != ''
-        `, [id]) as any;
+        `, [id]);
 
         if (!programas || programas.length === 0) {
           return res.status(404).json({ error: 'Programa de estudio no encontrado' });
@@ -35,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       case 'PUT': {
         const { codigo, nombre, descripcion, departamento, nivel, grado, seccion, plan_estudios_url, instructor, id_instructor } = req.body;
 
-        const [result] = await conn.query(`
+        await conn.query(`
           UPDATE cursos 
           SET codigo = ?, nombre = ?, descripcion = ?, departamento = ?, 
               nivel = ?, grado = ?, seccion = ?, url_plan_estudios = ?, 
@@ -61,4 +62,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

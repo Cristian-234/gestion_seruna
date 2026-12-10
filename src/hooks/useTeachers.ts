@@ -20,12 +20,12 @@ export interface Teacher {
   clase_display?: string;
 }
 
-export interface CreateTeacherData {
-  primer_nombre: string;
+export type CreateTeacherData = ({ primer_nombre: string; nombre?: string } | { nombre: string; primer_nombre?: string }) & {
   apellido: string;
   correo: string;
   url_avatar?: string;
   numero_telefono?: string;
+  telefono?: string;
   direccion?: string;
   fecha_nacimiento?: string;
   genero?: string;
@@ -34,9 +34,9 @@ export interface CreateTeacherData {
   contacto_referencia?: string;
   relacion_referencia?: string;
   estado?: 'Activo' | 'Inactivo';
-  nivel: 'Primaria' | 'Secundaria';
-  grado: number;
-}
+  nivel?: 'Primaria' | 'Secundaria';
+  grado?: number;
+};
 
 export const useTeachers = () => {
   const [teachers, setTeachers] = useState<Teacher[]>([]);

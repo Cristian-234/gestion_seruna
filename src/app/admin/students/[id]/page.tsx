@@ -5,7 +5,7 @@ import type { Student } from "@/lib/mockData";
 import { User, Mail, Phone, MapPin, CalendarDays, ShieldCheck, Edit, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";

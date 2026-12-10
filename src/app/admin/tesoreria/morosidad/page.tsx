@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Clock3, RefreshCw } from 'lucide-react';
@@ -23,6 +25,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export default function DelinquencyPage() {
+  const confirmAction = useConfirmation();
   const [years, setYears] = useState<Year[]>();
   const [year, setYear] = useState<number>();
   const [search, setSearch] = useState('');
@@ -53,7 +56,8 @@ export default function DelinquencyPage() {
   }, [selected, query, retry]);
 
   async function run() {
-    if (!selected || busy || !window.confirm(`¿Procesar todas las cuotas del año ${selected}? Si la política de intereses está habilitada, se aplicará a las pensiones elegibles.`)) return;
+    if (!selected || busy || !await confirmAction({ title: `Procesar cuotas de ${selected}`,
+      description: 'Si la política de intereses está habilitada, se aplicará a las pensiones elegibles.', confirmText: 'Procesar cuotas' })) return;
     setBusy(true);
     setReport(undefined);
     setError('');

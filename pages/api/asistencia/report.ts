@@ -25,7 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       LEFT JOIN cursos c ON ra.id_curso = c.id
       WHERE DATE(ra.fecha) = ?
     `;
-    const params: any[] = [date];
+    const params: (string | string[])[] = [date];
 
     if (courseId) {
       query += ' AND ra.id_curso = ?';

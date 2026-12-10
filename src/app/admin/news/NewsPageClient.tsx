@@ -1,11 +1,11 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PageTitle } from "@/components/common/PageTitle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -50,7 +50,7 @@ import { useNotices, type Notice } from '@/hooks/useNotices';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useTeachers } from '@/hooks/useTeachers';
 import { useCoursesList } from '@/hooks/useCourses';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -135,7 +135,7 @@ export function NewsPageClient() {
       });
       reset();
       setFileName('Ningún archivo seleccionado');
-    } catch(error) {
+    } catch {
        toast({
         title: "Error al enviar",
         description: "No se pudo enviar el aviso. Por favor, intente de nuevo.",
@@ -175,7 +175,7 @@ export function NewsPageClient() {
         });
         setIsEditModalOpen(false);
         setEditingNotice(null);
-    } catch(error) {
+    } catch {
         toast({
             title: "Error al Actualizar",
             description: "No se pudo guardar los cambios.",
@@ -199,7 +199,7 @@ export function NewsPageClient() {
         description: `Se ha eliminado el aviso "${noticeToDelete.title}".`,
         variant: "success",
       });
-    } catch (err) {
+    } catch {
       toast({
         title: `Error`,
         description: `No se pudo eliminar el aviso.`,
@@ -351,7 +351,7 @@ export function NewsPageClient() {
                   <FormField
                     control={control}
                     name="file"
-                    render={({ field }) => (
+                    render={() => (
                       <FormItem>
                         <FormLabel>Cualquier archivo</FormLabel>
                         <div className="flex items-center gap-2">

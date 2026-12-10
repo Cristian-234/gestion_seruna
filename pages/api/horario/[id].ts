@@ -1,4 +1,5 @@
 
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -35,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const conn = await getConnection();
   try {
-    const [courses]: any[] = await conn.query(
+    const [courses] = await conn.query<RowDataPacket[]>(
       `SELECT nombre, horario, instructor FROM cursos WHERE id_instructor = ?`,
       [id]
     );

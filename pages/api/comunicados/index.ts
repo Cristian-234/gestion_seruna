@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -24,7 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(400).json({ mensaje: 'Titulo y remitente son obligatorios' });
       }
 
-      const [lastRows] = await conn.query('SELECT id FROM comunicados ORDER BY id DESC LIMIT 1') as any;
+      const [lastRows] = await conn.query<RowDataPacket[]>('SELECT id FROM comunicados ORDER BY id DESC LIMIT 1');
       const lastId = Array.isArray(lastRows) && lastRows[0]?.id
         ? Number(String(lastRows[0].id).replace(/\D/g, ''))
         : 0;

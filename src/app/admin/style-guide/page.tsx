@@ -2,7 +2,7 @@
 import { PageTitle } from "@/components/common/PageTitle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Terminal, Info, CheckCircle2, AlertTriangle, AlertCircle, Palette } from "lucide-react";
+import { Info, CheckCircle2, AlertTriangle, AlertCircle, Palette } from "lucide-react";
 
 export default function StyleGuidePage() {
   return (

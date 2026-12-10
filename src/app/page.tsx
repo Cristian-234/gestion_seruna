@@ -3,18 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { 
-  ArrowRight, 
-  GraduationCap, 
-  Award, 
-  Target, 
-  TrendingUp, 
-  Users, 
-  ShieldCheck, 
-  MapPin, 
-  Sparkles, 
-  BookOpenCheck 
-} from "lucide-react";
+import { ArrowRight, GraduationCap, Award, Target, TrendingUp, Users, ShieldCheck, Sparkles, BookOpenCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { LandingShell } from "@/components/layout/LandingShell";

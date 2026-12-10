@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -30,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const [generalNoticesResult] = await conn.query(
       `SELECT id, titulo, fecha, remitente, estado, contenido, nombre_archivo FROM comunicados ORDER BY fecha DESC`
     );
-    const generalNotices = (generalNoticesResult as any[]).map(n => ({
+    const generalNotices = (generalNoticesResult as RowDataPacket[]).map(n => ({
         id: n.id,
         title: n.titulo,
         date: n.fecha,
@@ -45,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         `SELECT id_curso FROM estudiantes_cursos WHERE id_estudiante = ?`,
         [studentId]
     );
-    const courseIds = (studentCoursesResult as any[]).map(c => c.id_curso);
+    const courseIds = (studentCoursesResult as RowDataPacket[]).map(c => c.id_curso);
 
     let courseNotices: Notice[] = [];
     if (courseIds.length > 0) {
@@ -58,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
          ORDER BY a.fecha DESC`,
         [courseIds]
       );
-      courseNotices = (courseNoticesResult as any[]).map(n => ({
+      courseNotices = (courseNoticesResult as RowDataPacket[]).map(n => ({
         id: n.id,
         title: n.titulo,
         date: n.fecha,

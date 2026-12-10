@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -18,7 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const [rows] = await conn.query(query, params);
       conn.release();
 
-      const subjects = (rows as any[]).map((row: any) => ({
+      const subjects = (rows as RowDataPacket[]).map((row) => ({
         id: row.id,
         name: row.nombre
       }));

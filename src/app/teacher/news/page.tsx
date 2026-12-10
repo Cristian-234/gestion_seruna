@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
@@ -12,22 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { 
-  Newspaper, 
-  FileText, 
-  Filter, 
-  Check,
-  ClipboardList,
-  Eye,
-  Download,
-  Edit,
-  Trash2,
-  Users,
-  BookOpenText,
-  User,
-  Loader2,
-  Save,
-} from 'lucide-react';
+import { Newspaper, FileText, ClipboardList, Edit, Trash2, Users, BookOpenText, User, Loader2, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   Select,
@@ -36,15 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -125,7 +102,7 @@ export default function TeacherNewsPage() {
   }, [usuario, toast]);
 
   // Fetch notices for the board
-  async function fetchNotices() {
+  const fetchNotices = useCallback(async () => {
     if (!usuario?.identificador) {
       setIsLoadingNotices(false);
       return;
@@ -144,11 +121,11 @@ export default function TeacherNewsPage() {
     } finally {
       setIsLoadingNotices(false);
     }
-  }
+  }, [usuario, toast]);
 
   useEffect(() => {
     fetchNotices();
-  }, [usuario]);
+  }, [fetchNotices]);
 
 
   const handleReset = () => {

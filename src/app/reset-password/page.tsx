@@ -4,12 +4,11 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Lock, Eye, EyeOff, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import loginImg from '@/recursos/login.png';
 
 export default function ResetPasswordPage() {
@@ -17,21 +16,12 @@ export default function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const router = useRouter();
+  const [error, setError] = useState('');
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (newPassword !== confirmPassword) {
-      // In a real app, use a toast or an inline error message
-      alert("Las contraseñas no coinciden."); 
-      return;
-    }
-    // Placeholder for backend integration: Reset password
-    console.log('Reset password attempt with new password:', newPassword);
-    // Simulate successful password reset and redirect to login page
-    // Optionally, show a success toast on the login page:
-    // router.push('/login?reset=success');
-    router.push('/login'); 
+    setError(newPassword !== confirmPassword ? 'Las contraseñas no coinciden.' :
+      'El restablecimiento desde esta página no está habilitado. Solicita el cambio al administrador.');
   };
 
   return (
@@ -99,6 +89,7 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full bg-foreground text-background hover:bg-foreground/90 h-11 text-base">
               Restablecer Contraseña
             </Button>

@@ -1,13 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
-interface Clase {
-  id: string;
-  nombre: string;
-  seccion: string;
-  cuota: number;
-}
-
 interface ClaseInput {
   nombre: string;
   seccion: string;
@@ -52,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         const claseId = `CLASE${Date.now()}${Math.random().toString(36).substr(2, 5)}`;
 
-        const [result] = await conn.query(`
+        await conn.query(`
           INSERT INTO clases (id, nombre, seccion, cuota)
           VALUES (?, ?, ?, ?)
         `, [claseId, claseData.nombre, claseData.seccion, claseData.cuota]);
@@ -72,4 +65,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } finally {
     conn.release();
   }
-} 
+}

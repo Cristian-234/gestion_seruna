@@ -58,7 +58,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'ID del examen/tarea es requerido.' });
         }
         // Associated 'notas' will be deleted by cascade
-        const [deleteResult] = await conn.query('DELETE FROM examenes WHERE id = ?', [deleteId]) as [ResultSetHeader, any];
+        const [deleteResult] = await conn.query<ResultSetHeader>('DELETE FROM examenes WHERE id = ?', [deleteId]);
         if (deleteResult.affectedRows === 0) {
             return res.status(404).json({ error: 'Examen no encontrado o ya eliminado.' });
         }

@@ -43,7 +43,7 @@ export const useCourseStudents = (courseId: string) => {
     if (courseId) {
       fetchStudents();
     }
-  }, [fetchStudents]);
+  }, [courseId, fetchStudents]);
 
   return { students, loading, error, fetchStudents };
-}; 
+};

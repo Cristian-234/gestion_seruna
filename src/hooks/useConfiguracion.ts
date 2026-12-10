@@ -25,8 +25,8 @@ export function useConfiguracion() {
       const data = await res.json();
       setConfig(data);
       return data;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       setConfig(null);
       return null;
     } finally {
@@ -46,8 +46,8 @@ export function useConfiguracion() {
       if (!res.ok) throw new Error('Error al guardar la configuración');
       await getConfig();
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       return false;
     } finally {
       setLoading(false);

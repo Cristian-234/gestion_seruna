@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
+import { ConfirmationProvider } from '@/components/common/ConfirmationProvider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/hooks/useAuth';
 import { Inter } from 'next/font/google';
@@ -37,7 +38,7 @@ export default function RootLayout({
             enableSystem={false}
             disableTransitionOnChange
           >
-            {children}
+            <ConfirmationProvider>{children}</ConfirmationProvider>
             <Toaster />
           </ThemeProvider>
         </AuthProvider>

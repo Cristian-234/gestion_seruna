@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from '@/hooks/useAuth';
 import {
   Table,
   TableBody,
@@ -33,15 +32,8 @@ interface Task {
   id_curso: string;
 }
 
-interface Grade {
-    studentId: string;
-    grade: string;
-    feedback: string;
-}
-
 export default function GradeTaskPage() {
   const { toast } = useToast();
-  const { usuario } = useAuth();
   const router = useRouter();
   const params = useParams();
   const taskId = params?.taskId as string | undefined;

@@ -1,3 +1,4 @@
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -34,7 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           nombre, seccion, cuota
         ]);
 
-        const newId = (result as any).insertId;
+        const newId = (result as ResultSetHeader).insertId;
         
         await conn.commit();
         res.status(201).json({ mensaje: 'Clase creada exitosamente', id: newId });

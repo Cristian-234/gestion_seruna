@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Search, FileText, Database, Calendar as CalendarIcon, ClipboardCheck, Loader2 } from 'lucide-react';
+import { Search, Database, Calendar as CalendarIcon, ClipboardCheck, Loader2 } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -96,7 +96,7 @@ export default function AttendancePage() {
             secciones: data.secciones || [],
           });
         }
-      } catch (error) {
+      } catch {
         toast({ title: "Error", description: "No se pudieron cargar los filtros.", variant: "destructive" });
       }
     };

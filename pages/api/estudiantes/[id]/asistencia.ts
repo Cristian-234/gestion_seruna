@@ -1,4 +1,5 @@
 
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -59,7 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const [rows] = await conn.query(query, params);
     
     // Formatear la fecha para evitar problemas de zona horaria en el cliente
-    const formattedRows = (rows as any[]).map(row => ({
+    const formattedRows = (rows as RowDataPacket[]).map(row => ({
       ...row,
       fecha: new Date(row.fecha).toISOString().split('T')[0]
     }));

@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -34,13 +35,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'nivel, grado y seccion son requeridos.' });
     }
 
-    const [courseRows] = await conn.query(`
+    const [courseRows] = await conn.query<RowDataPacket[]>(`
       SELECT id
       FROM cursos
       WHERE nivel = ? AND grado = ? AND seccion = ?
       ORDER BY id
       LIMIT 1
-    `, [nivel, grado, seccion]) as any;
+    `, [nivel, grado, seccion]);
 
     const selectedCourseId = Array.isArray(courseRows) && courseRows[0]?.id ? courseRows[0].id : null;
 

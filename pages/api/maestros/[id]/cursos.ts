@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -18,7 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     // Find the professor's numeric ID from 'profesores' table
-    const [profesorRows]: any[] = await conn.query('SELECT id FROM profesores WHERE identificador = ?', [id]);
+    const [profesorRows] = await conn.query<RowDataPacket[]>('SELECT id FROM profesores WHERE identificador = ?', [id]);
     if (profesorRows.length === 0) {
       return res.status(404).json({ error: 'Profesor no encontrado' });
     }

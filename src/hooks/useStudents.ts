@@ -56,7 +56,7 @@ export interface CreateStudentData {
   grado: number;
 }
 
-export interface UpdateStudentData extends Partial<CreateStudentData> {}
+export type UpdateStudentData = Partial<CreateStudentData>;
 
 
 export const useStudents = () => {

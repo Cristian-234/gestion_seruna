@@ -1,39 +1,13 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import {
-  Users,
-  Filter,
-  UserPlus,
-  UserMinus,
-  Search as SearchIcon,
-  Edit,
-  Trash2,
-  FileText,
-  ListOrdered,
-  MessageSquare,
-  Send,
-  Camera,
-  ChevronRight,
-  Loader2,
-  User,
-  BookOpenText,
-  PlusCircle,
-  Clock,
-  Trash
-} from 'lucide-react';
+import { Search as SearchIcon, Edit, Trash2, Loader2, BookOpenText, PlusCircle, Clock, Trash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  CardFooter
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from '@/components/ui/input';
 import {
@@ -44,7 +18,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PageTitle } from "@/components/common/PageTitle";
 import type { Course, CreateCourseData } from '@/hooks/useCourses';
 import { Label } from "@/components/ui/label";
@@ -55,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -65,33 +37,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useCourses } from "@/hooks/useCourses";
 import { useTeachers } from '@/hooks/useTeachers';
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { cn } from '@/lib/utils';
-import { buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
 
@@ -99,6 +47,7 @@ const primaryGrades = Array.from({ length: 6 }, (_, i) => String(i + 1));
 const secondaryGrades = Array.from({ length: 5 }, (_, i) => String(i + 1));
 
 export default function CoursesPage() {
+  const confirmAction = useConfirmation();
   const { courses, loading, error, fetchCourses, createCourse, updateCourse, deleteCourse } = useCourses();
   const { teachers } = useTeachers();
   const [searchTerm, setSearchTerm] = useState('');
@@ -275,7 +224,8 @@ export default function CoursesPage() {
   };
 
   const handleDelete = async (course: Course) => {
-    if (!confirm(`¿Estás seguro de que quieres eliminar el curso "${course.nombre}"?`)) return;
+    if (!await confirmAction({ title: 'Eliminar curso', description: `Se eliminará el curso «${course.nombre}».`,
+      confirmText: 'Eliminar curso', variant: 'destructive' })) return;
     setDeletingId(course.id);
     try {
       await deleteCourse(course.id);

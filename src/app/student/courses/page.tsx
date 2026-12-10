@@ -5,53 +5,46 @@ import { PageTitle } from "@/components/common/PageTitle";
 import { BookOpenText, ChevronRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from '@/hooks/useAuth';
 
-interface EnrolledCourse {
-  id: string;
-  nombre: string;
-  progreso: number;
-  descripcion: string;
-  instructor: string;
-  avatar_instructor: string;
-}
+import type { StudentCourse } from '@/lib/student-overview';
 
 export default function StudentCoursesPage() {
   const { usuario } = useAuth();
-  const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([]);
+  const [enrolledCourses, setEnrolledCourses] = useState<StudentCourse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const profileId = usuario?.rol === 'estudiante' ? usuario.profileId : null;
 
   useEffect(() => {
-    async function getEnrolledCourses(studentId: string) {
-      if (!studentId) {
-        setIsLoading(false);
-        return;
-      }
-      
+    let active = true;
+    async function getEnrolledCourses(studentId: number) {
       setIsLoading(true);
+      setError(false);
       try {
-        const response = await fetch(`/api/estudiantes/${studentId}/cursos`);
+        const response = await fetch(`/api/estudiantes/${studentId}/cursos`, { cache: 'no-store' });
         if (!response.ok) {
           throw new Error('No se pudieron cargar los cursos.');
         }
-        const data: EnrolledCourse[] = await response.json();
-        setEnrolledCourses(data);
-      } catch (error) {
-        console.error(error);
-        setEnrolledCourses([]); // Clear courses on error
+        const data: StudentCourse[] = await response.json();
+        if (active) setEnrolledCourses(data);
+      } catch {
+        if (active) setError(true);
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
 
-    if (usuario?.identificador) {
-      getEnrolledCourses(usuario.identificador);
+    if (profileId) {
+      getEnrolledCourses(profileId);
     } else {
       setIsLoading(false);
     }
-  }, [usuario]);
+    return () => { active = false; };
+  }, [profileId, revision]);
 
   if (isLoading) {
     return (
@@ -65,16 +58,19 @@ export default function StudentCoursesPage() {
     <div className="space-y-6">
       <PageTitle 
         title="Mis Cursos" 
-        subtitle={`Inscrito en ${enrolledCourses.length} cursos este semestre.`} 
+        subtitle={error ? undefined : `Cursos de tu sección: ${enrolledCourses.length}`}
         icon={BookOpenText} 
       />
       
-      {enrolledCourses.length === 0 ? (
+      {error ? <div role="alert" className="space-y-3">
+        <p className="text-sm text-destructive">No se pudieron cargar los cursos.</p>
+        <Button variant="outline" onClick={() => setRevision((n) => n + 1)}>Reintentar</Button>
+      </div> : enrolledCourses.length === 0 ? (
         <Card className="text-center py-12 animate-fade-in shadow-lg">
           <CardHeader>
             <BookOpenText className="mx-auto h-12 w-12 text-muted-foreground" />
             <CardTitle className="mt-4">No estás inscrito en ningún curso</CardTitle>
-            <CardDescription>Póngase en contacto con la administración para inscribirse en los cursos.</CardDescription>
+            <CardDescription>No hay cursos asignados a tu matrícula activa.</CardDescription>
           </CardHeader>
         </Card>
       ) : (
@@ -86,21 +82,14 @@ export default function StudentCoursesPage() {
                     <CardTitle className="text-primary text-xl group-hover:underline">{course.nombre}</CardTitle>
                     <CardDescription className="flex items-center gap-2 pt-2">
                        <Avatar className="h-6 w-6">
-                        <AvatarImage src={course.avatar_instructor} alt={course.instructor} data-ai-hint="teacher avatar" />
+                        <AvatarImage src={course.avatar_instructor ?? undefined} alt={course.instructor ?? ''} />
                         <AvatarFallback>{course.instructor?.substring(0,1) ?? '?'}</AvatarFallback>
                       </Avatar>
-                      {course.instructor}
+                      {course.instructor ?? 'Docente sin asignar'}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="flex-grow">
                     <p className="text-sm text-muted-foreground mb-4">{course.descripcion}</p>
-                    <div>
-                        <div className="flex justify-between items-center mb-1">
-                            <span className="text-xs font-medium text-muted-foreground">PROGRESO</span>
-                            <span className="text-sm font-bold text-primary">{course.progreso}%</span>
-                        </div>
-                        <Progress value={course.progreso} className="h-2" />
-                    </div>
                   </CardContent>
                   <CardFooter className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">
                     <span>Ver detalles del curso</span>

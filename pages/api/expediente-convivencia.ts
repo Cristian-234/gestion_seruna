@@ -26,10 +26,14 @@ type EnrollmentRow = RowDataPacket & Omit<StudentRecordEnrollment, 'editable'> &
 };
 
 async function enrollment(conn: PoolConnection, id: number, teacher: number | null, lock: boolean) {
+  if (lock) {
+    // Keep the write lock on the enrollment, without locking the joined school settings.
+    const [locked] = await conn.execute<RowDataPacket[]>('SELECT id FROM matriculas WHERE id=? FOR UPDATE', [id]);
+    if (!locked.length) throw new RecordError(404, 'No se encontró la matrícula en sus secciones.');
+  }
   const [rows] = await conn.execute<EnrollmentRow[]>(`
     SELECT ${columns}, m.id_grado_seccion ${studentFrom}
     WHERE m.id=? AND ${scope} ${teacher !== null && !lock ? 'AND ' + teacherFilter : ''}
-    ${lock ? 'FOR UPDATE OF m' : ''}
   `, teacher !== null && !lock ? [id, teacher] : [id]);
   const row = rows[0];
   if (!row) throw new RecordError(404, 'No se encontró la matrícula en sus secciones.');
@@ -37,7 +41,7 @@ async function enrollment(conn: PoolConnection, id: number, teacher: number | nu
     const [assigned] = await conn.execute<RowDataPacket[]>(`
       SELECT c.id FROM cursos c JOIN areas_curriculares a ON a.id=c.id_area
       WHERE c.id_profesor=? AND c.id_grado_seccion=? AND c.anio=? AND c.activo=1 AND a.activo=1
-      LIMIT 1 FOR SHARE
+      LIMIT 1 LOCK IN SHARE MODE
     `, [teacher, row.id_grado_seccion, row.anio]);
     if (!assigned.length) throw new RecordError(404, 'No se encontró la matrícula en sus secciones.');
   }
@@ -145,10 +149,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     else await write(conn, req, res, teacher);
   } catch (error) {
     await conn?.rollback().catch(() => undefined);
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
     if (error instanceof RecordError) res.status(error.status).json({ error: error.message });
     else if (error instanceof ZodError) res.status(400).json({ error: error.issues[0]?.message ?? 'Datos inválidos.' });
-    else {
-      console.error('Error en convivencia escolar:', error instanceof Error ? error.name : 'operación fallida');
+    else if (code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT') {
+      res.status(409).json({ error: 'Hay otra operación en curso. Vuelva a intentar guardar.' });
+    } else {
+      console.error('Error en convivencia escolar:', code ?? (error instanceof Error ? error.name : 'operación fallida'));
       res.status(500).json({ error: 'No se pudo completar la operación de convivencia.' });
     }
   } finally { conn?.release(); }

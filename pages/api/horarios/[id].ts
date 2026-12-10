@@ -1,3 +1,4 @@
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -29,7 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           SET dia = ?, hora_inicio = ?, hora_fin = ?, materia = ?, id_curso = ?, id_docente = ?, seccion = ?, nivel = ?, grado = ?
           WHERE id = ?
         `, [dia, hora_inicio, hora_fin, materia, id_curso, id_docente, seccion, nivel, grado, id]);
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Horario no encontrado' });
         }
         res.status(200).json({ message: 'Horario actualizado exitosamente' });
@@ -37,7 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
       case 'DELETE': {
         const [result] = await conn.query('DELETE FROM horarios WHERE id = ?', [id]);
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Horario no encontrado' });
         }
         res.status(200).json({ message: 'Horario eliminado exitosamente' });

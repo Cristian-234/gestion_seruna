@@ -72,6 +72,29 @@ async function main() {
       assert.equal(area.code, 201, JSON.stringify(area));
       const areaId = (area.data as { id: number }).id;
       assert.equal((await post({ ...form, codigo_siagie: 'TEST-001' })).code, 409);
+      const mat = catalog.areas.find((row) => row.codigo_siagie === '063')!;
+      const mathList = await call('GET', { area: String(mat.id) });
+      assert.equal(mathList.code, 200, JSON.stringify(mathList));
+      assert.deepEqual((mathList.data as { capacidades: { codigo: string }[] }).capacidades.map((row) => row.codigo), ['C1', 'C2', 'C3', 'C4']);
+      assert.equal((await call('GET', { area: String(mat.id) }, undefined, createSessionToken(a.user))).code, 403);
+      const capability = { action: 'capacidad', id_area: areaId, codigo: 'c1', nombre: 'Capacidad ficticia', orden: 1, activo: true };
+      const created = await post(capability);
+      assert.equal(created.code, 201, JSON.stringify(created));
+      const capabilityId = (created.data as { id: number }).id;
+      assert.equal((await post({ ...capability, codigo: 'C1', orden: 2 })).code, 409);
+      assert.equal((await post({ ...capability, codigo: 'C2' })).code, 409);
+      assert.equal((await post({ ...capability, id: capabilityId, id_area: mat.id })).code, 404);
+      assert.equal((await post({ ...capability, id: capabilityId, activo: false })).code, 200);
+      const inactive = await call('GET', { area: String(areaId) });
+      assert.deepEqual(inactive.data, { capacidades: [{ id: capabilityId, codigo: 'C1',
+        nombre: 'Capacidad ficticia', orden: 1, activo: 0, en_uso: 0 }] });
+      assert.equal((await post({ ...capability, id: capabilityId, activo: true })).code, 200);
+      const updated = (await call('GET')).data as AcademicCatalog;
+      assert.equal(Number(updated.areas.find((row) => row.id === areaId)?.capacidades), 1);
+      const secondA = catalog.sections.find((s) => s.nivel === 'secundaria' && s.grado === 2 && s.seccion === 'A')!;
+      const mathCourse = await post({ action: 'curso', anio: 2026, id_area: mat.id, id_grado_seccion: secondA.id,
+        nombre: 'Matemática', descripcion: '', id_profesor: a.id });
+      assert.equal(mathCourse.code, 201, JSON.stringify(mathCourse));
       const course = { action: 'curso', anio: 2026, id_area: areaId, id_grado_seccion: primary.id,
         nombre: 'Curso ficticio', descripcion: '', id_profesor: null };
       assert.equal((await post({ ...course, anio: 2101 })).code, 400);
@@ -100,7 +123,7 @@ async function main() {
       assert.equal((await post({ ...edit, id_profesor: a.id })).code, 409);
       const [existing] = await pool.execute<RowDataPacket[]>('SELECT activo,id_profesor FROM cursos WHERE id=?', [courseId]);
       assert.deepEqual([existing[0].activo, existing[0].id_profesor], [0, null]);
-      console.log('OK: permisos, catálogo SIAGIE, compatibilidad de nivel, duplicados concurrentes, asignación, reasignación y baja lógica.');
+      console.log('OK: capacidades por área, Matemática 2° A, permisos, niveles, duplicados, asignación, reasignación y baja lógica.');
     } finally { await pool.end(); }
   } finally { docker(['stop', name]); }
 }

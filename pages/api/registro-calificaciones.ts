@@ -18,10 +18,14 @@ const courseJoins = `FROM cursos c JOIN grados_secciones s ON s.id=c.id_grado_se
 const enabled = "(c.activo=1 AND s.activo=1 AND a.activo=1 AND COALESCE(y.activo,0)=1)";
 
 async function courseForTeacher(conn: PoolConnection, id: number, teacher: number, lock: boolean) {
+  if (lock) {
+    const [assigned] = await conn.execute<RowDataPacket[]>(
+      'SELECT id FROM cursos WHERE id=? AND id_profesor=? FOR UPDATE', [id, teacher]);
+    if (!assigned.length) throw new GradebookError(404, 'Curso no disponible para este docente.');
+  }
   const [rows] = await conn.execute<Course[]>(`
     SELECT c.id,c.id_area,c.id_grado_seccion,c.anio,s.nivel,${enabled} AS habilitado
     ${courseJoins} WHERE c.id=? AND c.id_profesor=? AND s.nivel IN ('primaria','secundaria')
-    ${lock ? 'FOR UPDATE OF c' : ''}
   `, [id, teacher]);
   if (!rows[0]) throw new GradebookError(404, 'Curso no disponible para este docente.');
   return rows[0];
@@ -36,7 +40,7 @@ async function capabilities(conn: PoolConnection, course: Course) {
 
 async function validateCapability(conn: PoolConnection, course: Course, id: number, lock: boolean) {
   const [rows] = await conn.execute<RowDataPacket[]>(`
-    SELECT id FROM capacidades_area WHERE id=? AND id_area=? AND activo=1 ${lock ? 'FOR SHARE' : ''}
+    SELECT id FROM capacidades_area WHERE id=? AND id_area=? AND activo=1 ${lock ? 'LOCK IN SHARE MODE' : ''}
   `, [id, course.id_area]);
   if (!rows.length) throw new GradebookError(404, 'La capacidad no pertenece al área del curso o está inactiva.');
 }

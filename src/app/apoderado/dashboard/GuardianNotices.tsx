@@ -73,8 +73,8 @@ export function GuardianNotices({ revision, onOpen }: {
         <ul className="max-h-80 divide-y overflow-y-auto">
           {current.data.notificaciones.map((notice) => <li key={notice.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 break-words text-sm font-medium"><span>{notice.titulo}</span>
-                {!notice.leida && <Badge variant="secondary">Sin leer</Badge>}</p>
+              <div className="flex flex-wrap items-center gap-2 break-words text-sm font-medium"><span>{notice.titulo}</span>
+                {!notice.leida && <Badge variant="secondary">Sin leer</Badge>}</div>
               <p className="break-words text-xs text-muted-foreground">
                 {[notice.estudiante, guardianLabels[notice.modulo], notice.fecha].filter(Boolean).join(' · ')}
               </p>

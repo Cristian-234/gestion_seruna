@@ -1,10 +1,18 @@
 import { useState, useCallback } from 'react';
 
+interface GradeFilters { niveles: string[]; grados: string[]; secciones: string[]; sesiones: string[] }
+export interface GradeReportStudent { id: string; nombre: string }
+export interface GradeReport {
+  clase: string;
+  materias: string[];
+  estudiantes: { id_estudiante: string; nombre: string; calificaciones: (number | null)[] }[];
+}
+
 export function useCalificaciones() {
-  const [opcionesFiltros, setOpcionesFiltros] = useState<any>(null);
+  const [opcionesFiltros, setOpcionesFiltros] = useState<GradeFilters | null>(null);
   const [materias, setMaterias] = useState<string[]>([]);
-  const [estudiantes, setEstudiantes] = useState<any[]>([]);
-  const [reporteClase, setReporteClase] = useState<any>(null);
+  const [estudiantes, setEstudiantes] = useState<GradeReportStudent[]>([]);
+  const [reporteClase, setReporteClase] = useState<GradeReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,11 +22,11 @@ export function useCalificaciones() {
     try {
       const res = await fetch('/api/calificaciones/opciones-filtros');
       if (!res.ok) throw new Error('Error al obtener opciones de filtros');
-      const data = await res.json();
+      const data: GradeFilters = await res.json();
       setOpcionesFiltros(data);
       return data;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : String(e)));
       return null;
     } finally {
       setLoading(false);
@@ -32,11 +40,11 @@ export function useCalificaciones() {
       const params = new URLSearchParams({ nivel, grado, seccion });
       const res = await fetch(`/api/calificaciones/materias?${params.toString()}`);
       if (!res.ok) throw new Error('Error al obtener materias');
-      const data = await res.json();
+      const data: { materias: string[] } = await res.json();
       setMaterias(data.materias);
       return data.materias;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : String(e)));
       return [];
     } finally {
       setLoading(false);
@@ -50,11 +58,11 @@ export function useCalificaciones() {
       const params = new URLSearchParams({ nivel, grado, seccion });
       const res = await fetch(`/api/calificaciones/estudiantes?${params.toString()}`);
       if (!res.ok) throw new Error('Error al obtener estudiantes');
-      const data = await res.json();
+      const data: { estudiantes: GradeReportStudent[] } = await res.json();
       setEstudiantes(data.estudiantes);
       return data.estudiantes;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : String(e)));
       return [];
     } finally {
       setLoading(false);
@@ -74,11 +82,11 @@ export function useCalificaciones() {
           const errorData = await res.json();
           throw new Error(errorData.error || 'Error al obtener reporte de clase');
       }
-      const data = await res.json();
+      const data: GradeReport = await res.json();
       setReporteClase(data);
       return data;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError((e instanceof Error ? e.message : String(e)));
       return null;
     } finally {
       setLoading(false);

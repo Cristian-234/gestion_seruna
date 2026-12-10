@@ -7,7 +7,6 @@ import { CalendarClock, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -55,7 +54,7 @@ export default function TeacherSchedulePage() {
         }
         const data: ScheduleData = await response.json();
         setScheduleData(data);
-      } catch (error) {
+      } catch {
         toast({
           title: "Error al cargar el horario",
           description: "No se pudo obtener el horario desde el servidor.",

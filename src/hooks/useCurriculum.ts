@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ProgramaEstudio {
@@ -34,7 +34,7 @@ export const useCurriculum = () => {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const obtenerProgramas = async () => {
+  const obtenerProgramas = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch('/api/programas-estudio');
@@ -54,7 +54,7 @@ export const useCurriculum = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   const crearPrograma = async (datos: CrearProgramaData) => {
     try {
@@ -150,7 +150,7 @@ export const useCurriculum = () => {
 
   useEffect(() => {
     obtenerProgramas();
-  }, []);
+  }, [obtenerProgramas]);
 
   return {
     programas,
@@ -161,4 +161,4 @@ export const useCurriculum = () => {
     eliminarPrograma,
     obtenerProgramas,
   };
-}; 
+};

@@ -38,7 +38,7 @@ export interface CreateCourseData {
   seccion: string;
 }
 
-export interface UpdateCourseData extends Partial<CreateCourseData> {}
+export type UpdateCourseData = Partial<CreateCourseData>;
 
 export const useCourses = () => {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -208,7 +208,7 @@ export const useStudentCourses = (studentId: string) => {
     if (studentId) {
       fetchCourses();
     }
-  }, [fetchCourses]);
+  }, [studentId, fetchCourses]);
 
   return { courses, loading, error, fetchCourses };
 };

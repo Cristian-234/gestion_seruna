@@ -12,18 +12,18 @@ import type { ChartConfig } from '@/components/ui/chart';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 
+const chartConfig = {
+    presente: { label: "Presente", color: "hsl(var(--chart-1))" },
+    ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
+    tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
+    justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
+} satisfies ChartConfig;
+
 export function DailyAttendanceCalendar({ className }: { className?: string }) {
   const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(undefined);
   const [attendanceData, setAttendanceData] = React.useState<AttendanceData[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const { toast } = useToast();
-
-  const chartConfig = {
-    presente: { label: "Presente", color: "hsl(var(--chart-1))" },
-    ausente: { label: "Ausente", color: "hsl(var(--chart-2))" },
-    tarde: { label: "Tarde", color: "hsl(var(--chart-3))" },
-    justificado: { label: "Justificado", color: "hsl(var(--chart-4))" },
-  } satisfies ChartConfig;
   
   React.useEffect(() => {
     setSelectedDate(new Date());
@@ -38,11 +38,11 @@ export function DailyAttendanceCalendar({ className }: { className?: string }) {
         if (!response.ok) {
           throw new Error('No se pudieron cargar las estadísticas.');
         }
-        const responseData = await response.json();
+        const responseData: { generalStats?: { estado: string; total: number }[] } = await response.json();
         const stats = responseData.generalStats || [];
 
         const dataForChart: AttendanceData[] = Object.keys(chartConfig).map(key => {
-            const stat = stats.find((s: any) => s.estado.toLowerCase() === key);
+            const stat = stats.find((s) => s.estado.toLowerCase() === key);
             return {
                 status: key as AttendanceStatus,
                 students: stat ? stat.total : 0,

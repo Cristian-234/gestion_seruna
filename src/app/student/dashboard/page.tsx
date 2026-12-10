@@ -5,10 +5,9 @@ import * as React from 'react';
 import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
-import { BookOpen, CalendarClock, Target, Bell, Loader2 } from "lucide-react";
+import { BookOpen, CalendarClock, Target, Bell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { format } from "date-fns";
@@ -17,11 +16,7 @@ import { StudentAttendanceChart } from '@/components/dashboard/StudentAttendance
 import { useAuth } from '@/hooks/useAuth';
 import { Skeleton } from '@/components/ui/skeleton';
 
-interface Course {
-  id: string;
-  nombre: string;
-  progreso: number;
-}
+import type { StudentCourse } from '@/lib/student-overview';
 
 interface SchoolEvent {
   id: string;
@@ -43,10 +38,10 @@ interface Task {
 }
 
 interface DashboardData {
-    cursos: Course[];
+    cursos: StudentCourse[];
     eventos: SchoolEvent[];
     notificaciones: { avisos: Notice[], anuncios: Notice[] };
-    promedio: { promedio_general: number };
+    totalCalificaciones: number;
     tareas: Task[];
     asistencia: {
         Presente: number;
@@ -72,47 +67,51 @@ export default function StudentDashboardPage() {
     const { usuario } = useAuth();
     const [data, setData] = React.useState<DashboardData | null>(null);
     const [isLoading, setIsLoading] = React.useState(true);
+    const [revision, setRevision] = React.useState(0);
+    const profileId = usuario?.rol === 'estudiante' ? usuario.profileId : null;
 
     React.useEffect(() => {
+        let active = true;
         async function fetchData() {
-            if (!usuario?.identificador) {
+            if (!profileId) {
                 setIsLoading(false); 
                 return;
             }
             try {
                 setIsLoading(true);
-                const response = await fetch(`/api/student-dashboard/${usuario.identificador}`);
+                const response = await fetch(`/api/student-dashboard/${profileId}`, { cache: 'no-store' });
                 if (!response.ok) {
                     throw new Error('No se pudieron cargar los datos del panel.');
                 }
                 const dashboardData: DashboardData = await response.json();
-                setData(dashboardData);
-            } catch (error) {
-                console.error(error);
-                setData(null); 
+                if (active) setData(dashboardData);
+            } catch {
+                if (active) setData(null);
             } finally {
-                setIsLoading(false);
+                if (active) setIsLoading(false);
             }
         }
         fetchData();
-    }, [usuario]);
+        return () => { active = false; };
+    }, [profileId, revision]);
     
     if (!isLoading && !data) {
         return (
-             <div className="text-center text-muted-foreground p-8">
-                No se pudieron cargar los datos del panel. Por favor, inténtelo de nuevo más tarde.
+             <div role="alert" className="space-y-3 text-center text-muted-foreground p-8">
+                <p>No se pudieron cargar los datos del panel.</p>
+                <Button variant="outline" onClick={() => setRevision((n) => n + 1)}>Reintentar</Button>
             </div>
         )
     }
 
-    const { cursos = [], eventos = [], notificaciones, promedio, tareas = [], asistencia } = data || {};
+    const { cursos = [], eventos = [], notificaciones, totalCalificaciones = 0, tareas = [], asistencia } = data || {};
     const allNotices = [...(notificaciones?.avisos || []), ...(notificaciones?.anuncios || [])]
         .sort((a,b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
         .slice(0, 4);
 
     return (
         <div className="space-y-6 md:space-y-8">
-            <PageTitle title="Panel del Estudiante" subtitle={`¡Bienvenida de nuevo, ${usuario?.primer_nombre || 'estudiante'}!`} />
+            <PageTitle title="Panel del Estudiante" subtitle={`Bienvenido, ${usuario?.nombre || 'estudiante'}`} />
 
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {isLoading ? (
@@ -135,8 +134,8 @@ export default function StudentDashboardPage() {
                         </Link>
                         <Link href="/student/grades" className="block hover:-translate-y-1 transition-transform duration-200">
                             <SimpleMetricCard
-                                title="Promedio General"
-                                value={promedio?.promedio_general || 'N/A'}
+                                title="Calificaciones registradas"
+                                value={totalCalificaciones}
                                 icon={Target}
                                 iconBgClass="bg-green-100 dark:bg-green-500/30"
                                 iconColorClass="text-green-500 dark:text-green-300"
@@ -168,7 +167,7 @@ export default function StudentDashboardPage() {
                 <Card className="shadow-lg animate-fade-in lg:col-span-2">
                     <CardHeader>
                         <CardTitle>Mis Cursos</CardTitle>
-                        <CardDescription>Tu progreso en los cursos actuales.</CardDescription>
+                        <CardDescription>Cursos de tu sección en el año escolar activo.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {isLoading ? (
@@ -183,9 +182,8 @@ export default function StudentDashboardPage() {
                                     <div key={course.id} className="p-4 border rounded-lg bg-muted/30">
                                         <div className="flex justify-between items-center mb-2">
                                             <h4 className="font-semibold text-md text-primary">{course.nombre}</h4>
-                                            <span className="text-sm font-medium text-foreground">{course.progreso}%</span>
+                                            <span className="text-sm font-medium text-foreground">{course.instructor ?? 'Docente sin asignar'}</span>
                                         </div>
-                                        <Progress value={course.progreso} className="w-full h-2" />
                                         <Button variant="link" size="sm" asChild className="px-0 mt-1">
                                             <Link href={`/student/courses/${course.id}`}>Ir al curso</Link>
                                         </Button>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FolderOpen, Plus } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
@@ -183,6 +185,7 @@ function ProfileForm({ role, row, saved }: { role: Role; row?: ProfileRow; saved
 }
 
 function Links({ current, onOpen }: { current: ProfileRow; onOpen: (role: Role, id: number) => void }) {
+  const confirmAction = useConfirmation();
   const student = current.rol === 'estudiante';
   const [revision, setRevision] = useState(0);
   const links = useData<RelationshipRow[]>(`recurso=vinculos&rol=${current.rol}&id=${current.id}`, revision);
@@ -203,8 +206,9 @@ function Links({ current, onOpen }: { current: ProfileRow; onOpen: (role: Role, 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="ghost" onClick={() => onOpen(student ? 'apoderado' : 'estudiante', student ? link.id_apoderado : link.id_estudiante)}>Abrir ficha</Button>
         {student && <Button size="sm" variant="outline" disabled={!link.cuenta_activa || !current.activo} onClick={() => setEdit(link)}>{link.activo ? 'Permisos' : 'Reactivar'}</Button>}
-        {student && !!link.activo && <Button size="sm" variant="ghost" disabled={action.busy} onClick={() => {
-          if (window.confirm('¿Revocar el vínculo y todos sus accesos?')) void action.run(async () => {
+        {student && !!link.activo && <Button size="sm" variant="ghost" disabled={action.busy} onClick={async () => {
+          if (await confirmAction({ title: 'Revocar vínculo', description: `${link.nombre} perderá los accesos de este vínculo. Podrás reactivarlo después.`,
+            confirmText: 'Revocar vínculo', variant: 'destructive' })) await action.run(async () => {
             await api('recurso=vinculos&id=' + link.id, 'DELETE'); refresh();
           });
         }}>Revocar</Button>}
@@ -250,6 +254,7 @@ function LinkForm({ id, row, guardians, loading, loadError, saved }: {
 }
 
 function Documents({ id }: { id: number }) {
+  const confirmAction = useConfirmation();
   const base = 'recurso=documentos&estudiante=' + id;
   const [revision, setRevision] = useState(0);
   const result = useData<DocumentRow[]>(base, revision);
@@ -269,8 +274,9 @@ function Documents({ id }: { id: number }) {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" asChild><a href={endpoint + '?' + base + '&id=' + record.id} target="_blank" rel="noreferrer">Descargar</a></Button>
         <Button size="sm" variant="ghost" onClick={() => setEdit(record)}>Editar datos</Button>
-        <Button size="sm" variant="ghost" disabled={action.busy} onClick={() => {
-          if (window.confirm('¿Eliminar este documento del expediente y del almacenamiento?')) void action.run(async () => {
+        <Button size="sm" variant="ghost" disabled={action.busy} onClick={async () => {
+          if (await confirmAction({ title: 'Eliminar documento', description: 'El archivo se eliminará del expediente y del almacenamiento.',
+            confirmText: 'Eliminar documento', variant: 'destructive' })) await action.run(async () => {
             await api(base + '&id=' + record.id, 'DELETE'); refresh();
           });
         }}>Eliminar</Button>

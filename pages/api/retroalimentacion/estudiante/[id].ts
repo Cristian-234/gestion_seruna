@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -7,7 +8,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   
   try {
     if (req.method === 'GET') {
-      const [comentarios] = await conn.query(`
+      const [comentarios] = await conn.query<RowDataPacket[]>(`
         SELECT 
           ce.id,
           ce.id_estudiante,
@@ -22,7 +23,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         JOIN estudiantes e ON ce.id_estudiante = e.id
         WHERE ce.id_estudiante = ?
         ORDER BY ce.fecha ASC
-      `, [id]) as any;
+      `, [id]);
 
       res.status(200).json(comentarios);
     } else {

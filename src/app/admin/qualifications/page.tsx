@@ -31,14 +31,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { useCalificaciones } from "@/hooks/useCalificaciones";
+import { useCalificaciones, type GradeReport, type GradeReportStudent } from "@/hooks/useCalificaciones";
 import { initialConfig } from "@/lib/config";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import type { UserOptions } from 'jspdf-autotable';
 
 declare module 'jspdf' {
     interface jsPDF {
-      autoTable: (options: any) => jsPDF;
+      autoTable: (options: UserOptions) => jsPDF;
       lastAutoTable: { finalY: number };
     }
 }
@@ -51,7 +52,7 @@ export default function QualificationsPage() {
   const { obtenerOpcionesFiltros, obtenerEstudiantes, obtenerReporteClase, loading, error } = useCalificaciones();
   
   const [opciones, setOpciones] = useState<{ niveles: string[], grados: string[], secciones: string[], sesiones: string[] }>({ niveles: [], grados: [], secciones: [], sesiones: [] });
-  const [estudiantes, setEstudiantes] = useState<any[]>([]);
+  const [estudiantes, setEstudiantes] = useState<GradeReportStudent[]>([]);
 
   // Filters state
   const [selectedLevel, setSelectedLevel] = useState('');
@@ -60,7 +61,7 @@ export default function QualificationsPage() {
   const [selectedSession, setSelectedSession] = useState('');
   const [selectedStudent, setSelectedStudent] = useState('');
 
-  const [reportData, setReportData] = useState<any | null>(null);
+  const [reportData, setReportData] = useState<GradeReport | null>(null);
 
   useEffect(() => {
     const cargarOpciones = async () => {
@@ -295,7 +296,7 @@ export default function QualificationsPage() {
                   {reportData.materias.map((subject: string, index: number) => (
                     <TableRow key={subject}>
                       <TableCell className="font-medium">{subject}</TableCell>
-                      <TableCell className={`text-center font-medium ${reportData.estudiantes[0].calificaciones[index] < 11 ? 'text-destructive' : ''}`}>
+                      <TableCell className={`text-center font-medium ${(reportData.estudiantes[0].calificaciones[index] ?? 11) < 11 ? 'text-destructive' : ''}`}>
                         {reportData.estudiantes[0].calificaciones[index] ?? '--'}
                       </TableCell>
                     </TableRow>

@@ -67,10 +67,50 @@ async function saveArea(conn: PoolConnection, v: Extract<Action, { action: 'area
   return { id: v.id ?? result.insertId, created: !v.id };
 }
 
+async function listCapabilities(conn: PoolConnection, req: NextApiRequest, res: NextApiResponse) {
+  const area = academicId.parse(queryNumber(req.query.area));
+  const [areas] = await conn.execute<RowDataPacket[]>('SELECT id FROM areas_curriculares WHERE id=?', [area]);
+  if (!areas.length) throw new AcademicError(404, 'Área curricular no encontrada.');
+  const [rows] = await conn.execute<RowDataPacket[]>(`
+    SELECT p.id,p.codigo,p.nombre,p.orden,p.activo,
+      EXISTS(SELECT 1 FROM calificaciones n WHERE n.id_capacidad=p.id) AS en_uso
+    FROM capacidades_area p WHERE p.id_area=? ORDER BY p.orden,p.id
+  `, [area]);
+  res.json({ capacidades: rows });
+}
+
+async function saveCapability(conn: PoolConnection, v: Extract<Action, { action: 'capacidad' }>) {
+  const [areas] = await conn.execute<RowDataPacket[]>('SELECT id FROM areas_curriculares WHERE id=? FOR UPDATE', [v.id_area]);
+  if (!areas.length) throw new AcademicError(404, 'Área curricular no encontrada.');
+  const code = v.codigo.toUpperCase();
+  if (v.id) {
+    const [rows] = await conn.execute<RowDataPacket[]>(
+      'SELECT codigo,nombre FROM capacidades_area WHERE id=? AND id_area=? FOR UPDATE', [v.id, v.id_area]);
+    const current = rows[0];
+    if (!current) throw new AcademicError(404, 'Capacidad no encontrada en esta área.');
+    if (current.codigo !== code || current.nombre !== v.nombre) {
+      const [grades] = await conn.execute<RowDataPacket[]>('SELECT id FROM calificaciones WHERE id_capacidad=? LIMIT 1', [v.id]);
+      if (grades.length) throw conflict('No se puede cambiar el código ni el nombre de una capacidad con calificaciones registradas.');
+    }
+  }
+  const [duplicates] = await conn.execute<RowDataPacket[]>(`
+    SELECT codigo=? AS mismo_codigo,orden=? AS mismo_orden FROM capacidades_area
+    WHERE id_area=? AND id<>? AND (codigo=? OR orden=?)
+  `, [code, v.orden, v.id_area, v.id ?? 0, code, v.orden]);
+  if (duplicates.some((p) => p.mismo_codigo)) throw conflict('El código ya existe en esta área.');
+  if (duplicates.some((p) => p.mismo_orden)) throw conflict('El orden ya está en uso en esta área.');
+  const fields = 'codigo=?,nombre=?,orden=?,activo=?';
+  const args = [code, v.nombre, v.orden, +v.activo];
+  const [result] = v.id
+    ? await conn.execute<ResultSetHeader>(`UPDATE capacidades_area SET ${fields} WHERE id=? AND id_area=?`, [...args, v.id, v.id_area])
+    : await conn.execute<ResultSetHeader>(`INSERT INTO capacidades_area SET ${fields},id_area=?`, [...args, v.id_area]);
+  return { id: v.id ?? result.insertId, created: !v.id };
+}
+
 async function validateCourse(conn: PoolConnection, area: number, section: number, teacher: number | null) {
   // Shared locks keep the catalogue and active teacher stable through the write.
-  const [areas] = await conn.execute<RowDataPacket[]>('SELECT nivel,activo FROM areas_curriculares WHERE id=? FOR SHARE', [area]);
-  const [sections] = await conn.execute<RowDataPacket[]>('SELECT nivel,activo FROM grados_secciones WHERE id=? FOR SHARE', [section]);
+  const [areas] = await conn.execute<RowDataPacket[]>('SELECT nivel,activo FROM areas_curriculares WHERE id=? LOCK IN SHARE MODE', [area]);
+  const [sections] = await conn.execute<RowDataPacket[]>('SELECT nivel,activo FROM grados_secciones WHERE id=? LOCK IN SHARE MODE', [section]);
   const a = areas[0], s = sections[0];
   if (!a?.activo || !s?.activo || !['primaria', 'secundaria'].includes(s.nivel)) throw conflict('El área o la sección no está activa.');
   if (!matchesLevel(a.nivel, s.nivel)) throw invalid('El área curricular no corresponde al nivel de la sección.');
@@ -78,15 +118,15 @@ async function validateCourse(conn: PoolConnection, area: number, section: numbe
     const [teachers] = await conn.execute<RowDataPacket[]>(`
       SELECT p.id FROM profesores p JOIN usuarios u ON u.id=p.id_usuario
       WHERE p.id=? AND p.activo=1 AND p.deleted_at IS NULL AND u.activo=1 AND u.deleted_at IS NULL AND u.rol='docente'
-      FOR SHARE
+      LOCK IN SHARE MODE
     `, [teacher]);
     if (!teachers.length) throw conflict('Seleccione un docente con perfil y cuenta activos.');
   }
 }
 
-async function saveCourse(conn: PoolConnection, v: Exclude<Action, { action: 'area' }>) {
+async function saveCourse(conn: PoolConnection, v: Extract<Action, { action: 'curso' | 'editar_curso' }>) {
   if (v.action === 'curso') {
-    const [years] = await conn.execute<RowDataPacket[]>('SELECT anio FROM anio_escolar_config WHERE anio=? FOR SHARE', [v.anio]);
+    const [years] = await conn.execute<RowDataPacket[]>('SELECT anio FROM anio_escolar_config WHERE anio=? LOCK IN SHARE MODE', [v.anio]);
     if (!years.length) throw invalid('Seleccione un año escolar configurado.');
     await validateCourse(conn, v.id_area, v.id_grado_seccion, v.id_profesor);
     const [result] = await conn.execute<ResultSetHeader>(`
@@ -96,8 +136,9 @@ async function saveCourse(conn: PoolConnection, v: Exclude<Action, { action: 'ar
   }
   const [rows] = await conn.execute<RowDataPacket[]>(`
     SELECT c.id_area,c.id_grado_seccion,c.id_profesor FROM cursos c
-    JOIN grados_secciones s ON s.id=c.id_grado_seccion
-    WHERE c.id=? AND s.nivel IN ('primaria','secundaria') FOR UPDATE OF c
+    WHERE c.id=? AND EXISTS (
+      SELECT 1 FROM grados_secciones s WHERE s.id=c.id_grado_seccion AND s.nivel IN ('primaria','secundaria')
+    ) FOR UPDATE
   `, [v.id]);
   const c = rows[0];
   if (!c) throw new AcademicError(404, 'Curso no encontrado.');
@@ -116,27 +157,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return;
   }
   let conn: PoolConnection | undefined;
+  let action: Action['action'] | undefined;
   try {
     conn = await getConnection();
     if (!await requireAdmin(conn, req, res)) return;
     if (req.method === 'GET') {
-      if (req.query.seccion !== undefined || req.query.anio !== undefined) await courses(conn, req, res);
+      if (req.query.area !== undefined) await listCapabilities(conn, req, res);
+      else if (req.query.seccion !== undefined || req.query.anio !== undefined) await courses(conn, req, res);
       else await catalog(conn, res);
       return;
     }
     const input = academicAction.parse(req.body);
+    action = input.action;
     await conn.beginTransaction();
-    const result = input.action === 'area' ? await saveArea(conn, input) : await saveCourse(conn, input);
+    const result = input.action === 'area' ? await saveArea(conn, input)
+      : input.action === 'capacidad' ? await saveCapability(conn, input) : await saveCourse(conn, input);
     await conn.commit();
     res.status(result.created ? 201 : 200).json({ id: result.id });
   } catch (error) {
     await conn?.rollback().catch(() => undefined);
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
     if (error instanceof AcademicError) res.status(error.status).json({ error: error.message });
     else if (error instanceof ZodError) res.status(400).json({ error: error.issues[0]?.message ?? 'Datos inválidos.' });
-    else if (error && typeof error === 'object' && 'code' in error && error.code === 'ER_DUP_ENTRY') {
-      res.status(409).json({ error: 'El código SIAGIE o el curso para esa área, sección y año ya existe.' });
+    else if (code === 'ER_DUP_ENTRY') {
+      res.status(409).json({ error: action === 'area' ? 'El código SIAGIE ya existe.'
+        : action === 'capacidad' ? 'El orden ya está en uso en esta área.'
+        : 'Ya existe un curso para esa área, sección y año.' });
     } else {
-      console.error('Error en académico:', error instanceof Error ? error.name : 'operación fallida');
+      console.error('Error en académico:', action, code ?? (error instanceof Error ? error.name : 'operación fallida'));
       res.status(500).json({ error: 'No se pudo guardar la gestión académica.' });
     }
   } finally { conn?.release(); }

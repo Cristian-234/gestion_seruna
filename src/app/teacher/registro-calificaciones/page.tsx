@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
 import { useEffect, useState } from 'react';
 import { ClipboardList, Save } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
@@ -45,6 +47,7 @@ function equal(a: Mark, b: Mark) {
 }
 
 export default function GradebookPage() {
+  const confirmAction = useConfirmation();
   const [courseId, setCourseId] = useState<number>();
   const [capabilityId, setCapabilityId] = useState<number>();
   const [bimestre, setBimestre] = useState(1);
@@ -71,8 +74,9 @@ export default function GradebookPage() {
   const loading = !courseList || (!!curso && !areaList) || (!!query && !sheet);
   const error = courseList?.error || areaList?.error || sheet?.error;
 
-  function changeSelection(action: () => void) {
-    if (changes.length && !window.confirm('¿Descartar los cambios que todavía no se han guardado?')) return;
+  async function changeSelection(action: () => void) {
+    if (changes.length && !await confirmAction({ title: 'Descartar cambios',
+      description: 'Las calificaciones sin guardar se perderán.', confirmText: 'Descartar', variant: 'destructive' })) return;
     setDraft({});
     setMessage('');
     setSaveError('');
@@ -89,7 +93,8 @@ export default function GradebookPage() {
   async function save() {
     if (!curso || !capacity || !changes.length || busy || missingConclusion) return;
     if (changes.some((change) => change.anterior.nota !== null && change.nota === null)
-      && !window.confirm('¿Guardar dejando sin calificación las notas retiradas? Se conservará su historial.')) return;
+      && !await confirmAction({ title: 'Guardar notas retiradas', description: 'Los registros retirados quedarán sin nota y conservarán su historial.',
+        confirmText: 'Guardar cambios' })) return;
     setBusy(true);
     setMessage('');
     setSaveError('');
@@ -109,7 +114,7 @@ export default function GradebookPage() {
     <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_10rem_minmax(0,2fr)]">
       <div className="space-y-1"><Label htmlFor="grade-course">Curso</Label>
         <select id="grade-course" className={selectStyle} value={curso?.id ?? ''} disabled={busy || !courses.length}
-          onChange={(e) => changeSelection(() => { setCourseId(Number(e.target.value)); setCapabilityId(undefined); })}>
+          onChange={(e) => { const id = Number(e.currentTarget.value); void changeSelection(() => { setCourseId(id); setCapabilityId(undefined); }); }}>
           {!courses.length && <option value="">Sin cursos asignados</option>}
           {courses.map((course) => <option key={course.id} value={course.id}>
             {course.nombre} · {course.grado}° {course.seccion} {course.nivel} · {course.anio}{course.activo ? '' : ' (solo lectura)'}
@@ -118,13 +123,13 @@ export default function GradebookPage() {
       </div>
       <div className="space-y-1"><Label htmlFor="grade-term">Bimestre</Label>
         <select id="grade-term" className={selectStyle} value={bimestre} disabled={busy || !curso}
-          onChange={(e) => changeSelection(() => setBimestre(Number(e.target.value)))}>
+          onChange={(e) => { const term = Number(e.currentTarget.value); void changeSelection(() => setBimestre(term)); }}>
           {[1, 2, 3, 4].map((term) => <option key={term} value={term}>Bimestre {term}</option>)}
         </select>
       </div>
       <div className="space-y-1"><Label htmlFor="grade-capability">Capacidad</Label>
         <select id="grade-capability" className={selectStyle} value={capacity?.id ?? ''} disabled={busy || !capabilities.length}
-          onChange={(e) => changeSelection(() => setCapabilityId(Number(e.target.value)))}>
+          onChange={(e) => { const id = Number(e.currentTarget.value); void changeSelection(() => setCapabilityId(id)); }}>
           {!capabilities.length && <option value="">Sin capacidades activas</option>}
           {capabilities.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nombre}</option>)}
         </select>

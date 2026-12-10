@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -98,7 +99,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(400).json({ error: 'El correo ya esta registrado' });
         }
 
-        const [lastStudent] = await conn.query('SELECT id FROM estudiantes ORDER BY id DESC LIMIT 1') as any;
+        const [lastStudent] = await conn.query<RowDataPacket[]>('SELECT id FROM estudiantes ORDER BY id DESC LIMIT 1');
         let nextId = 1;
 
         if (Array.isArray(lastStudent) && lastStudent.length > 0) {

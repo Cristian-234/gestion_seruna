@@ -1,7 +1,9 @@
 
 'use client';
 
-import { useState, useEffect } from "react";
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
+import { useState, useEffect, useCallback } from "react";
 import Link from 'next/link';
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
@@ -14,20 +16,12 @@ import {
   Edit,
   Trash2
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -54,6 +48,7 @@ interface Task {
 }
 
 export default function TeacherGradesPage() {
+  const confirmAction = useConfirmation();
   const { toast } = useToast();
   const { usuario } = useAuth();
   
@@ -103,7 +98,7 @@ export default function TeacherGradesPage() {
     }
   }, [usuario, toast]);
 
-  const fetchTasks = async (courseId: string) => {
+  const fetchTasks = useCallback(async (courseId: string) => {
     if (!courseId) return;
     setIsSearching(true);
     setTasks([]);
@@ -121,14 +116,14 @@ export default function TeacherGradesPage() {
     } finally {
       setIsSearching(false);
     }
-  };
+  }, [toast]);
   
   // Fetch tasks when selectedCourse changes
   useEffect(() => {
       if(selectedCourse) {
           fetchTasks(selectedCourse);
       }
-  }, [selectedCourse]);
+  }, [selectedCourse, fetchTasks]);
   
   const handleOpenModal = (mode: 'add' | 'edit', task: Task | null) => {
     setModalMode(mode);
@@ -191,7 +186,8 @@ export default function TeacherGradesPage() {
   };
   
   const handleDeleteTask = async (taskId: string) => {
-    if (!confirm('¿Estás seguro de que quieres eliminar esta tarea? Esta acción no se puede deshacer.')) return;
+    if (!await confirmAction({ title: 'Eliminar tarea', description: 'Esta acción no se puede deshacer.',
+      confirmText: 'Eliminar tarea', variant: 'destructive' })) return;
     
     try {
         const response = await fetch('/api/maestros/tareas', {

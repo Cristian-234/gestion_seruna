@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
-import { initialConfig } from '@/lib/config';
 import { cn } from '@/lib/utils';
 import React from 'react';
 import Image from 'next/image';
@@ -35,8 +34,8 @@ const navItems = [
   { href: '/student/dashboard', label: 'Panel', icon: LayoutGrid },
   { href: '/student/courses', label: 'Mis Cursos', icon: BookOpen },
   { href: '/student/schedule', label: 'Horario', icon: CalendarClock },
-  { href: '/student/grades', label: 'Calificaciones', icon: Award },
-  { href: '/student/attendance', label: 'Asistencia', icon: ClipboardCheck },
+  { href: '/student/grades', label: 'Mis notas', icon: Award },
+  { href: '/student/attendance', label: 'Mi asistencia', icon: ClipboardCheck },
   { href: '/student/leave', label: 'Permisos', icon: Hourglass },
   { href: '/student/news', label: 'Avisos', icon: Newspaper },
 ];
@@ -76,7 +75,6 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
 };
 
 export function StudentSidebar() {
-  const schoolName = initialConfig.name;
   const { usuario, logout } = useAuth();
   
   const getInitials = (name: string = '') => {

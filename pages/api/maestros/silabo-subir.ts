@@ -8,21 +8,23 @@ export const config = {
   api: { bodyParser: false }
 };
 
+type UploadedFile = { filepath?: string; path?: string; originalFilename?: string | null };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
   const form = formidable();
 
-  form.parse(req, async (err: any, fields: any, files: any) => {
+  form.parse(req, async (err: unknown, _fields: unknown, files: { file?: UploadedFile | UploadedFile[] }) => {
     if (err) return res.status(500).json({ error: 'Error al procesar archivo' });
 
     // Soportar tanto un solo archivo como un array de archivos
-    let file = files.file as any | any[] | undefined;
+    let file = files.file;
     if (Array.isArray(file)) file = file[0];
     if (!file) return res.status(400).json({ error: 'Archivo no recibido' });
 
     // Obtener la ruta del archivo temporal
-    const filePath = (file as any).filepath || (file as any).path;
+    const filePath = file.filepath || file.path;
     if (!filePath) {
       return res.status(400).json({ error: 'No se pudo obtener la ruta temporal del archivo' });
     }

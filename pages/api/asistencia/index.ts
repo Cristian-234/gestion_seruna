@@ -38,13 +38,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         [courseId, date]
       );
 
-      const [courseRows] = await conn.query('SELECT nombre FROM cursos WHERE id = ? LIMIT 1', [courseId]) as any;
+      const [courseRows] = await conn.query<RowDataPacket[]>('SELECT nombre FROM cursos WHERE id = ? LIMIT 1', [courseId]);
       const courseName = Array.isArray(courseRows) && courseRows[0]?.nombre ? courseRows[0].nombre : null;
 
       // Prepare the multi-insert query
       const values = [];
       for (const [index, record] of attendanceData.entries()) {
-        const [studentRows] = await conn.query('SELECT nombre FROM estudiantes WHERE id = ? LIMIT 1', [record.studentId]) as any;
+        const [studentRows] = await conn.query<RowDataPacket[]>('SELECT nombre FROM estudiantes WHERE id = ? LIMIT 1', [record.studentId]);
         const studentName = Array.isArray(studentRows) && studentRows[0]?.nombre ? studentRows[0].nombre : null;
         values.push([
           `A${Date.now()}${index}`,

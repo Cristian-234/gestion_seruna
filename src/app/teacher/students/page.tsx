@@ -116,7 +116,7 @@ export default function TeacherStudentsPage() {
         } else {
           toast({ title: "Error", description: "No se pudieron cargar los estudiantes.", variant: "destructive" });
         }
-      } catch (error) {
+      } catch {
         toast({ title: "Error de red", description: "No se pudo conectar al servidor.", variant: "destructive" });
       } finally {
         setIsLoading(false);

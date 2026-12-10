@@ -1,22 +1,22 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useTeachers, type Teacher } from "@/hooks/useTeachers";
+import { useTeachers } from "@/hooks/useTeachers";
 import { useCourses, type Course } from "@/hooks/useCourses";
-import { NotebookText, ChevronLeft, ChevronRight, Loader2, User, BookOpen } from "lucide-react";
+import { NotebookText, ChevronLeft, ChevronRight, User, BookOpen } from "lucide-react";
 import { Separator } from '@/components/ui/separator';
 
 export default function CourseAssignmentPage() {
   const { toast } = useToast();
   const { teachers, loading: teachersLoading } = useTeachers();
-  const { courses, updateCourse, fetchCourses } = useCourses();
+  const { courses, updateCourse } = useCourses();
 
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
 
@@ -48,7 +48,7 @@ export default function CourseAssignmentPage() {
         variant: 'success'
       });
       // fetchCourses will be called inside updateCourse hook, so no need to call it again.
-    } catch (error) {
+    } catch {
       toast({
         title: 'Error de Asignación',
         description: `No se pudo ${assign ? 'asignar' : 'desasignar'} el curso.`,

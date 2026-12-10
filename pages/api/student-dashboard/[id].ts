@@ -1,142 +1,51 @@
-import { NextApiRequest, NextApiResponse } from 'next';
-import { getConnection } from '@/lib/db';
-import { unstable_noStore as noStore } from 'next/cache';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { assignedCourses, currentEnrollment, currentScope, readStudentOverview, studentCourses } from '@/lib/student-overview';
 
-interface Course {
-  id: string;
-  nombre: string;
-  progreso: number;
-}
+const nowLima = '(UTC_TIMESTAMP() - INTERVAL 5 HOUR)';
 
-interface SchoolEvent {
-  id: string;
-  titulo: string;
-  fecha: string;
-  tipo: string;
-}
-
-interface Notice {
-  titulo: string;
-  fecha: string;
-  remitente?: string;
-}
-
-interface Task {
-  titulo: string;
-  fecha_entrega: string;
-  curso: string;
-}
-
-interface AttendanceSummary {
-    Presente: number;
-    Ausente: number;
-    Tarde: number;
-    Justificado: number;
-}
-
-async function getStudentDashboardData(studentId: string) {
-    noStore();
-    const conn = await getConnection();
-    try {
-        const [
-            cursos, 
-            eventos, 
-            avisos, 
-            anuncios, 
-            promedioResult, 
-            tareas, 
-            attendanceSummaryResult
-        ] = await Promise.all([
-            conn.query(
-                `SELECT c.id, c.nombre, ec.progreso, c.descripcion, c.instructor, c.avatar_instructor 
-                 FROM estudiantes_cursos ec 
-                 JOIN cursos c ON c.id = ec.id_curso 
-                 WHERE ec.id_estudiante = ?`,
-                [studentId]
-            ).then(([rows]) => rows as any[]),
-
-            conn.query(
-                `SELECT id, titulo, fecha, tipo FROM eventos_escolares WHERE fecha >= CURDATE() ORDER BY fecha ASC LIMIT 5`
-            ).then(([rows]) => rows as any[]),
-            
-            conn.query(
-                `SELECT titulo, fecha, remitente FROM comunicados ORDER BY fecha DESC LIMIT 3`
-            ).then(([rows]) => rows as any[]),
-            
-            conn.query(
-                `SELECT a.titulo, a.fecha, c.nombre AS remitente 
-                 FROM anuncios_cursos a
-                 JOIN estudiantes_cursos ec ON a.id_curso = ec.id_curso
-                 JOIN cursos c ON a.id_curso = c.id
-                 WHERE ec.id_estudiante = ? 
-                 ORDER BY a.fecha DESC 
-                 LIMIT 3`,
-                [studentId]
-            ).then(([rows]) => rows as any[]),
-            
-            conn.query(
-                `SELECT ROUND(AVG(promedio), 2) AS promedio_general FROM notas_bimestre WHERE id_estudiante = ?`,
-                [studentId]
-            ).then(([rows]) => rows as any[]),
-            
-            conn.query(`
-                SELECT t.titulo, t.fecha_entrega, c.nombre AS curso FROM tareas t
-                JOIN estudiantes_cursos ec ON t.id_curso = ec.id_curso
-                JOIN cursos c ON t.id_curso = c.id
-                LEFT JOIN entregas e ON t.id = e.id_tarea AND e.id_estudiante = ec.id_estudiante
-                WHERE ec.id_estudiante = ? AND e.id IS NULL AND t.fecha_entrega >= CURDATE() 
-                ORDER BY t.fecha_entrega ASC LIMIT 3`,
-                [studentId]
-            ).then(([rows]) => rows as any[]),
-
-            conn.query(`
-                SELECT 
-                    SUM(CASE WHEN estado = 'Presente' THEN 1 ELSE 0 END) AS Presente,
-                    SUM(CASE WHEN estado = 'Ausente' THEN 1 ELSE 0 END) AS Ausente,
-                    SUM(CASE WHEN estado = 'Tarde' THEN 1 ELSE 0 END) AS Tarde,
-                    SUM(CASE WHEN estado = 'Justificado' THEN 1 ELSE 0 END) AS Justificado
-                FROM registros_asistencia 
-                WHERE id_estudiante = ?`, 
-                [studentId]
-            ).then(([rows]) => rows as any[]),
-        ]);
-
-        const attendanceSummary: AttendanceSummary = {
-            Presente: Number(attendanceSummaryResult[0].Presente) || 0,
-            Ausente: Number(attendanceSummaryResult[0].Ausente) || 0,
-            Tarde: Number(attendanceSummaryResult[0].Tarde) || 0,
-            Justificado: Number(attendanceSummaryResult[0].Justificado) || 0,
-        };
-
-        return {
-            cursos: cursos as Course[],
-            eventos: eventos as SchoolEvent[],
-            notificaciones: { avisos: avisos as Notice[], anuncios: anuncios as Notice[] },
-            promedio: promedioResult[0] || { promedio_general: 0 },
-            tareas: tareas as Task[],
-            asistencia: attendanceSummary,
-        };
-    } finally {
-        conn.release();
-    }
+async function dashboard(conn: PoolConnection, id: number) {
+  const cursos = await studentCourses(conn, id);
+  const [eventos] = await conn.query<RowDataPacket[]>(`
+    SELECT id,titulo,DATE_FORMAT(fecha_inicio,'%Y-%m-%dT%H:%i:%s-05:00') AS fecha,tipo
+    FROM eventos_escolares WHERE COALESCE(fecha_fin,fecha_inicio)>=${nowLima}
+    ORDER BY fecha_inicio,id LIMIT 5
+  `);
+  const [avisos] = await conn.query<RowDataPacket[]>(`
+    SELECT titulo,DATE_FORMAT(fecha_pub,'%Y-%m-%dT%H:%i:%s-05:00') AS fecha
+    FROM comunicados WHERE activo=1 AND publico_objetivo IN ('todos','estudiantes')
+      AND fecha_pub<=${nowLima} AND (fecha_exp IS NULL OR fecha_exp>=${nowLima})
+    ORDER BY fecha_pub DESC,id DESC LIMIT 3
+  `);
+  const [anuncios] = await conn.execute<RowDataPacket[]>(`
+    SELECT n.titulo,DATE_FORMAT(n.created_at,'%Y-%m-%dT%H:%i:%s') AS fecha,c.nombre AS remitente
+    ${currentEnrollment} ${assignedCourses} JOIN anuncios_cursos n ON n.id_curso=c.id
+    WHERE ${currentScope} ORDER BY n.created_at DESC,n.id DESC LIMIT 3
+  `, [id]);
+  const [[grades]] = await conn.execute<RowDataPacket[]>(`
+    SELECT COUNT(*) AS total ${currentEnrollment} JOIN calificaciones n ON n.id_matricula=m.id
+    WHERE ${currentScope} AND n.nota IS NOT NULL
+  `, [id]);
+  const [tareas] = await conn.execute<RowDataPacket[]>(`
+    SELECT t.titulo,t.fecha_entrega,c.nombre AS curso
+    ${currentEnrollment} ${assignedCourses}
+    JOIN tareas t ON t.id_curso=c.id AND t.activo=1
+    LEFT JOIN entregas e ON e.id_tarea=t.id AND e.id_estudiante=m.id_estudiante
+    WHERE ${currentScope} AND (e.id IS NULL OR e.estado='pendiente') AND t.fecha_entrega>=${nowLima}
+    ORDER BY t.fecha_entrega,t.id LIMIT 3
+  `, [id]);
+  const [[asistencia]] = await conn.execute<RowDataPacket[]>(`
+    SELECT COUNT(CASE WHEN r.estado='presente' THEN 1 END) AS Presente,
+           COUNT(CASE WHEN r.estado='ausente' THEN 1 END) AS Ausente,
+           COUNT(CASE WHEN r.estado='tardanza' THEN 1 END) AS Tarde,
+           COUNT(CASE WHEN r.estado='justificado' THEN 1 END) AS Justificado
+    ${currentEnrollment} JOIN registros_asistencia r ON r.id_estudiante=m.id_estudiante
+      AND r.fecha>=m.fecha_matricula AND YEAR(r.fecha)=m.anio
+    WHERE ${currentScope} AND r.tipo IN ('entrada','clase')
+  `, [id]);
+  return { cursos, eventos, notificaciones: { avisos, anuncios }, totalCalificaciones: Number(grades.total), tareas, asistencia };
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-    const { id } = req.query;
-
-    if (req.method !== 'GET') {
-        return res.status(405).json({ error: 'Método no permitido' });
-    }
-
-    if (!id || typeof id !== 'string') {
-        return res.status(400).json({ error: 'ID de estudiante es requerido' });
-    }
-
-    try {
-        const data = await getStudentDashboardData(id);
-        res.status(200).json(data);
-    } catch (error) {
-        console.error('Error al obtener datos del panel del estudiante:', error);
-        res.status(500).json({ error: 'Error interno del servidor', details: (error as Error).message });
-    }
+  await readStudentOverview(req, res, dashboard);
 }

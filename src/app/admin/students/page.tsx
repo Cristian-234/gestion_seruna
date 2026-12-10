@@ -2,35 +2,10 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import {
-  Users,
-  Filter,
-  UserPlus,
-  UserMinus,
-  Search as SearchIcon,
-  Edit,
-  Trash2,
-  FileText,
-  ListOrdered,
-  MessageSquare,
-  Send,
-  Camera,
-  ChevronRight,
-  Loader2,
-  User
-} from 'lucide-react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Users, Filter, UserPlus, UserMinus, Search as SearchIcon, Edit, Trash2, FileText, ListOrdered, MessageSquare, Send, ChevronRight, Loader2, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  CardFooter
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from '@/components/ui/input';
 import {
@@ -74,14 +49,10 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useStudents } from "@/hooks/useStudents";
-import { useClasses } from "@/hooks/useClasses";
 import { useRetroalimentacion } from '@/hooks/useRetroalimentacion';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { cn } from '@/lib/utils';
-import { buttonVariants } from '@/components/ui/button';
-import { useCourses } from "@/hooks/useCourses";
 
 
 const studentFormSchema = z.object({
@@ -151,9 +122,8 @@ const secondaryGrades = [
 
 
 export default function StudentsPage() {
-  const router = useRouter();
   const { toast } = useToast();
-  const { students, loading, error, fetchStudents, createStudent, updateStudent, deleteStudent } = useStudents();
+  const { students, loading, fetchStudents, createStudent, updateStudent, deleteStudent } = useStudents();
   const {
     comentarios,
     estudiantes: estudiantesFiltrados,
@@ -163,22 +133,16 @@ export default function StudentsPage() {
     enviarComentario,
   } = useRetroalimentacion();
   
-  const { classes, loading: classesLoading } = useClasses();
-  const { courses, loading: coursesLoading } = useCourses();
   const [searchTerm, setSearchTerm] = useState('');
-  
-  const [selectedSection, setSelectedSection] = useState('');
-  const [selectedCourse, setSelectedCourse] = useState('');
+  const searchDraft = useRef('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
   const [currentStudentId, setCurrentStudentId] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [photoFileName, setPhotoFileName] = useState('Ningún archivo seleccionado');
 
   const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
 
@@ -198,8 +162,8 @@ export default function StudentsPage() {
   const [filterSeccion, setFilterSeccion] = useState("");
 
   useEffect(() => {
-    fetchStudents(searchTerm, filterNivel || undefined, filterGrado || undefined, filterSeccion || undefined);
-  }, [filterNivel, filterGrado, filterSeccion]);
+    fetchStudents(searchDraft.current, filterNivel || undefined, filterGrado || undefined, filterSeccion || undefined);
+  }, [fetchStudents, filterNivel, filterGrado, filterSeccion]);
 
 
   // Función para limpiar filtros
@@ -208,6 +172,7 @@ export default function StudentsPage() {
     setFilterGrado("");
     setFilterSeccion("");
     setSearchTerm("");
+    searchDraft.current = '';
     fetchStudents();
   };
   
@@ -222,11 +187,12 @@ export default function StudentsPage() {
   });
   
   // Limpiar la sección cuando cambie la clase
+  const formLevel = form.watch('nivel');
   useEffect(() => {
-    if (form.watch('nivel')) {
+    if (formLevel) {
       form.setValue('seccion', 'A');
     }
-  }, [form.watch('nivel'), form]);
+  }, [formLevel, form]);
   
   const handleModalChange = (open: boolean) => {
     setIsModalOpen(open);
@@ -234,7 +200,6 @@ export default function StudentsPage() {
       form.reset();
       setStep(1);
       setPhotoPreview(null);
-      setPhotoFileName('Ningún archivo seleccionado');
       setModalMode('add');
       setCurrentStudentId(null);
     }
@@ -256,7 +221,6 @@ export default function StudentsPage() {
     form.reset();
     setStep(1);
     setPhotoPreview(null);
-    setPhotoFileName('Ningún archivo seleccionado');
 
     // Ahora setear los valores del estudiante
     form.setValue('primer_nombre', student.primer_nombre);
@@ -289,7 +253,6 @@ export default function StudentsPage() {
     
     if (student.url_avatar) {
       setPhotoPreview(student.url_avatar);
-      setPhotoFileName('Foto actual');
     }
     
     await form.trigger(); // Llama a form.trigger() para actualizar la validez del formulario
@@ -303,7 +266,6 @@ export default function StudentsPage() {
 
   const handleDeleteStudent = async () => {
     if (!studentToDelete) return;
-    setIsDeleting(true);
 
     try {
       await deleteStudent(studentToDelete.id);
@@ -321,20 +283,6 @@ export default function StudentsPage() {
         description: error instanceof Error ? error.message : "No se pudo desactivar al estudiante.",
         variant: "destructive",
       });
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setPhotoFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setPhotoPreview(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
     }
   };
 
@@ -432,7 +380,7 @@ export default function StudentsPage() {
       setComentarioNuevo('');
       // Refrescar comentarios
       await obtenerComentariosEstudiante(selectedStudentIdComment);
-    } catch (error) {
+    } catch {
       // toast is already handled in the hook
     }
   };
@@ -561,7 +509,7 @@ export default function StudentsPage() {
                       placeholder="Buscar por nombre o ID..."
                       className="w-full sm:w-auto bg-card"
                       value={searchTerm}
-                      onChange={e => setSearchTerm(e.target.value)}
+                      onChange={e => { searchDraft.current = e.target.value; setSearchTerm(e.target.value); }}
                     />
                     <Button onClick={handleSearch} disabled={loading}>
                         {loading ? <Loader2 className="h-4 w-4 animate-spin"/> : <SearchIcon className="h-4 w-4" />}

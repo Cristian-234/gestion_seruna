@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { BookOpen, CalendarDays, ClipboardList, FileBarChart, FolderOpen, LayoutGrid, LogOut, QrCode, School, Settings, UserRoundCog, Wallet } from 'lucide-react';
+import { BookOpen, CalendarDays, ClipboardList, FileBarChart, FolderOpen, GraduationCap, LayoutGrid, LogOut, QrCode, School, Settings, UserRoundCog, Wallet } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
@@ -19,6 +19,7 @@ const links = [
   { href: '/admin/asistencia-qr', label: 'Asistencia QR', icon: QrCode },
   { href: '/admin/convivencia', label: 'Convivencia', icon: ClipboardList },
   { href: '/admin/fichas', label: 'Fichas escolares', icon: FolderOpen },
+  { href: '/admin/docentes', label: 'Docentes', icon: GraduationCap },
   { href: '/admin/users', label: 'Usuarios', icon: UserRoundCog },
   { href: '/admin/sections', label: 'Grados y secciones', icon: School },
   { href: '/admin/settings/school-year', label: 'Año escolar', icon: CalendarDays },

@@ -1,3 +1,4 @@
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -63,7 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         
         const profesorId = `T${Date.now()}`;
         
-        let defaultPassword = profesorData.telefono || '123456';
+        const defaultPassword = profesorData.telefono || '123456';
         const hashedPassword = await bcrypt.hash(defaultPassword, 10);
         
         await conn.beginTransaction();
@@ -99,7 +100,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         
         await conn.commit();
         
-        const insertId = (result as any).insertId;
+        const insertId = (result as ResultSetHeader).insertId;
 
         res.status(201).json({ 
           mensaje: 'Profesor creado exitosamente',

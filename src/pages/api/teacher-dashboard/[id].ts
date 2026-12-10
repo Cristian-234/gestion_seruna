@@ -1,4 +1,5 @@
 
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -68,10 +69,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             ),
         ]);
 
-        const coursesCount = (coursesResult[0] as any[])[0].count;
-        const studentsCount = (studentsResult[0] as any[])[0].count;
+        const coursesCount = (coursesResult[0] as RowDataPacket[])[0].count;
+        const studentsCount = (studentsResult[0] as RowDataPacket[])[0].count;
 
-        let upcomingClasses: UpcomingClass[] = (todayClassesResult[0] as any[]).map((course: any): UpcomingClass => {
+        const upcomingClasses: UpcomingClass[] = (todayClassesResult[0] as RowDataPacket[]).map((course): UpcomingClass => {
             return {
                 id: course.id_curso,
                 time: course.hora_inicio,
@@ -81,7 +82,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         });
         
         let todayAttendance = 0;
-        const attendanceData = (attendanceResult[0] as any[])[0];
+        const attendanceData = (attendanceResult[0] as RowDataPacket[])[0];
         if (attendanceData && attendanceData.total > 0) {
             todayAttendance = Math.round((attendanceData.presentes / attendanceData.total) * 100);
         } else {

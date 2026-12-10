@@ -1,4 +1,5 @@
 
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -46,7 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const fieldsToUpdate = Object.entries(updateData)
-            .filter(([key, value]) => value !== undefined && value !== null);
+          .filter(([, value]) => value !== undefined && value !== null);
 
         if (fieldsToUpdate.length === 0) {
             return res.status(400).json({ error: 'No hay campos para actualizar' });
@@ -70,7 +71,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           [id]
         );
         
-        if ((deleteResult as any).affectedRows === 0) {
+        if ((deleteResult as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Estudiante no encontrado.' });
         }
         

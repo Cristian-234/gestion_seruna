@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { qrPattern, type AttendanceMark, type IssuedCard, type StudentCardRow } from '../src/lib/asistencia-qr';
+import { qrPattern, type AttendanceMark, type CardRow, type IssuedCard } from '../src/lib/asistencia-qr';
 
 const name = 'seruna-qr-test-' + randomBytes(6).toString('hex');
 const password = randomBytes(18).toString('hex');
@@ -34,7 +34,9 @@ async function main() {
     const { default: pool } = await import('../src/lib/db');
     try {
       const { default: handler } = await import('../pages/api/asistencia-qr');
-      const { createSessionToken } = await import('../src/lib/session');
+      const { default: myAttendance } = await import('../pages/api/docente/mi-asistencia');
+      const { default: myStudentAttendance } = await import('../pages/api/estudiante/mi-asistencia');
+      const { createSessionToken, normalizeSessionUser } = await import('../src/lib/session');
       const [admins] = await pool.query<RowDataPacket[]>("SELECT id FROM usuarios WHERE rol='admin'");
       const admin = createSessionToken(admins[0].id);
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(new Date());
@@ -62,13 +64,26 @@ async function main() {
         return { id: e.insertId, token: createSessionToken(u.insertId) };
       }
       const a = await student('QR-FICTICIO', true), b = await student('QR-SIN-MATRICULA', false);
-      async function call(method: string, query = {}, body?: object, token = admin) {
+      const stringProfile = { id: 1, rol: 'estudiante' as const, nombre: 'QA', apellidos: 'Ficticio',
+        email: 'perfil-qr@example.test', avatar_url: null, profile_id: String(a.id) };
+      assert.equal(normalizeSessionUser(stringProfile)?.profile_id, a.id);
+      assert.equal(normalizeSessionUser({ ...stringProfile, profile_id: '1e2' }), null);
+      assert.equal(normalizeSessionUser({ ...stringProfile, profile_id: null }), null);
+      const [teacherUser] = await pool.execute<ResultSetHeader>(`
+        INSERT INTO usuarios (nombre,apellidos,email,password_hash,rol)
+        VALUES ('Docente','Ficticio','docente-qr@example.test','unused','docente')
+      `);
+      await pool.execute(`
+        INSERT INTO profesores (id,id_usuario,dni,nombre,apellido_paterno,apellido_materno)
+        VALUES (?,?,'87654321','Docente','Ficticio','QR')
+      `, [a.id, teacherUser.insertId]);
+      async function call(method: string, query = {}, body?: object, token = admin, route = handler) {
         let code = 200;
         let data: unknown;
         const headers: Record<string, string> = {};
         const res = { setHeader(key: string, value: string) { headers[key] = value; },
           status(status: number) { code = status; return this; }, json(value: unknown) { data = value; return this; } };
-        await handler({ method, query, body, cookies: { auth_token: token } } as unknown as NextApiRequest, res as unknown as NextApiResponse);
+        await route({ method, query, body, cookies: { auth_token: token } } as unknown as NextApiRequest, res as unknown as NextApiResponse);
         return { code, data, headers };
       }
       const post = (body: object) => call('POST', {}, body);
@@ -77,7 +92,7 @@ async function main() {
       assert.equal((await post({ action: 'emitir', estudiante: b.id })).code, 409);
       const listed = await call('GET', { vista: 'carnets', q: 'QR-FICTICIO' });
       assert.equal(listed.code, 200, JSON.stringify(listed));
-      const students = (listed.data as { students: StudentCardRow[] }).students;
+      const students = (listed.data as { students: CardRow[] }).students;
       assert.equal(students.length, 1);
       assert.equal(students[0].emitido, 0);
       const issued = await post({ action: 'emitir', estudiante: a.id });
@@ -92,6 +107,49 @@ async function main() {
       assert.equal(second.code, 201, JSON.stringify(second));
       const card = second.data as IssuedCard;
       assert.notEqual(card.codigo, oldCard.codigo);
+      const issueTeacher = () => post({ action: 'emitir', docente: a.id });
+      assert.equal((await call('POST', {}, { action: 'emitir', docente: a.id }, createSessionToken(teacherUser.insertId))).code, 403);
+      assert.equal((await post({ action: 'emitir', docente: a.id, estudiante: a.id })).code, 400);
+      const teacherList = await call('GET', { vista: 'carnets', grupo: 'docente', q: 'Docente Ficticio' });
+      assert.equal(teacherList.code, 200, JSON.stringify(teacherList));
+      assert.deepEqual((teacherList.data as { teachers: CardRow[] }).teachers.map(({ id, emitido }) => ({ id, emitido })), [{ id: a.id, emitido: 0 }]);
+      const initialTeacher = await issueTeacher();
+      assert.equal(initialTeacher.code, 201, JSON.stringify(initialTeacher));
+      const firstTeacherCard = initialTeacher.data as IssuedCard;
+      assert.equal(firstTeacherCard.grupo, 'docente');
+      assert.equal(firstTeacherCard.vence, year + '-12-31');
+      assert.equal(firstTeacherCard.seccion, null);
+      const reissuedTeacher = await issueTeacher();
+      assert.equal(reissuedTeacher.code, 201);
+      const teacherCard = reissuedTeacher.data as IssuedCard;
+      const markTeacher = (tipo: 'entrada' | 'salida') => post({ action: 'marcar', codigo: teacherCard.codigo, tipo });
+      assert.equal((await post({ action: 'marcar', codigo: firstTeacherCard.codigo, tipo: 'entrada' })).code, 404);
+      await pool.execute('UPDATE usuarios SET activo=0 WHERE id=?', [teacherUser.insertId]);
+      assert.equal((await issueTeacher()).code, 409);
+      assert.equal((await markTeacher('entrada')).code, 409);
+      await pool.execute('UPDATE usuarios SET activo=1 WHERE id=?', [teacherUser.insertId]);
+      await pool.execute('UPDATE profesores SET activo=0 WHERE id=?', [a.id]);
+      assert.equal((await markTeacher('entrada')).code, 409);
+      await pool.execute('UPDATE profesores SET activo=1 WHERE id=?', [a.id]);
+      const teacherEntries = await Promise.all([markTeacher('entrada'), markTeacher('entrada')]);
+      assert.deepEqual(teacherEntries.map((r) => r.code).sort(), [201, 409]);
+      assert.equal((await markTeacher('salida')).code, 201);
+      const [teacherMarks] = await pool.execute<RowDataPacket[]>(
+        'SELECT id_profesor,tipo FROM asistencia_docentes WHERE id_profesor=? ORDER BY id', [a.id]);
+      assert.deepEqual(teacherMarks.map((m) => [m.id_profesor, m.tipo]), [[a.id, 'entrada'], [a.id, 'salida']]);
+      assert.equal((await post({ action: 'revocar', docente: a.id })).code, 200);
+      assert.equal((await markTeacher('entrada')).code, 404);
+      const teacherToken = createSessionToken(teacherUser.insertId);
+      const historyFor = (token: string, query = {}) => call('GET', query, undefined, token, myAttendance);
+      assert.equal((await historyFor(admin)).code, 403);
+      assert.equal((await historyFor(a.token)).code, 403);
+      assert.equal((await historyFor(teacherToken, { fecha: '2026-02-30' })).code, 400);
+      const ownDay = await historyFor(teacherToken);
+      assert.equal(ownDay.code, 200, JSON.stringify(ownDay));
+      const ownHistory = ownDay.data as { fecha: string; hoy: string; marks: { tipo: string }[] };
+      assert.equal(ownHistory.fecha, today);
+      assert.equal(ownHistory.hoy, today);
+      assert.deepEqual(ownHistory.marks.map((row) => row.tipo), ['entrada', 'salida']);
       assert.equal((await post({ action: 'marcar', codigo: oldCard.codigo, tipo: 'entrada' })).code, 404);
       assert.equal((await post({ action: 'marcar', codigo: card.codigo, tipo: 'clase' })).code, 400);
       const mark = (tipo: 'entrada' | 'salida') => post({ action: 'marcar', codigo: card.codigo, tipo });
@@ -101,9 +159,18 @@ async function main() {
       assert.equal(entry.fecha, today);
       assert.equal(entry.tipo, 'entrada');
       assert.equal((await mark('salida')).code, 201);
+      const studentDay = await call('GET', { fecha: today, estudiante: String(b.id) }, undefined, a.token, myStudentAttendance);
+      assert.equal(studentDay.code, 200, JSON.stringify(studentDay));
+      assert.deepEqual((studentDay.data as { marks: { tipo: string }[] }).marks.map((row) => row.tipo), ['entrada', 'salida']);
+      const unrelated = await call('GET', { fecha: today }, undefined, b.token, myStudentAttendance);
+      assert.deepEqual(unrelated.data, { fecha: today, hoy: today, marks: [] });
+      assert.equal((await call('GET', {}, undefined, teacherToken, myStudentAttendance)).code, 403);
       const day = await call('GET', { fecha: today });
       assert.equal(day.code, 200, JSON.stringify(day));
-      assert.equal((day.data as { marks: AttendanceMark[] }).marks.length, 2);
+      const history = (day.data as { marks: AttendanceMark[] }).marks;
+      assert.equal(history.length, 4);
+      assert.deepEqual(history.map((m) => m.grupo + ':' + m.tipo).sort(),
+        ['docente:entrada', 'docente:salida', 'estudiante:entrada', 'estudiante:salida']);
       const [marks] = await pool.query<RowDataPacket[]>('SELECT id_grado_seccion,id_token_qr FROM registros_asistencia');
       assert(marks.every((row) => row.id_grado_seccion === section && !!row.id_token_qr));
       await pool.execute("UPDATE matriculas SET estado='retirado' WHERE id_estudiante=?", [a.id]);
@@ -111,15 +178,25 @@ async function main() {
       await pool.execute("UPDATE matriculas SET estado='activo' WHERE id_estudiante=?", [a.id]);
       await pool.execute("UPDATE tokens_qr SET fecha_exp='2001-01-01' WHERE id_ref=? AND activo=1", [a.id]);
       assert.equal((await mark('entrada')).code, 404);
-      const replacement = await post({ action: 'emitir', estudiante: a.id });
-      assert.equal(replacement.code, 201);
+      const replacements = await Promise.all([
+        post({ action: 'emitir', estudiante: a.id }), post({ action: 'emitir', estudiante: a.id }),
+      ]);
+      assert.deepEqual(replacements.map((result) => result.code), [201, 201]);
+      const [current] = await pool.execute<RowDataPacket[]>(
+        "SELECT token_hash FROM tokens_qr WHERE tipo_usuario='estudiante' AND id_ref=? AND activo=1", [a.id]);
+      assert.equal(current.length, 1);
+      const cards = replacements.map((result) => result.data as IssuedCard);
+      assert.notEqual(cards[0].codigo, cards[1].codigo);
+      assert(cards.some((issuedCard) => createHash('sha256').update(issuedCard.codigo).digest('hex') === current[0].token_hash));
       assert.equal((await post({ action: 'revocar', estudiante: a.id })).code, 200);
-      assert.equal((await post({ action: 'marcar', codigo: (replacement.data as IssuedCard).codigo, tipo: 'salida' })).code, 404);
+      for (const issuedCard of cards) {
+        assert.equal((await post({ action: 'marcar', codigo: issuedCard.codigo, tipo: 'salida' })).code, 404);
+      }
       const [active] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM tokens_qr WHERE activo=1');
       assert.equal(active[0].n, 0);
       const [zone] = await pool.query<RowDataPacket[]>('SELECT @@session.time_zone AS zone');
       assert.equal(zone[0].zone, 'SYSTEM');
-      console.log('OK: permisos, vigencia, hash, reposición, revocación, hora Lima, sección y marcaciones concurrentes.');
+      console.log('OK: carnets y lector compartido, permisos, vigencia, reposición, revocación, concurrencia e historial por perfil.');
     } finally { await pool.end(); }
   } finally { docker(['stop', name]); }
 }

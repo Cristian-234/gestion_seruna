@@ -51,7 +51,7 @@ async function create(conn: PoolConnection, body: unknown) {
   const input = enrollmentSchema.parse(body);
   const [years] = await conn.execute<Row<{ activo: number; mes_inicio: number }>[]>(`
     SELECT activo, MONTH(fecha_inicio_anio) AS mes_inicio
-    FROM anio_escolar_config WHERE anio=? FOR SHARE
+    FROM anio_escolar_config WHERE anio=? LOCK IN SHARE MODE
   `, [input.anio]);
   if (!years[0]?.activo) throw new EnrollmentError(409, 'Solo se puede matricular en el año activo.');
 
@@ -99,8 +99,9 @@ async function depart(conn: PoolConnection, body: unknown) {
   const input = departureSchema.parse(body);
   const [rows] = await conn.execute<Row<{ estado: string; anio: number; fecha_matricula: string }>[]>(`
     SELECT m.estado, m.anio, DATE_FORMAT(m.fecha_matricula, '%Y-%m-%d') AS fecha_matricula
-    FROM matriculas m JOIN grados_secciones g ON g.id=m.id_grado_seccion
-    WHERE m.id=? AND g.nivel IN ('primaria','secundaria') FOR UPDATE OF m
+    FROM matriculas m WHERE m.id=? AND EXISTS (
+      SELECT 1 FROM grados_secciones g WHERE g.id=m.id_grado_seccion AND g.nivel IN ('primaria','secundaria')
+    ) FOR UPDATE
   `, [input.id]);
   const row = rows[0];
   if (!row) throw new EnrollmentError(404, 'Matrícula no encontrada.');
@@ -138,6 +139,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (typeof error === 'object' && error && 'code' in error) {
       if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'El estudiante ya tiene una matrícula para este año.' });
+      if (error.code === 'ER_SP_DOES_NOT_EXIST') {
+        return res.status(503).json({ error: 'No se generaron las cuotas porque falta el procedimiento en la base de datos. La matrícula no se guardó.' });
+      }
       if (error.code === 'ER_LOCK_DEADLOCK' || error.code === 'ER_LOCK_WAIT_TIMEOUT') {
         return res.status(409).json({ error: 'Otra operación está en curso. Intente nuevamente.' });
       }

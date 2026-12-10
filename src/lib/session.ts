@@ -4,14 +4,26 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 
 export type UserRole = 'admin' | 'docente' | 'estudiante' | 'apoderado';
 
-export interface SessionUser extends RowDataPacket {
+interface SessionFields {
   id: number;
   nombre: string;
   apellidos: string;
   email: string;
   rol: UserRole;
   avatar_url: string | null;
-  profile_id: number | null;
+}
+
+type UnnormalizedSessionUser = SessionFields & { profile_id: number | string | null };
+export type SessionUserRow = RowDataPacket & UnnormalizedSessionUser;
+export type SessionUser = SessionFields & { profile_id: number | null };
+
+export function normalizeSessionUser(row: UnnormalizedSessionUser): SessionUser | null {
+  if (row.rol === 'admin') return { ...row, profile_id: null };
+  // MariaDB can return CASE expressions over profile IDs as strings.
+  const raw = row.profile_id;
+  const profileId = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (typeof profileId !== 'number' || !Number.isInteger(profileId) || profileId < 1 || profileId > 4294967295) return null;
+  return { ...row, profile_id: profileId };
 }
 
 const cookieName = 'auth_token';
@@ -29,7 +41,7 @@ export function createSessionToken(userId: number) {
   return `${value}.${signature}`;
 }
 
-export function readSessionUserId(req: NextApiRequest): number | null {
+export function readSessionUserId(req: Pick<NextApiRequest, 'cookies'>): number | null {
   const token = req.cookies[cookieName];
   if (!token) return null;
   const [value, signature, extra] = token.split('.');
@@ -45,10 +57,10 @@ export function readSessionUserId(req: NextApiRequest): number | null {
   }
 }
 
-export async function getSessionUser(conn: PoolConnection, req: NextApiRequest) {
+export async function getSessionUser(conn: PoolConnection, req: Pick<NextApiRequest, 'cookies'>) {
   const id = readSessionUserId(req);
   if (!id) return null;
-  const [rows] = await conn.query<SessionUser[]>(`
+  const [rows] = await conn.query<SessionUserRow[]>(`
     SELECT u.id, u.nombre, u.apellidos, u.email, u.rol, u.avatar_url,
       CASE u.rol
         WHEN 'estudiante' THEN e.id
@@ -63,9 +75,7 @@ export async function getSessionUser(conn: PoolConnection, req: NextApiRequest) 
     WHERE u.id = ? AND u.activo = 1 AND u.deleted_at IS NULL
     LIMIT 1
   `, [id]);
-  const user = rows[0] ?? null;
-  if (user && user.rol !== 'admin' && user.profile_id === null) return null;
-  return user;
+  return rows[0] ? normalizeSessionUser(rows[0]) : null;
 }
 
 export async function requireAdmin(

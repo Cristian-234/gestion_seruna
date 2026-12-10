@@ -571,7 +571,7 @@ export default function TeachersPage() {
           <DialogHeader>
             <DialogTitle>Gestionar Estado del Docente</DialogTitle>
             <DialogDescription>
-              Busque un docente para cambiar su estado de 'Activo' a 'Inactivo' o viceversa.
+              Busque un docente para cambiar su estado de &apos;Activo&apos; a &apos;Inactivo&apos; o viceversa.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

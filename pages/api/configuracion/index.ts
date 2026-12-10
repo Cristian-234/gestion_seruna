@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import pool from '@/lib/db';
 
@@ -10,7 +11,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       } else {
         res.status(200).json(null);
       }
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: 'Error al obtener la configuración' });
     }
   } else if (req.method === 'POST') {
@@ -20,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const [rows] = await pool.query('SELECT id FROM configuracion_institucion LIMIT 1');
       if (Array.isArray(rows) && rows.length > 0) {
         // Actualizar
-        const id = (rows as any[])[0].id;
+        const id = (rows as RowDataPacket[])[0].id;
         await pool.query(
           'UPDATE configuracion_institucion SET nombre=?, email=?, telefono=?, direccion=?, facebook=?, twitter=?, instagram=? WHERE id=?',
           [nombre, email, telefono, direccion, facebook, twitter, instagram, id]
@@ -34,7 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         );
         res.status(201).json({ success: true });
       }
-    } catch (error) {
+    } catch {
       res.status(500).json({ error: 'Error al guardar la configuración' });
     }
   } else {

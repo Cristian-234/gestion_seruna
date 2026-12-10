@@ -21,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         FROM cursos
         WHERE horario IS NOT NULL AND horario <> ''
       `;
-      const params: any[] = [];
+      const params = [];
 
       if (clase_id) {
         query += ' AND (id_clase = ? OR id = ?)';

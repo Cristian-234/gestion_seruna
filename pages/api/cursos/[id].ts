@@ -1,7 +1,10 @@
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
+import { requireAdmin } from '@/lib/session';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const { id } = req.query;
   if (!id || typeof id !== 'string') {
     return res.status(400).json({ error: 'ID de curso requerido' });
@@ -10,6 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
 
   try {
+    if (!await requireAdmin(conn, req, res)) return;
     switch (req.method) {
       case 'GET': {
         const [cursos] = await conn.query('SELECT * FROM cursos WHERE id = ?', [id]);
@@ -55,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           updateValues
         );
 
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Curso no encontrado' });
         }
 
@@ -65,7 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       case 'DELETE': {
         const [result] = await conn.query('DELETE FROM cursos WHERE id = ?', [id]);
-        if ((result as any).affectedRows === 0) {
+        if ((result as ResultSetHeader).affectedRows === 0) {
           return res.status(404).json({ error: 'Curso no encontrado' });
         }
         res.status(200).json({ mensaje: 'Curso eliminado exitosamente' });

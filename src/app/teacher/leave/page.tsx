@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
 import { 
   Card, 
@@ -69,7 +69,7 @@ export default function LeavePage() {
         Pendiente: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-700/50'
     }
 
-    const fetchHistory = async (teacherId: string) => {
+    const fetchHistory = useCallback(async (teacherId: string) => {
         setIsLoadingHistory(true);
         try {
             const response = await fetch(`/api/permisos?identificador=${teacherId}`);
@@ -81,7 +81,7 @@ export default function LeavePage() {
         } finally {
             setIsLoadingHistory(false);
         }
-    };
+    }, [toast]);
 
     useEffect(() => {
         if (usuario?.identificador) {
@@ -89,7 +89,7 @@ export default function LeavePage() {
         } else {
             setIsLoadingHistory(false);
         }
-    }, [usuario, toast]);
+    }, [usuario, fetchHistory]);
 
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {

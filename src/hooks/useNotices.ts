@@ -15,6 +15,18 @@ export interface Notice {
   };
 }
 
+interface NoticeRow {
+  id: string;
+  titulo: string;
+  contenido: string;
+  fecha: string;
+  remitente: string;
+  estado: Notice['status'];
+  nombre_archivo?: string | null;
+  tamano_archivo: string;
+  tipo_archivo: string;
+}
+
 export function useNotices() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,8 +38,8 @@ export function useNotices() {
     try {
       const res = await fetch('/api/comunicados');
       if (!res.ok) throw new Error('Error fetching notices');
-      const data = await res.json();
-      const mapped = data.map((n: any) => ({
+      const data: NoticeRow[] = await res.json();
+      const mapped = data.map((n) => ({
         id: n.id,
         title: n.titulo,
         body: n.contenido,
@@ -42,8 +54,8 @@ export function useNotices() {
       }));
       setNotices(mapped);
       return mapped;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       return [];
     } finally {
       setLoading(false);
@@ -70,8 +82,8 @@ export function useNotices() {
           type: n.tipo_archivo
         } : undefined
       };
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       return null;
     } finally {
       setLoading(false);
@@ -103,8 +115,8 @@ export function useNotices() {
       }
       await getNotices();
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       throw err;
     } finally {
       setLoading(false);
@@ -135,8 +147,8 @@ export function useNotices() {
       }
       await getNotices();
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       throw err;
     } finally {
       setLoading(false);
@@ -154,8 +166,8 @@ export function useNotices() {
       }
       await getNotices();
       return true;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err instanceof Error ? err.message : String(err)));
       throw err;
     } finally {
       setLoading(false);

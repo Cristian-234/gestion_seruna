@@ -24,7 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         'SELECT nombre FROM asignaturas WHERE clase_id = ? ORDER BY id',
         [clase_id]
       ) as RowDataPacket[][];
-      const materias = (materiasRows as RowDataPacket[]).map((row: any) => row.nombre);
+      const materias = (materiasRows as RowDataPacket[]).map((row) => row.nombre);
       
       let puntuacionesQuery = `
         SELECT 

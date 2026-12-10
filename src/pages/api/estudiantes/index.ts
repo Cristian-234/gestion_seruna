@@ -1,4 +1,5 @@
 
+import type { ResultSetHeader } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -112,7 +113,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         res.status(201).json({ 
           mensaje: 'Estudiante creado exitosamente',
-          id: (result as any).insertId,
+          id: (result as ResultSetHeader).insertId,
           identificador: estudianteId
         });
         break;

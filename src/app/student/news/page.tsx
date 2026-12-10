@@ -42,7 +42,7 @@ export default function StudentNewsPage() {
         }
         const data: Notice[] = await response.json();
         setNotices(data);
-      } catch (error) {
+      } catch {
         toast({
             title: "Error al cargar avisos",
             description: "No se pudieron obtener los avisos desde el servidor.",

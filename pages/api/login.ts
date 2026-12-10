@@ -3,7 +3,7 @@ import { serialize } from 'cookie';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { getConnection } from '@/lib/db';
-import { createSessionToken, toPublicUser, type SessionUser } from '@/lib/session';
+import { createSessionToken, normalizeSessionUser, toPublicUser, type SessionUserRow } from '@/lib/session';
 
 const credentialsSchema = z.object({
   email: z.string().email().max(150).optional(),
@@ -25,7 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
 
   try {
-    const [rows] = await conn.query<SessionUser[]>(`
+    const [rows] = await conn.query<(SessionUserRow & { password_hash: string })[]>(`
       SELECT u.id, u.nombre, u.apellidos, u.email, u.password_hash, u.rol, u.avatar_url,
         CASE u.rol
           WHEN 'estudiante' THEN e.id
@@ -40,11 +40,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       WHERE u.email = ? AND u.activo = 1 AND u.deleted_at IS NULL
       LIMIT 1
     `, [email]);
-    const row = rows[0] as (SessionUser & { password_hash: string }) | undefined;
+    const row = rows[0];
     if (!row || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
-    if (row.rol !== 'admin' && row.profile_id === null) {
+    const user = normalizeSessionUser(row);
+    if (!user) {
       return res.status(401).json({ error: 'La cuenta no tiene un perfil escolar activo' });
     }
 
@@ -57,7 +58,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       path: '/',
     });
     res.setHeader('Set-Cookie', cookie);
-    return res.status(200).json({ mensaje: 'Login exitoso', usuario: toPublicUser(row) });
+    return res.status(200).json({ mensaje: 'Login exitoso', usuario: toPublicUser(user) });
   } catch (error) {
     console.error('Error al iniciar sesión:', error);
     return res.status(500).json({ error: 'No se pudo iniciar sesión' });

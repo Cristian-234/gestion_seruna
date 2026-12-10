@@ -34,7 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         LEFT JOIN estudiantes_cursos ec ON c.id = ec.id_curso
         WHERE 1=1
       `;
-      const params: any[] = [];
+      const params = [];
       
       if (instructor) {
         query += ' AND c.id_instructor = ?';

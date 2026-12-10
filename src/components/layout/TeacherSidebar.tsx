@@ -13,10 +13,10 @@ import {
 } from '@/components/ui/sidebar';
 import {
   LayoutGrid, 
+  BookOpen,
   Users,
   ClipboardCheck,
   ClipboardList,
-  NotebookText, 
   CalendarClock,
   Newspaper,
   LibraryBig,
@@ -31,14 +31,15 @@ import { cn } from '@/lib/utils';
 import React from 'react';
 import Image from 'next/image';
 import insigniaImg from '@/recursos/insignia_excelencia.png';
+import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
-  { href: '/teacher/dashboard', label: 'Panel', icon: LayoutGrid },
-  { href: '/teacher/students', label: 'Mis Estudiantes', icon: Users },
-  { href: '/teacher/attendance', label: 'Asistencia', icon: ClipboardCheck },
-  { href: '/teacher/grades', label: 'Tareas y Calificaciones', icon: NotebookText },
+  { href: '/teacher/dashboard', label: 'Resumen', icon: LayoutGrid },
+  { href: '/teacher/courses', label: 'Mis cursos', icon: BookOpen },
+  { href: '/teacher/attendance', label: 'Mi asistencia', icon: ClipboardCheck },
   { href: '/teacher/registro-calificaciones', label: 'Registro de calificaciones', icon: Award },
   { href: '/teacher/convivencia', label: 'Convivencia', icon: ClipboardList },
+  { href: '/teacher/students', label: 'Mis Estudiantes', icon: Users },
   { href: '/teacher/schedule', label: 'Mi Horario', icon: CalendarClock },
   { href: '/teacher/leave', label: 'Licencia', icon: Hourglass },
   { href: '/teacher/news', label: 'Avisos', icon: Newspaper },
@@ -81,6 +82,8 @@ const NavItem = ({ href, label, icon: Icon }: { href: string; label: string; ico
 
 
 export function TeacherSidebar() {
+  const { usuario } = useAuth();
+  const name = [usuario?.nombre, usuario?.apellidos].filter(Boolean).join(' ');
   return (
     <>
       <SidebarHeader className="p-4 border-b border-sidebar-border/60">
@@ -116,12 +119,12 @@ export function TeacherSidebar() {
       <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
           <Avatar className="h-9 w-9">
-            <AvatarImage src="https://placehold.co/40x40.png" alt="Usuario" data-ai-hint="teacher avatar" />
-            <AvatarFallback>JD</AvatarFallback>
+            <AvatarImage src={usuario?.avatar_url ?? undefined} alt={name || 'Docente'} />
+            <AvatarFallback>{usuario?.nombre[0] ?? 'D'}{usuario?.apellidos[0] ?? ''}</AvatarFallback>
           </Avatar>
-          <div className="group-data-[collapsible=icon]:hidden">
-            <p className="text-sm font-medium text-sidebar-foreground">Juan Docente</p>
-            <p className="text-xs text-muted-foreground">juan.docente@sofiaeduca.com</p>
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <p className="truncate text-sm font-medium text-sidebar-foreground">{name || 'Docente'}</p>
+            <p className="truncate text-xs text-muted-foreground">{usuario?.email}</p>
           </div>
         </div>
         <Separator className="my-3 bg-sidebar-border" />

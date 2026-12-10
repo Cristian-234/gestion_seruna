@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 import { unstable_noStore as noStore } from 'next/cache';
@@ -35,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
   try {
     // 1. Get the courses the student is enrolled in
-    const [enrolledCourses]: any[] = await conn.query(
+    const [enrolledCourses] = await conn.query<(RowDataPacket & { id_curso: string })[]>(
         `SELECT id_curso FROM estudiantes_cursos WHERE id_estudiante = ?`,
         [id]
     );
@@ -44,10 +45,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ lunes: [], martes: [], miercoles: [], jueves: [], viernes: [] });
     }
 
-    const courseIds = enrolledCourses.map((c: { id_curso: string }) => c.id_curso);
+    const courseIds = enrolledCourses.map((c) => c.id_curso);
 
     // 2. Get the details of those courses
-    const [courses]: any[] = await conn.query(
+    const [courses] = await conn.query<RowDataPacket[]>(
       `SELECT nombre, horario, instructor FROM cursos WHERE id IN (?)`,
       [courseIds]
     );

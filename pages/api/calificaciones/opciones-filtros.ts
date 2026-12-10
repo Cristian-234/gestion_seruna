@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -12,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ORDER BY nivel, grado, seccion
       `);
 
-      const data = rows as any[];
+      const data = rows as RowDataPacket[];
       const niveles = [...new Set(data.map(row => row.nivel).filter(Boolean))].sort();
       const grados = [...new Set(data.map(row => row.grado).filter((value) => value !== null && value !== undefined))]
         .map(String)

@@ -1,7 +1,8 @@
+import type { PoolConnection } from 'mysql2/promise';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
-async function ensureComentariosTable(conn: any) {
+async function ensureComentariosTable(conn: PoolConnection) {
   await conn.query(`
     CREATE TABLE IF NOT EXISTS comentarios_estudiantes (
       id INT NOT NULL AUTO_INCREMENT,

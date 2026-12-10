@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -13,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const conn = await getConnection();
 
   try {
-    const [rows]: any[] = await conn.query(
+    const [rows] = await conn.query<RowDataPacket[]>(
       `
       SELECT 
         t.id AS id_tarea,
@@ -37,8 +38,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       [id]
     );
 
-    const tareasPendientes = rows.filter((t: any) => !t.estado_entrega);
-    const tareasEntregadas = rows.filter((t: any) => t.estado_entrega);
+    const tareasPendientes = rows.filter((t) => !t.estado_entrega);
+    const tareasEntregadas = rows.filter((t) => t.estado_entrega);
 
     res.status(200).json({
       entregadas: tareasEntregadas,

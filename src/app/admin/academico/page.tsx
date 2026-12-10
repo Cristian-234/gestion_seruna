@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { areaLevels, matchesLevel, type AcademicArea, type AcademicCatalog, type AcademicCourse, type AcademicSection } from '@/lib/academico';
+import { areaLevels, matchesLevel, type AcademicArea, type AcademicCapability, type AcademicCatalog, type AcademicCourse, type AcademicSection } from '@/lib/academico';
 
 const endpoint = '/api/academico';
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
@@ -51,6 +51,7 @@ export default function AcademicPage() {
   const [sectionId, setSectionId] = useState<number>();
   const [revision, setRevision] = useState(0);
   const [edit, setEdit] = useState<Editor>();
+  const [capabilityArea, setCapabilityArea] = useState<AcademicArea>();
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
   const catalogState = useData<AcademicCatalog>('', revision);
@@ -101,7 +102,10 @@ export default function AcademicPage() {
         <TableBody>{areaRows.map((a) => <TableRow key={a.id}>
           <TableCell>{a.codigo_siagie}</TableCell><TableCell className="font-medium">{a.nombre}</TableCell><TableCell>{areaLevels[a.nivel]}</TableCell>
           <TableCell>{a.capacidades}</TableCell><TableCell><Badge variant={a.activo ? 'default' : 'secondary'}>{a.activo ? 'Activa' : 'Inactiva'}</Badge></TableCell>
-          <TableCell><Button variant="outline" size="sm" onClick={() => setEdit({ type: 'area', row: a })}>Editar área</Button></TableCell>
+          <TableCell><div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setCapabilityArea(a)}>Capacidades<span className="sr-only"> de {a.nombre}</span></Button>
+            <Button variant="outline" size="sm" onClick={() => setEdit({ type: 'area', row: a })}>Editar área</Button>
+          </div></TableCell>
         </TableRow>)}
         {!areaRows.length && <TableRow><TableCell colSpan={6}>No se encontraron áreas.</TableCell></TableRow>}</TableBody>
       </Table> : <>
@@ -121,7 +125,88 @@ export default function AcademicPage() {
       </>)}
     {edit && catalog && <AcademicDialog edit={edit} catalog={catalog} year={activeYear} section={section} available={available}
       close={() => setEdit(undefined)} saved={(text) => { setEdit(undefined); setNotice(text); setRevision((r) => r + 1); }} />}
+    {capabilityArea && <CapabilitiesDialog area={capabilityArea} close={() => setCapabilityArea(undefined)}
+      saved={() => setRevision((r) => r + 1)} />}
   </div>;
+}
+
+function CapabilitiesDialog({ area, close, saved }: { area: AcademicArea; close: () => void; saved: () => void }) {
+  const [revision, setRevision] = useState(0);
+  const [edit, setEdit] = useState<AcademicCapability | 'new'>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const result = useData<{ capacidades: AcademicCapability[] }>(`?area=${area.id}`, revision);
+  const rows = result?.data?.capacidades ?? [];
+  const row = edit === 'new' ? undefined : edit;
+  const nextOrder = Array.from({ length: 255 }, (_, index) => index + 1).find((order) => !rows.some((item) => item.orden === order));
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      await request('', { action: 'capacidad', id_area: area.id, id: row?.id,
+        codigo: fields.get('codigo'), nombre: fields.get('nombre'), orden: Number(fields.get('orden')), activo: fields.has('activo') });
+      setEdit(undefined);
+      setNotice('Capacidad guardada.');
+      setRevision((r) => r + 1);
+      saved();
+    } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo guardar la capacidad.'); }
+    finally { setBusy(false); }
+  }
+
+  return <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogHeader><DialogTitle>Capacidades</DialogTitle>
+        <DialogDescription>{area.nombre} · {area.codigo_siagie} · {areaLevels[area.nivel]}</DialogDescription>
+      </DialogHeader>
+      {edit ? <form onSubmit={submit} className="space-y-4">
+        <h3 className="text-sm font-medium">{row ? 'Editar capacidad' : 'Nueva capacidad'}</h3>
+        <fieldset disabled={busy} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field name="cap-code" label="Código"><Input id="cap-code" name="codigo" required maxLength={10}
+              placeholder="C1" defaultValue={row?.codigo} readOnly={!!row?.en_uso} /></Field>
+            <Field name="cap-order" label="Orden"><Input id="cap-order" name="orden" type="number" required min={1} max={255}
+              defaultValue={row?.orden ?? nextOrder} /></Field>
+          </div>
+          <Field name="cap-name" label="Nombre de la capacidad"><Input id="cap-name" name="nombre" required maxLength={200}
+            defaultValue={row?.nombre} readOnly={!!row?.en_uso} /></Field>
+          {!!row?.en_uso && <p className="text-sm text-muted-foreground">Tiene calificaciones registradas. Solo se puede cambiar el orden y el estado.</p>}
+          <Label className="flex items-center gap-2"><input name="activo" type="checkbox" defaultChecked={row ? !!row.activo : true} /> Capacidad activa</Label>
+        </fieldset>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar capacidad'}</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => { setEdit(undefined); setError(''); }}>Cancelar</Button>
+        </div>
+      </form> : <>
+        {notice && <p role="status" className="text-sm">{notice}</p>}
+        {!result && <p role="status" className="text-sm text-muted-foreground">Cargando…</p>}
+        {result?.error && <div><p role="alert" className="mb-2 text-sm text-destructive">{result.error}</p>
+          <Button variant="outline" size="sm" onClick={() => setRevision((r) => r + 1)}>Reintentar</Button>
+        </div>}
+        {result?.data && <>
+          <div className="flex justify-end"><Button size="sm" disabled={nextOrder === undefined}
+            onClick={() => { setNotice(''); setEdit('new'); }}><Plus className="mr-2 h-4 w-4" /> Nueva capacidad</Button></div>
+          <ul className="divide-y rounded-md border">
+            {rows.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+              <div className="min-w-0 flex-1 basis-56 break-words">
+                <p className="text-sm font-medium">{item.nombre}</p>
+                <p className="text-xs text-muted-foreground">{item.codigo} · Orden {item.orden} · {item.activo ? 'Activa' : 'Inactiva'}</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => { setNotice(''); setEdit(item); }}>
+                Editar<span className="sr-only"> {item.codigo}</span>
+              </Button>
+            </li>)}
+            {!rows.length && <li className="p-3 text-sm text-muted-foreground">No hay capacidades registradas.</li>}
+          </ul>
+        </>}
+      </>}
+    </DialogContent>
+  </Dialog>;
 }
 
 function AcademicDialog({ edit, catalog, section, year, available, close, saved }: {
@@ -133,6 +218,8 @@ function AcademicDialog({ edit, catalog, section, year, available, close, saved 
   const area = edit.type === 'area' ? edit.row : undefined;
   const course = edit.type === 'curso' ? edit.row : undefined;
   const [courseName, setCourseName] = useState(course?.nombre ?? '');
+  const [selectedAreaId, setSelectedAreaId] = useState(course?.id_area);
+  const selectedArea = catalog.areas.find((a) => a.id === selectedAreaId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -173,10 +260,12 @@ function AcademicDialog({ edit, catalog, section, year, available, close, saved 
           </> : <>
             {course ? <p className="text-sm font-medium">{course.area} · {course.codigo_siagie}</p> :
               <Field name="course-area" label="Área curricular"><select id="course-area" name="id_area" className={selectClass} defaultValue="" required
-                onChange={(e) => { const selected = available.find((a) => a.id === Number(e.target.value)); setCourseName(selected?.nombre ?? ''); }}>
+                onChange={(e) => { const selected = available.find((a) => a.id === Number(e.target.value));
+                  setSelectedAreaId(selected?.id); setCourseName(selected?.nombre ?? ''); }}>
                 <option value="">Seleccione un área</option>
                 {available.map((a) => <option key={a.id} value={a.id}>{a.nombre} · {a.codigo_siagie}</option>)}
               </select></Field>}
+            {selectedArea && <p className="text-sm text-muted-foreground">Capacidades activas del área: {selectedArea.capacidades}</p>}
             <Field name="course-name" label="Nombre del curso"><Input id="course-name" name="nombre" required maxLength={150}
               value={courseName} onChange={(e) => setCourseName(e.target.value)} /></Field>
             <Field name="course-teacher" label="Docente titular"><select id="course-teacher" name="id_profesor" className={selectClass} defaultValue={course?.id_profesor ?? ''}>

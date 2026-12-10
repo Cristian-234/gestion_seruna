@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import * as React from "react";
 import { ThemeToggle } from '../common/ThemeToggle';
+import { TaskNotices } from '@/components/common/TaskNotices';
 
 const getPathBreadcrumbs = (pathname: string) => {
   const segments = pathname.split('/').filter(Boolean);
@@ -32,6 +33,7 @@ const getPathBreadcrumbs = (pathname: string) => {
   const labelMapping: { [key: string]: string } = {
     dashboard: 'Panel',
     teachers: 'Docentes',
+    docentes: 'Docentes',
     students: 'Gestión de Estudiantes',
     matriculas: 'Matrículas',
     fichas: 'Fichas escolares',
@@ -45,16 +47,17 @@ const getPathBreadcrumbs = (pathname: string) => {
     'registro-calificaciones': 'Registro de calificaciones',
     convivencia: 'Convivencia',
     subjects: 'Temas',
-    attendance: 'Asistencias',
+    attendance: role === 'teacher' || role === 'student' ? 'Mi asistencia' : 'Asistencias',
     news: 'Avisos',
     calendar: 'Horario',
     curriculum: 'Programa de estudios',
-    grades: 'Notas',
+    grades: role === 'student' ? 'Mis notas' : 'Notas',
     qualifications: 'Calificaciones',
     'bus-service': 'Servicio de Bus',
     settings: 'Configuración',
     new: 'Nuevo',
     courses: 'Mis Cursos',
+    tasks: 'Tareas',
     leave: 'Licencia',
     'style-guide': 'Guía de Estilos',
   };
@@ -129,10 +132,11 @@ export function AppHeader() {
         />
       </div>
       <ThemeToggle />
-      <Button variant="outline" size="icon" className="shrink-0">
+      {pathname?.startsWith('/student/') ? <TaskNotices key="estudiante" role="estudiante" /> :
+        pathname?.startsWith('/teacher/') ? <TaskNotices key="docente" role="docente" /> : <Button variant="outline" size="icon" className="shrink-0">
         <Bell className="h-5 w-5" />
         <span className="sr-only">Notificaciones</span>
-      </Button>
+      </Button>}
     </header>
   );
 }

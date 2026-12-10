@@ -9,7 +9,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { clase_id, curso, fecha, periodo } = req.query;
 
       let whereClause = 'WHERE 1=1';
-      const params: any[] = [];
+      const params = [];
       const courseId = curso || clase_id;
 
       if (courseId) {

@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getConnection } from '@/lib/db';
 
@@ -27,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         FROM estudiantes 
         WHERE 1=1
       `;
-      const params: any[] = [];
+      const params = [];
 
       if (nivel) {
         query += " AND LOWER(COALESCE(nivel_grado, id_clase, '')) LIKE ?";
@@ -44,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       query += ' ORDER BY apellido, primer_nombre';
 
-      const [estudiantes] = await conn.query(query, params) as any;
+      const [estudiantes] = await conn.query<RowDataPacket[]>(query, params);
 
       res.status(200).json(estudiantes);
     } else {

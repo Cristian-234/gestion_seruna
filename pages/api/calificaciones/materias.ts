@@ -17,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         [clase_id]
       ) as RowDataPacket[][];
       
-      const materias = (materiasRows as RowDataPacket[]).map((row: any) => row.nombre);
+      const materias = (materiasRows as RowDataPacket[]).map((row) => row.nombre);
       res.status(200).json({ materias });
     } else {
       res.status(405).json({ error: 'Método no permitido' });

@@ -7,7 +7,7 @@
  * @param dateValue - La fecha a formatear (puede ser string, Date, o null/undefined)
  * @returns String en formato YYYY-MM-DD o string vacío si no es válida
  */
-export function formatDateForInput(dateValue: any): string {
+export function formatDateForInput(dateValue: unknown): string {
   if (!dateValue) return '';
   
   try {
@@ -26,7 +26,7 @@ export function formatDateForInput(dateValue: any): string {
     }
     
     // Intentar parseo general
-    const date = new Date(dateValue);
+    const date = parseDate(dateValue);
     if (!isNaN(date.getTime())) {
       return date.toISOString().split('T')[0];
     }
@@ -44,11 +44,11 @@ export function formatDateForInput(dateValue: any): string {
  * @param dateValue - La fecha a formatear
  * @returns String en formato DD/MM/YYYY
  */
-export function formatDateForDisplay(dateValue: any): string {
+export function formatDateForDisplay(dateValue: unknown): string {
   if (!dateValue) return '';
   
   try {
-    const date = new Date(dateValue);
+    const date = parseDate(dateValue);
     if (!isNaN(date.getTime())) {
       const day = String(date.getDate()).padStart(2, '0');
       const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -67,13 +67,18 @@ export function formatDateForDisplay(dateValue: any): string {
  * @param dateValue - La fecha a validar
  * @returns true si la fecha es válida, false en caso contrario
  */
-export function isValidDate(dateValue: any): boolean {
+export function isValidDate(dateValue: unknown): boolean {
   if (!dateValue) return false;
   
   try {
-    const date = new Date(dateValue);
+    const date = parseDate(dateValue);
     return !isNaN(date.getTime());
-  } catch (error) {
+  } catch {
     return false;
   }
-} 
+}
+
+function parseDate(value: unknown): Date {
+  if (value instanceof Date) return value;
+  return new Date(typeof value === 'number' || typeof value === 'string' ? value : NaN);
+}

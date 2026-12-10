@@ -2,7 +2,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { PageTitle } from "@/components/common/PageTitle";
 import { ClipboardEdit, Search, Printer, Save, CheckCircle, Loader2, XCircle, BookOpen } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,15 +12,15 @@ import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import type { UserOptions } from 'jspdf-autotable';
 import { useStudents, type Student } from '@/hooks/useStudents';
 import { useEnrollment } from '@/hooks/useEnrollment';
 import { useStudentCourses, useCourses } from '@/hooks/useCourses';
-import type { Course } from '@/hooks/useCourses';
 
 
 declare module 'jspdf' {
     interface jsPDF {
-      autoTable: (options: any) => jsPDF;
+      autoTable: (options: UserOptions) => jsPDF;
       lastAutoTable: { finalY: number };
     }
 }
@@ -30,7 +29,6 @@ export default function EnrollmentPage() {
   const { toast } = useToast();
   const { students, loading: loadingStudents, fetchStudents } = useStudents();
   const [searchTerm, setSearchTerm] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<Student[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedCourses, setSelectedCourses] = useState<Set<string>>(new Set());
@@ -46,7 +44,6 @@ export default function EnrollmentPage() {
       toast({ title: "Búsqueda vacía", description: "Por favor, ingrese un nombre o ID para buscar.", variant: "destructive" });
       return;
     }
-    setIsSearching(true);
     try {
       await fetchStudents(searchTerm);
       setSearchResults(students.filter(student =>
@@ -55,10 +52,8 @@ export default function EnrollmentPage() {
       ));
       setSelectedStudent(null);
       setIsEnrolled(false);
-    } catch (error) {
+    } catch {
       toast({ title: "Error en la búsqueda", description: "Ocurrió un error al buscar estudiantes. Por favor, intente de nuevo.", variant: "destructive" });
-    } finally {
-      setIsSearching(false);
     }
   };
 
@@ -110,8 +105,8 @@ export default function EnrollmentPage() {
         try {
           await enrollStudent(courseId);
           anySuccess = true;
-        } catch (err: any) {
-          const msg = typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : String(err);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
           if (msg.includes('ya está inscrito')) {
             anyAlreadyEnrolled = true;
           } else {
@@ -141,7 +136,7 @@ export default function EnrollmentPage() {
       setIsEnrolled(true);
       await fetchEnrolledCourses();
       setSelectedCourses(new Set());
-    } catch (error) {
+    } catch {
       toast({
         title: "Error al guardar",
         description: `No se pudo guardar la matrícula. Intente de nuevo.`,

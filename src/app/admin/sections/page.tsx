@@ -1,5 +1,7 @@
 'use client';
 
+import { useConfirmation } from '@/components/common/ConfirmationProvider';
+
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,6 +23,7 @@ type Values = z.infer<typeof schema>;
 type Section = Values & { id: number };
 
 export default function SectionsPage() {
+  const confirmAction = useConfirmation();
   const { toast } = useToast();
   const [sections, setSections] = useState<Section[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -45,7 +48,8 @@ export default function SectionsPage() {
   const edit = (section: Section) => { setEditing(section.id); setShowForm(true); form.reset({ ...section, grado: Number(section.grado), capacidad_max: Number(section.capacidad_max), activo: Boolean(Number(section.activo)) }); };
   const toggle = async (section: Section) => {
     if (Number(section.activo)) {
-      if (!window.confirm('¿Desactivar esta sección? Se conservarán sus matrículas e historial.')) return;
+      if (!await confirmAction({ title: 'Desactivar sección', description: 'Se conservarán sus matrículas y su historial.',
+        confirmText: 'Desactivar', variant: 'destructive' })) return;
       const response = await fetch(`/api/admin/sections?id=${section.id}`, { method: 'DELETE' }); const data = await response.json();
       if (!response.ok) toast({ title: 'No se pudo desactivar', description: data.error, variant: 'destructive' });
       else await refresh();
