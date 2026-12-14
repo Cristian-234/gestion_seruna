@@ -39,7 +39,7 @@ export function LandingNavbar() {
           </Link>
           <div className="flex items-center gap-2 text-xs font-medium px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
             <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-            Sedes: Juliaca y Puno
+            Juliaca
           </div>
         </nav>
 

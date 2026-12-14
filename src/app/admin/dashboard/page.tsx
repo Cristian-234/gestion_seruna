@@ -2,15 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowUpRight, GraduationCap, RefreshCw, School, Users, Wallet } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import dynamic from 'next/dynamic';
+import { AlertCircle, ArrowUpRight, GraduationCap, LayoutDashboard, RefreshCw, School, Users, Wallet } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { money } from '@/lib/treasury';
 import type { DashboardData, DashboardGrades, DashboardLevel, DashboardResponse } from '@/lib/admin-dashboard';
+
+const CashCollectionsChart = dynamic(() => import('./CashCollectionsChart'), {
+  ssr: false,
+  loading: () => <Skeleton className="h-52 w-full motion-reduce:animate-none" role="status" aria-label="Cargando gráfico de cobros" />,
+});
 
 const months = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('es-PE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 1))));
@@ -54,7 +60,7 @@ export default function AdminDashboardPage() {
 
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <PageTitle title="Resumen escolar" subtitle={current?.data ? 'Al ' + current.data.fechaCorte.split('-').reverse().join('/') : undefined} />
+      <PageTitle title="Resumen escolar" icon={LayoutDashboard} subtitle={current?.data ? 'Al ' + current.data.fechaCorte.split('-').reverse().join('/') : undefined} />
       <Button variant="outline" size="icon" title="Actualizar indicadores" aria-label="Actualizar indicadores"
         onClick={() => setRefresh((r) => r + 1)}><RefreshCw className="h-4 w-4" /></Button>
     </div>
@@ -139,18 +145,7 @@ function Overview({ data }: { data: DashboardData }) {
               <dd className="break-words font-semibold tabular-nums">{pen(Number(cents))}</dd></div>)}
         </dl>
         <h3 className="pt-2 text-sm font-medium">Cobros por fecha de pago</h3>
-        {series.some((r) => r.soles > 0) ? <div className="h-52 w-full" aria-label="Gráfico de cobros mensuales">
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <BarChart data={series} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-              <XAxis dataKey="mes" tickLine={false} fontSize={10} interval="preserveStartEnd" />
-              <YAxis width={33} tickLine={false} fontSize={10} tickFormatter={(v: number) => v >= 1000 ? `${v / 1000}k` : String(v)} />
-              <Tooltip formatter={(v: number) => [money(v), 'Cobrado']}
-                contentStyle={{ background: 'hsl(var(--popover))', color: 'hsl(var(--popover-foreground))', borderColor: 'hsl(var(--border))' }} />
-              <Bar dataKey="soles" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div> : <Empty>No hay cobros registrados para este año y nivel.</Empty>}
+        {series.some((r) => r.soles > 0) ? <CashCollectionsChart series={series} /> : <Empty>No hay cobros registrados para este año y nivel.</Empty>}
         <p className="text-xs text-muted-foreground">La mora muestra saldos de matrículas activas con cuotas vencidas al día de hoy.</p>
       </section>
     </div>

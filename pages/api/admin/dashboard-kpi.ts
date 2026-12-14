@@ -56,16 +56,22 @@ async function metrics(
   `, [...scope, `${anio}-01-01`, `${anio + 1}-01-01`]);
   const [receivables] = await conn.execute<(RowDataPacket & DashboardData['cobros']['pension'] & DashboardData['morosidad'] & { vencido: number })[]>(`
     WITH grupo AS (SELECT m.id,m.id_estudiante,m.estado ${cohort}), cuotas AS (
-      SELECT g.id_estudiante,g.estado AS estado_matricula,c.tipo_cuota,c.mes,c.estado,
-        c.monto_final,${effectiveDue} AS vence,
-        COALESCE((SELECT SUM(p.monto_pagado) FROM pagos_estudiantes p WHERE p.id_cuota=c.id AND p.anulado=0),0) AS pagado
+      SELECT c.id,g.id_estudiante,g.estado AS estado_matricula,c.tipo_cuota,c.mes,c.estado,
+        c.monto_final,${effectiveDue} AS vence
       FROM grupo g JOIN cuotas_estudiante c ON c.id_matricula=g.id
       WHERE c.anio=? AND c.estado<>'anulado'
+    ), abonos AS (
+      SELECT p.id_cuota,SUM(p.monto_pagado) AS pagado
+      FROM cuotas q JOIN pagos_estudiantes p ON p.id_cuota=q.id AND p.anulado=0
+      GROUP BY p.id_cuota
+    ), saldo_cuotas AS (
+      SELECT q.*,COALESCE(a.pagado,0) AS pagado
+      FROM cuotas q LEFT JOIN abonos a ON a.id_cuota=q.id
     ), saldo AS (
       SELECT *,GREATEST(monto_final-pagado,0) AS pendiente,
         estado_matricula='activo' AND estado IN ('pendiente','pagado_parcial') AND vence<? AND monto_final>pagado AS mora,
         tipo_cuota='pension' AND mes=? AND estado_matricula IN ('activo','promovido','egresado') AS pension
-      FROM cuotas
+      FROM saldo_cuotas
     )
     SELECT ${cents('SUM(IF(pension,monto_final,0))')} AS programado,
       ${cents('SUM(IF(pension,pagado,0))')} AS abonado,${cents('SUM(IF(pension,pendiente,0))')} AS saldo,

@@ -15,8 +15,8 @@ import { grades, requiresConclusion, type GradebookCapability, type GradebookCou
 const api = '/api/registro-calificaciones';
 const selectStyle = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 
-async function request<T>(query: string, data?: object): Promise<T> {
-  const res = await fetch(api + query, { cache: 'no-store', ...(data ? {
+async function request<T>(query: string, data?: object, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(api + query, { cache: 'no-store', signal, ...(data ? {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   } : {}) });
   const body = await res.json();
@@ -24,17 +24,20 @@ async function request<T>(query: string, data?: object): Promise<T> {
   return body;
 }
 
-function useRemote<T>(query: string | null, revision = 0) {
-  const key = query === null ? null : query + '#' + revision;
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>();
+type GradebookView = GradebookSheet & { courses: GradebookCourse[]; capacidades: GradebookCapability[] };
+
+function useGradebook(query: string, revision: number, courseId?: number) {
+  const key = query + '#' + revision;
+  const [state, setState] = useState<{ key: string; courseId?: number; data?: GradebookView; error?: string }>();
   useEffect(() => {
-    if (query === null || key === null) return;
-    let alive = true;
-    request<T>(query).then((data) => { if (alive) setState({ key, data }); })
-      .catch((error: Error) => { if (alive) setState({ key, error: error.message }); });
-    return () => { alive = false; };
-  }, [query, key]);
-  return state?.key === key ? state : undefined;
+    const abort = new AbortController();
+    request<GradebookView>(query, undefined, abort.signal).then((data) => {
+      if (!abort.signal.aborted) setState({ key, courseId, data });
+    }).catch((error: Error) => { if (!abort.signal.aborted) setState({ key, courseId, error: error.message }); });
+    return () => abort.abort();
+  }, [query, key, courseId]);
+  const current = state?.key === key ? state : undefined;
+  return { current, courses: state?.data?.courses ?? [], capacidades: state?.courseId === courseId ? state?.data?.capacidades ?? [] : [] };
 }
 
 function normalized(mark: Mark): Mark {
@@ -56,23 +59,20 @@ export default function GradebookPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [saveError, setSaveError] = useState('');
-  const courseList = useRemote<{ courses: GradebookCourse[] }>('', revision);
-  const courses = courseList?.data?.courses ?? [];
+  const query = '?' + new URLSearchParams({ vista: 'planilla', bimestre: String(bimestre),
+    ...(courseId ? { curso: String(courseId) } : {}), ...(capabilityId ? { capacidad: String(capabilityId) } : {}) });
+  const { current, courses, capacidades: capabilities } = useGradebook(query, revision, courseId);
   const curso = courses.find((c) => c.id === courseId) ?? courses[0];
-  const areaList = useRemote<{ capacidades: GradebookCapability[] }>(curso ? '?curso=' + curso.id : null, revision);
-  const capabilities = areaList?.data?.capacidades ?? [];
   const capacity = capabilities.find((item) => item.id === capabilityId) ?? capabilities[0];
-  const query = curso && capacity ? `?curso=${curso.id}&capacidad=${capacity.id}&bimestre=${bimestre}` : null;
-  const sheet = useRemote<GradebookSheet>(query, revision);
-  const rows = sheet?.data?.rows ?? [];
+  const rows = current?.data?.rows ?? [];
   const changes = rows.flatMap((row) => {
     const pending = draft[row.matricula];
     return row.editable && pending && !equal(row, pending)
       ? [{ ...normalized(pending), matricula: row.matricula, anterior: normalized(row) }] : [];
   });
   const missingConclusion = changes.some((change) => requiresConclusion(curso?.nivel ?? '', change.nota) && !change.conclusion_desc);
-  const loading = !courseList || (!!curso && !areaList) || (!!query && !sheet);
-  const error = courseList?.error || areaList?.error || sheet?.error;
+  const loading = !current;
+  const error = current?.error;
 
   async function changeSelection(action: () => void) {
     if (changes.length && !await confirmAction({ title: 'Descartar cambios',
@@ -136,12 +136,15 @@ export default function GradebookPage() {
       </div>
     </div>
     {(error || saveError) && <p role="alert" className="text-sm text-destructive">{error || saveError} <Button variant="outline" size="sm"
-      onClick={() => changeSelection(() => setRevision((r) => r + 1))}>Recargar planilla</Button></p>}
+      onClick={() => changeSelection(() => {
+        if (error) { setCourseId(undefined); setCapabilityId(undefined); }
+        setRevision((r) => r + 1);
+      })}>Recargar planilla</Button></p>}
     {message && <p role="status" className="text-sm">{message}</p>}
     {loading && <p role="status" className="text-sm text-muted-foreground">Cargando planilla…</p>}
     {!loading && !error && !curso && <p className="text-sm text-muted-foreground">No tienes cursos asignados.</p>}
     {!loading && !error && curso && !capacity && <p className="text-sm text-muted-foreground">El área de este curso no tiene capacidades activas.</p>}
-    {sheet?.data && !error && <>
+    {current?.data && curso && capacity && !error && <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <h2 className="text-sm font-semibold break-words">{capacity?.nombre}</h2>
         {changes.length > 0 && <Badge variant="outline">{changes.length} sin guardar</Badge>}

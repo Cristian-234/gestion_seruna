@@ -12,9 +12,9 @@ async function dashboard(conn: PoolConnection, id: number) {
     ORDER BY fecha_inicio,id LIMIT 5
   `);
   const [avisos] = await conn.query<RowDataPacket[]>(`
-    SELECT titulo,DATE_FORMAT(fecha_pub,'%Y-%m-%dT%H:%i:%s-05:00') AS fecha
+    SELECT titulo,DATE_FORMAT(fecha_pub,'%Y-%m-%dT%H:%i:%s') AS fecha
     FROM comunicados WHERE activo=1 AND publico_objetivo IN ('todos','estudiantes')
-      AND fecha_pub<=${nowLima} AND (fecha_exp IS NULL OR fecha_exp>=${nowLima})
+      AND fecha_pub<=NOW() AND (fecha_exp IS NULL OR fecha_exp>=NOW())
     ORDER BY fecha_pub DESC,id DESC LIMIT 3
   `);
   const [anuncios] = await conn.execute<RowDataPacket[]>(`

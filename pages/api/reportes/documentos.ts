@@ -84,7 +84,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const m = await enrollment(conn, data.matricula);
     if (!m) { res.status(404).json({ error: 'Matrícula no encontrada.' }); return; }
     const [[school]] = await conn.query<(RowDataPacket & DocumentSchool)[]>(`
-      SELECT razon_social,ruc,codigo_modular,ugel,direccion,distrito,nombre_director,
+      SELECT ruc,codigo_modular_primaria,codigo_modular_secundaria,ugel,direccion,distrito,nombre_director,
         DATE_FORMAT(UTC_TIMESTAMP()-INTERVAL 5 HOUR,'%Y-%m-%d') AS fechaEmision
       FROM configuracion_colegio WHERE id=1
     `);

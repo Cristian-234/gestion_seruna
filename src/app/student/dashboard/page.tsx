@@ -3,20 +3,29 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { PageTitle } from "@/components/common/PageTitle";
 import { SimpleMetricCard } from "@/components/dashboard/SimpleMetricCard";
-import { BookOpen, CalendarClock, Target, Bell } from "lucide-react";
+import { BookOpen, CalendarClock, LayoutDashboard, Target, Bell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { StudentAttendanceChart } from '@/components/dashboard/StudentAttendanceChart';
 import { useAuth } from '@/hooks/useAuth';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { StudentCourse } from '@/lib/student-overview';
+
+function AttendancePlaceholder() {
+    return <Skeleton className="h-72 w-full motion-reduce:animate-none" role="status" aria-label="Cargando resumen de asistencia" />;
+}
+
+const StudentAttendanceChart = dynamic(
+    () => import('@/components/dashboard/StudentAttendanceChart').then((module) => module.StudentAttendanceChart),
+    { ssr: false, loading: AttendancePlaceholder },
+);
 
 interface SchoolEvent {
   id: string;
@@ -111,7 +120,7 @@ export default function StudentDashboardPage() {
 
     return (
         <div className="space-y-6 md:space-y-8">
-            <PageTitle title="Panel del Estudiante" subtitle={`Bienvenido, ${usuario?.nombre || 'estudiante'}`} />
+            <PageTitle title="Panel del estudiante" icon={LayoutDashboard} subtitle={`Bienvenido, ${usuario?.nombre || 'estudiante'}`} />
 
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {isLoading ? (
@@ -197,7 +206,7 @@ export default function StudentDashboardPage() {
                 </Card>
                 
                 <div className="space-y-6">
-                    <StudentAttendanceChart attendanceSummary={asistencia ?? null} />
+                    {data ? <StudentAttendanceChart attendanceSummary={asistencia ?? null} /> : <AttendancePlaceholder />}
                 </div>
             </section>
             

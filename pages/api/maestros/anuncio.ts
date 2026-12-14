@@ -1,117 +1,69 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { z } from 'zod';
 import { getConnection } from '@/lib/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { getSessionUser } from '@/lib/session';
+import { academicId } from '@/lib/academico';
+import { institutionalNotices, type CourseNotice, type TeacherNoticeBoard } from '@/lib/school-notices';
 
-interface AnnouncementRequest {
-    teacherId: string; // This is the 'identificador' from 'usuarios' table
-    title: string;
-    body: string;
-    sendTo: 'all' | 'class' | 'student';
-    targetId: string; // Could be clase_id or estudiante_id
-}
-
-interface Notice extends RowDataPacket {
-  id: number;
-  titulo: string;
-  contenido: string;
-  fecha: Date;
-  emisor_nombre: string;
-  emisor_apellido: string;
-}
+const fields = { title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) };
+const create = z.object({ ...fields, courseId: academicId }).strict();
+const edit = z.object({ ...fields, id: academicId }).strict();
+const remove = z.object({ id: academicId }).strict();
+const joins = `JOIN anio_escolar_config y ON y.anio=c.anio AND y.activo=1
+  JOIN grados_secciones s ON s.id=c.id_grado_seccion AND s.activo=1 AND s.nivel IN ('primaria','secundaria')
+  JOIN areas_curriculares a ON a.id=c.id_area AND a.activo=1`;
+const scope = 'c.id_profesor=? AND c.activo=1';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const conn = await getConnection();
-  try {
-    switch (req.method) {
-      case 'GET':
-        const { teacherId: queryTeacherId } = req.query;
-        if (!queryTeacherId || typeof queryTeacherId !== 'string') {
-          return res.status(400).json({ error: 'ID del profesor es requerido.' });
-        }
-
-        // Get announcements sent by this teacher
-        const [generalAnnouncements] = await conn.query<Notice[]>(
-            `SELECT a.id, a.titulo, a.contenido, a.fecha, p.nombre as emisor_nombre, p.apellido as emisor_apellido
-             FROM avisos a
-             JOIN profesores p ON a.identificador_emisor = p.identificador
-             WHERE a.identificador_emisor = ? ORDER BY a.fecha DESC`,
-            [queryTeacherId]
-        );
-
-        const allAnnouncements = generalAnnouncements.map(a => ({ 
-            id: a.id,
-            titulo: a.titulo,
-            contenido: a.contenido,
-            fecha: a.fecha,
-            remitente: `${a.emisor_nombre} ${a.emisor_apellido}`,
-            tipo: a.clase_id ? 'Anuncio de Curso' : 'Comunicado General'
-        }));
-
-        res.status(200).json(allAnnouncements);
-        break;
-
-      case 'POST':
-        const { teacherId, title, body, sendTo, targetId } = req.body as AnnouncementRequest;
-        if (!teacherId || !title || !body || !sendTo) {
-          return res.status(400).json({ error: 'Faltan campos obligatorios.' });
-        }
-
-        await conn.beginTransaction();
-        
-        const [result] = await conn.query<ResultSetHeader>(
-            `INSERT INTO avisos (identificador_emisor, identificador_editor, titulo, contenido, importancia, rol_destino, clase_id) 
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [
-                teacherId, 
-                teacherId, // Assuming teacher is also the editor
-                title, 
-                body, 
-                1, // Default importance
-                sendTo === 'student' ? 'estudiante' : null,
-                sendTo === 'class' ? targetId : null
-            ]
-        );
-        
-        await conn.commit();
-        res.status(201).json({ mensaje: 'Anuncio enviado exitosamente.', id: result.insertId });
-        break;
-
-      case 'PUT':
-        const { id: updateId, title: updateTitle, body: updateBody } = req.body;
-        if (!updateId || !updateTitle || !updateBody) {
-            return res.status(400).json({ error: 'Faltan campos para actualizar.' });
-        }
-        
-        await conn.query(
-            'UPDATE avisos SET titulo = ?, contenido = ? WHERE id = ?',
-            [updateTitle, updateBody, updateId]
-        );
-        res.status(200).json({ mensaje: 'Anuncio actualizado correctamente.' });
-        break;
-        
-      case 'DELETE':
-        const { id: deleteId } = req.body;
-        if (!deleteId) {
-            return res.status(400).json({ error: 'ID del anuncio es requerido.' });
-        }
-        const [deleteResult] = await conn.query<ResultSetHeader>('DELETE FROM avisos WHERE id = ?', [deleteId]);
-        
-        if (deleteResult.affectedRows === 0) {
-            return res.status(404).json({ error: 'Anuncio no encontrado.' });
-        }
-        
-        res.status(200).json({ mensaje: 'Anuncio eliminado correctamente.' });
-        break;
-
-      default:
-        res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
-        res.status(405).json({ error: `Método ${req.method} no permitido` });
-    }
-  } catch (error) {
-    if (conn) await conn.rollback();
-    console.error('Error en API de anuncios:', error);
-    res.status(500).json({ error: 'Error interno del servidor.', details: (error as Error).message });
-  } finally {
-    if (conn) conn.release();
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method ?? '')) {
+    res.setHeader('Allow', 'GET, POST, PUT, DELETE');
+    return res.status(405).json({ error: 'Método no permitido.' });
   }
+  let conn: PoolConnection | undefined;
+  try {
+    conn = await getConnection();
+    const user = await getSessionUser(conn, req);
+    if (!user) return res.status(401).json({ error: 'Sesión inválida o expirada.' });
+    if (user.rol !== 'docente' || user.profile_id === null) return res.status(403).json({ error: 'Se requiere una sesión docente.' });
+    if (req.method === 'GET') {
+      const [courses] = await conn.execute<(RowDataPacket & TeacherNoticeBoard['courses'][number])[]>(`
+        SELECT c.id,c.nombre,s.grado,s.seccion,s.nivel FROM cursos c ${joins} WHERE ${scope}
+        ORDER BY s.nivel,s.grado,s.seccion,c.nombre,c.id
+      `, [user.profile_id]);
+      const [published] = await conn.execute<(RowDataPacket & CourseNotice)[]>(`
+        SELECT n.id,n.id_curso,CONCAT(c.nombre,' · ',s.grado,'° ',s.seccion,' · ',s.nivel) AS curso,n.titulo,n.contenido,
+          DATE_FORMAT(n.created_at,'%Y-%m-%dT%H:%i:%s') AS fecha
+        FROM anuncios_cursos n JOIN cursos c ON c.id=n.id_curso ${joins}
+        WHERE ${scope} AND n.id_autor=? ORDER BY n.created_at DESC,n.id DESC
+      `, [user.profile_id, user.id]);
+      const board: TeacherNoticeBoard = { courses, published, received: await institutionalNotices(conn, 'docentes') };
+      return res.json(board);
+    }
+    if (req.method === 'POST') {
+      const { courseId, title, body } = create.parse(req.body);
+      const [result] = await conn.execute<ResultSetHeader>(`
+        INSERT INTO anuncios_cursos (id_curso,id_autor,titulo,contenido)
+        SELECT c.id,?,?,? FROM cursos c ${joins} WHERE ${scope} AND c.id=?
+      `, [user.id, title, body, user.profile_id, courseId]);
+      if (!result.affectedRows) return res.status(404).json({ error: 'Curso asignado no disponible.' });
+      return res.status(201).json({ id: result.insertId });
+    }
+    const updates = req.method === 'PUT' ? edit.parse(req.body) : null;
+    const id = updates?.id ?? remove.parse(req.body).id;
+    const target = `anuncios_cursos n JOIN cursos c ON c.id=n.id_curso ${joins}`;
+    const where = `WHERE ${scope} AND n.id_autor=? AND n.id=?`;
+    const args = [user.profile_id, user.id, id];
+    const [result] = updates
+      ? await conn.execute<ResultSetHeader>(`UPDATE ${target} SET n.titulo=?,n.contenido=? ${where}`, [updates.title, updates.body, ...args])
+      : await conn.execute<ResultSetHeader>(`DELETE n FROM ${target} ${where}`, args);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Anuncio no disponible.' });
+    return res.json({ id });
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'Revise el curso, el título y el contenido del anuncio.' });
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+    console.error('Error en avisos docentes:', code ?? 'operación fallida');
+    return res.status(500).json({ error: 'No se pudo completar la operación de avisos.' });
+  } finally { conn?.release(); }
 }

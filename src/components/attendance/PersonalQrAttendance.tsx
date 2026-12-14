@@ -49,7 +49,7 @@ export function PersonalQrAttendance({ endpoint }: { endpoint: '/api/docente/mi-
   }, [date, endpoint, key]);
 
   return <div className="mx-auto max-w-6xl space-y-5">
-    <PageTitle title="Mi asistencia" subtitle="Marcaciones QR personales" icon={CalendarCheck} />
+    <PageTitle title="Mi asistencia" subtitle="Entradas y salidas registradas" icon={CalendarCheck} />
     <div className="flex flex-wrap items-end gap-2">
       <div className="w-full max-w-52 space-y-1">
         <Label htmlFor="personal-attendance-date">Fecha</Label>
@@ -83,7 +83,7 @@ export function PersonalQrAttendance({ endpoint }: { endpoint: '/api/docente/mi-
             <div className="min-w-0">
               <dt className="text-sm font-medium">{label}</dt>
               <dd className={mark ? 'text-xl font-semibold tabular-nums' : 'text-sm text-muted-foreground'}>
-                {mark ? <time dateTime={mark.hora}>{mark.hora}</time> : 'Sin marcación QR'}
+                {mark ? <time dateTime={mark.hora}>{mark.hora}</time> : 'Sin marcación'}
               </dd>
             </div>
           </div>;

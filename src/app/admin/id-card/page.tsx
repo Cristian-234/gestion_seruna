@@ -1,4 +1,5 @@
-// This page has been deprecated and its functionality removed.
-export default function DeprecatedPage() {
-  return null;
+import { redirect } from 'next/navigation';
+
+export default function LegacyPage() {
+  redirect('/admin/asistencia-qr');
 }

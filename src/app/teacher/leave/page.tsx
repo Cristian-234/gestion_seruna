@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { format, isValid } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Calendar as CalendarIcon, Hourglass, Trash2, Loader2 } from 'lucide-react';
 import {
@@ -34,22 +34,13 @@ import {
 } from "@/components/ui/accordion"
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import type { LeaveRequest } from '@/lib/school-leave';
 
-interface LeaveRequest {
-    id: number;
-    tipo: string;
-    fecha_solicitud: string;
-    estado: 'Aprobado' | 'Rechazado' | 'Pendiente';
-    descripcion: string;
-    fecha_inicio: string;
-    fecha_fin: string;
-}
+const endpoint = '/api/docente/licencias';
 
 export default function LeavePage() {
     const { toast } = useToast();
-    const { usuario } = useAuth();
 
     const [leaveType, setLeaveType] = useState('');
     const [description, setDescription] = useState('');
@@ -59,6 +50,7 @@ export default function LeavePage() {
     
     const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+    const [historyError, setHistoryError] = useState('');
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [requestToDelete, setRequestToDelete] = useState<number | null>(null);
@@ -69,42 +61,38 @@ export default function LeavePage() {
         Pendiente: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-700/50'
     }
 
-    const fetchHistory = useCallback(async (teacherId: string) => {
+    const fetchHistory = useCallback(async () => {
         setIsLoadingHistory(true);
+        setHistoryError('');
         try {
-            const response = await fetch(`/api/permisos?identificador=${teacherId}`);
-            if (!response.ok) throw new Error("No se pudo cargar el historial de licencias.");
+            const response = await fetch(endpoint, { cache: 'no-store' });
             const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "No se pudo cargar el historial de licencias.");
             setLeaveRequests(data);
         } catch (error) {
-            toast({ title: "Error", description: error instanceof Error ? error.message : "Error desconocido.", variant: "destructive" });
+            setHistoryError(error instanceof Error ? error.message : "No se pudo cargar el historial de licencias.");
         } finally {
             setIsLoadingHistory(false);
         }
-    }, [toast]);
+    }, []);
 
     useEffect(() => {
-        if (usuario?.identificador) {
-            fetchHistory(usuario.identificador);
-        } else {
-            setIsLoadingHistory(false);
-        }
-    }, [usuario, fetchHistory]);
+        void fetchHistory();
+    }, [fetchHistory]);
 
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!usuario || !leaveType || !description || !startDate || !endDate) {
+      if (!leaveType || !description.trim() || !startDate || !endDate) {
           toast({ title: "Formulario incompleto", description: "Por favor, complete todos los campos.", variant: "destructive" });
           return;
       }
       setIsSubmitting(true);
       try {
-        const response = await fetch('/api/permisos', {
+        const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                identificador: usuario.identificador,
                 type: leaveType,
                 description,
                 startDate: format(startDate, 'yyyy-MM-dd'),
@@ -128,7 +116,7 @@ export default function LeavePage() {
         setStartDate(undefined);
         setEndDate(undefined);
         
-        await fetchHistory(usuario.identificador);
+        await fetchHistory();
 
       } catch (error) {
         toast({
@@ -145,7 +133,7 @@ export default function LeavePage() {
         if (!requestToDelete) return;
 
         try {
-            const response = await fetch(`/api/permisos`, {
+            const response = await fetch(endpoint, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: requestToDelete })
@@ -156,10 +144,8 @@ export default function LeavePage() {
                 throw new Error(errorData.error || 'No se pudo eliminar la solicitud.');
             }
 
-            toast({ title: "Solicitud Retirada", description: "Tu solicitud de licencia ha sido eliminada.", variant: "success"});
-            if(usuario?.identificador) {
-              await fetchHistory(usuario.identificador);
-            }
+            toast({ title: "Solicitud retirada", variant: "success"});
+            await fetchHistory();
         } catch (error) {
             toast({ title: "Error al Eliminar", description: error instanceof Error ? error.message : "Intente de nuevo.", variant: "destructive"});
         } finally {
@@ -174,8 +160,8 @@ export default function LeavePage() {
     };
 
     const formatDateRange = (start: string, end: string) => {
-        const startDate = new Date(start);
-        const endDate = new Date(end);
+        const startDate = parseISO(start);
+        const endDate = parseISO(end);
         if(!isValid(startDate) || !isValid(endDate)) return "Fechas inválidas";
         return `${format(startDate, 'dd/MM/yyyy', {locale: es})} - ${format(endDate, 'dd/MM/yyyy', {locale: es})}`;
     }
@@ -297,6 +283,9 @@ export default function LeavePage() {
                                 <div className="flex justify-center items-center py-10">
                                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                                 </div>
+                            ) : historyError ? (
+                                <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{historyError}</p>
+                                    <Button variant="outline" size="sm" onClick={() => void fetchHistory()}>Reintentar</Button></div>
                             ) : leaveRequests.length > 0 ? (
                                 <Accordion type="single" collapsible className="w-full">
                                     {leaveRequests.map(request => (
@@ -312,7 +301,7 @@ export default function LeavePage() {
                                             <AccordionContent className="p-4 space-y-3 bg-muted/30 rounded-md">
                                                 <div>
                                                     <h4 className="font-semibold text-xs text-muted-foreground">FECHA DE SOLICITUD</h4>
-                                                    <p className="text-sm">{format(new Date(request.fecha_solicitud), "dd 'de' MMMM, yyyy", {locale: es})}</p>
+                                                    <p className="text-sm">{format(parseISO(request.fecha_solicitud), "dd 'de' MMMM, yyyy", {locale: es})}</p>
                                                 </div>
                                                 <div>
                                                     <h4 className="font-semibold text-xs text-muted-foreground">RANGO DE FECHAS</h4>
@@ -339,13 +328,6 @@ export default function LeavePage() {
                                 <p className="text-center text-muted-foreground py-8">No tienes solicitudes de licencia.</p>
                             )}
                         </CardContent>
-                        {leaveRequests.length > 5 && (
-                            <CardFooter className="flex justify-end items-center gap-2 pt-4 border-t">
-                                <Button variant="outline" size="sm">Anterior</Button>
-                                <Button variant="default" size="sm">1</Button>
-                                <Button variant="outline" size="sm">Siguiente</Button>
-                            </CardFooter>
-                        )}
                     </Card>
                 </div>
             </div>
@@ -353,7 +335,7 @@ export default function LeavePage() {
                 open={isConfirmOpen}
                 onOpenChange={setIsConfirmOpen}
                 title="¿Estás seguro de que quieres retirar esta solicitud?"
-                description="Esta acción no se puede deshacer. Tu solicitud de licencia será eliminada permanentemente."
+                description="La solicitud quedará retirada y ya no podrá ser revisada."
                 onConfirm={handleDeleteRequest}
                 confirmText="Sí, retirar"
                 variant="destructive"

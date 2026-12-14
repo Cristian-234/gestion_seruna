@@ -7,6 +7,7 @@ import { ArrowRight, GraduationCap, Award, Target, TrendingUp, Users, ShieldChec
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { LandingShell } from "@/components/layout/LandingShell";
+import { initialConfig } from "@/lib/config";
 import React, { useState, useEffect, useCallback } from "react";
 import Autoplay from "embla-carousel-autoplay";
 import type { EmblaCarouselType } from 'embla-carousel';
@@ -20,8 +21,8 @@ import insigniaImg from "@/recursos/insignia_excelencia.png";
 const features = [
   {
     icon: GraduationCap,
-    title: "Colegio y Academia Preuniversitaria",
-    description: "Formación de doble impacto: consolidación escolar con alto estándar curricular y preparación preuniversitaria rigurosa para el ingreso a las mejores universidades del país.",
+    title: "Primaria y secundaria",
+    description: "Formación escolar que acompaña el aprendizaje de los estudiantes en ambos niveles.",
     borderColorClass: "bg-primary",
   },
   {
@@ -32,8 +33,8 @@ const features = [
   },
   {
     icon: Target,
-    title: "Sedes en Juliaca y Puno",
-    description: "Presencia estratégica en la región con sede principal en Juliaca y sede en la ciudad de Puno, brindando infraestructura moderna y ambientes óptimos de estudio.",
+    title: "Colegio en Juliaca",
+    description: "Atención a la comunidad escolar y sus familias en Juliaca.",
     borderColorClass: "bg-primary",
   },
   {
@@ -57,7 +58,7 @@ const features = [
 ];
 
 const carouselImages = [
-  { src: carousel1Img, alt: "Ambientes e instalaciones de Excelencia Seruna", hint: "modern campus building" },
+  { src: carousel1Img, alt: "Instalaciones del colegio", hint: "modern campus building" },
   { src: carousel2Img, alt: "Estudiantes en sesiones de trabajo y aprendizaje activo", hint: "students project collaboration" },
   { src: carousel3Img, alt: "Aulas equipadas con tecnología educativa", hint: "classroom technology learning" },
 ];
@@ -104,7 +105,7 @@ export default function RootPage() {
           {/* Badge de sede e institución */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/25 text-xs sm:text-sm font-semibold text-primary">
             <span className="w-2.5 h-2.5 rounded-full bg-accent animate-pulse" />
-            <span>Excelencia Seruna SRL • Sede Juliaca & Sede Puno</span>
+            <span>{initialConfig.name} · {initialConfig.mainCampus}</span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.15]">
@@ -115,7 +116,7 @@ export default function RootPage() {
           </h1>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto md:mx-0 leading-relaxed">
-            Sistema Integrado de Gestión Administrativa y Académica del <strong>Colegio y Academia Excelencia Seruna</strong>. 
+            Sistema de gestión escolar del colegio <strong>{initialConfig.name}</strong>.
             Optimizamos la matrícula, el control de asistencias, las calificaciones y la comunicación institucional en tiempo real.
           </p>
 
@@ -154,7 +155,7 @@ export default function RootPage() {
           <div className="relative h-72 sm:h-96 md:h-[440px] rounded-2xl shadow-2xl overflow-hidden group border border-border/60 bg-gradient-to-tr from-primary/20 via-background to-accent/20">
             <Image
               src={portadaImg}
-              alt="Estudiantes de Excelencia Seruna en sesión de clases y evaluación"
+              alt="Estudiantes en sesión de clases"
               fill
               style={{ objectFit: "cover" }}
               className="transition-transform duration-700 group-hover:scale-105"
@@ -168,14 +169,14 @@ export default function RootPage() {
               <div className="relative w-11 h-14 shrink-0">
                 <Image
                   src={insigniaImg}
-                  alt="Escudo Excelencia Seruna"
+                  alt=""
                   fill
                   style={{ objectFit: "contain" }}
                 />
               </div>
               <div className="pr-1 text-left">
-                <p className="text-[11px] font-bold text-primary uppercase tracking-wide">Excelencia Seruna</p>
-                <p className="text-[10px] text-muted-foreground font-medium">Juliaca • Puno</p>
+                <p className="text-[11px] font-bold text-primary uppercase tracking-wide">{initialConfig.name}</p>
+                <p className="text-[10px] text-muted-foreground font-medium">{initialConfig.mainCampus}</p>
               </div>
             </div>
 
@@ -196,7 +197,7 @@ export default function RootPage() {
             Nuestros Pilares Institucionales
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-            ¿Por qué elegir <span className="text-primary">Excelencia Seruna</span>?
+            ¿Por qué elegir <span className="text-primary">{initialConfig.name}</span>?
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
             Combinamos exigencia académica, vocación formadora y tecnología de vanguardia para garantizar el éxito escolar y preuniversitario.
@@ -234,7 +235,7 @@ export default function RootPage() {
             Infraestructura y Convivencia
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-            Vida Institucional en <span className="text-primary">Excelencia Seruna</span>
+            Vida Institucional en <span className="text-primary">{initialConfig.name}</span>
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
             Espacios diseñados para potenciar el talento, la disciplina y el trabajo en equipo de nuestros estudiantes.
@@ -268,7 +269,7 @@ export default function RootPage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                     <div className="absolute bottom-6 left-6 right-6 text-white">
                       <p className="text-lg font-bold drop-shadow">{image.alt}</p>
-                      <p className="text-xs text-white/80 drop-shadow">Excelencia Seruna • Juliaca y Puno</p>
+                      <p className="text-xs text-white/80 drop-shadow">{initialConfig.name} · {initialConfig.mainCampus}</p>
                     </div>
                   </div>
                 </CarouselItem>

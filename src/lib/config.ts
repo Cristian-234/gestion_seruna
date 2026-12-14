@@ -16,15 +16,14 @@ export interface SchoolConfig {
 }
 
 export const initialConfig: SchoolConfig = {
-    name: "Excelencia Seruna",
-    subName: "Colegio y Academia",
-    tagline: "Formando líderes con excelencia académica escolar y preuniversitaria",
-    institutionType: "Colegio y Academia",
+    name: "Excelencia Académica Seruna",
+    subName: "Primaria y secundaria",
+    tagline: "Formación escolar en primaria y secundaria",
+    institutionType: "Colegio",
     mainCampus: "Juliaca",
-    secondaryCampus: "Puno",
     email: "informes@excelenciaseruna.edu.pe",
     phone: "+51 951 123 456",
-    address: "Sede Principal: Juliaca | Sede Secundaria: Puno, Perú",
+    address: "Juliaca, Puno, Perú",
     social: {
         facebook: "https://facebook.com/excelenciaseruna",
         twitter: "https://x.com/excelenciaseruna",

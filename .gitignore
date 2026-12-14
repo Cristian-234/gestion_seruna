@@ -12,6 +12,10 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
+/.playwright/
+/.eslintcache
 
 # next.js
 /.next/
@@ -38,14 +42,24 @@ yarn-error.log*
 next-env.d.ts
 
 .genkit/*
+
+# Local environment (keep the template)
 .env*
 !.env.example
-.env.local
-.src/lib/schema.sql
-.db/*
+
+# Private storage, database exports, and local test artifacts
+/.db/
+/backups/
+/db-backups/
+*.dump
+*.sql.gz
+*.sql.zip
+*.sqlite
+*.sqlite3
+*.bak
 @/db
-tmp/
-output/
+/tmp/
+/output/
 test_*.js
 
 # firebase

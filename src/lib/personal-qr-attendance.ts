@@ -6,8 +6,8 @@ import { getSessionUser } from '@/lib/session';
 import type { CardGroup, MarkType } from '@/lib/asistencia-qr';
 
 const marksQuery: Record<CardGroup, string> = {
-  docente: "FROM asistencia_docentes WHERE id_profesor=? AND fecha=? AND id_token_qr IS NOT NULL",
-  estudiante: "FROM registros_asistencia WHERE id_estudiante=? AND fecha=? AND tipo IN ('entrada','salida') AND id_token_qr IS NOT NULL",
+  docente: "FROM asistencia_docentes WHERE id_profesor=? AND fecha=?",
+  estudiante: "FROM registros_asistencia WHERE id_estudiante=? AND fecha=? AND tipo IN ('entrada','salida')",
 };
 
 export async function personalQrAttendance(req: NextApiRequest, res: NextApiResponse, role: CardGroup) {
@@ -34,6 +34,7 @@ export async function personalQrAttendance(req: NextApiRequest, res: NextApiResp
     const [marks] = await conn.execute<(RowDataPacket & { tipo: MarkType; hora: string })[]>(`
       SELECT tipo,DATE_FORMAT(hora_marcacion,'%H:%i:%s') AS hora
       ${marksQuery[role]}
+      AND hora_marcacion IS NOT NULL AND (id_token_qr IS NOT NULL OR id_registro_manual IS NOT NULL)
       ORDER BY hora_marcacion,id
     `, [user.profile_id, date.data]);
     return res.json({ fecha: date.data, hoy: clock.hoy, marks });

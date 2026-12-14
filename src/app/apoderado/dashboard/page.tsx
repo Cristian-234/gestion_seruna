@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { GraduationCap, LogOut, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { PageTitle } from '@/components/common/PageTitle';
+import { PrintGradesButton } from '@/components/common/PrintGradesButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -14,6 +15,7 @@ import { conceptLabel, feeStates, methods, money } from '@/lib/treasury';
 import { observationKinds } from '@/lib/student-records';
 import type { GuardianNotice } from '@/lib/guardian-notices';
 import { GuardianNotices } from './GuardianNotices';
+import { GuardianInstitutionalNotices } from './GuardianInstitutionalNotices';
 
 const api = '/api/portal-apoderado';
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
@@ -23,6 +25,7 @@ const months = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('es-PE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, i, 1))));
 type ModuleData = Partial<GuardianModules['notas'] & GuardianModules['asistencia'] &
   GuardianModules['pagos'] & GuardianModules['observaciones']>;
+type PortalDirectory = { estudiantes: LinkedStudent[]; inicio: { matricula: number; modulo: GuardianModule; datos: ModuleData } | null };
 
 function usePortal<T>(query: string | null, revision: number) {
   const key = query === null ? null : query + '#' + revision;
@@ -41,14 +44,15 @@ function usePortal<T>(query: string | null, revision: number) {
 }
 
 export default function GuardianDashboardPage() {
-  const { usuario, logout } = useAuth();
+  const { usuario } = useAuth();
   const [studentId, setStudentId] = useState<number>();
   const [enrollmentId, setEnrollmentId] = useState<number>();
   const [view, setView] = useState<GuardianModule>('notas');
   const [term, setTerm] = useState('');
   const [month, setMonth] = useState('');
   const [revision, setRevision] = useState(0);
-  const directory = usePortal<{ estudiantes: LinkedStudent[] }>('', revision);
+  const [firstView, setFirstView] = useState(true);
+  const directory = usePortal<PortalDirectory>('?vista=inicio', revision);
   const students = directory?.data?.estudiantes ?? [];
   const student = students.find((s) => s.id === studentId) ?? students[0];
   const enrollment = student?.matriculas.find((m) => m.id === enrollmentId) ?? student?.matriculas[0];
@@ -57,23 +61,27 @@ export default function GuardianDashboardPage() {
   const query = enrollment && selectedModule ? '?' + new URLSearchParams({
     matricula: String(enrollment.id), modulo: selectedModule, ...(selectedModule === 'asistencia' && month ? { mes: month } : {}),
   }) : null;
-  const result = usePortal<ModuleData>(query, revision);
+  const initial = directory?.data?.inicio;
+  const initialData = firstView && initial && initial.matricula === enrollment?.id &&
+    initial.modulo === selectedModule && !month ? initial.datos : undefined;
+  const moduleResult = usePortal<ModuleData>(initialData ? null : query, revision);
+  const result = initialData ? { data: initialData, error: undefined } : moduleResult;
   const error = directory?.error || result?.error;
+  const printUrl = enrollment && selectedModule === 'notas' &&
+    result?.data?.notas?.some((row) => !term || row.bimestre === Number(term))
+    ? `/api/consulta-notas-pdf?matricula=${enrollment.id}${term ? `&bimestre=${term}` : ''}` : undefined;
 
-  function resetFilters() { setTerm(''); setMonth(''); }
+  function resetFilters() { setFirstView(false); setTerm(''); setMonth(''); }
   function openNotice(notice: GuardianNotice) {
     const matching = students.find((s) => s.matriculas.some((m) => m.id === notice.matricula));
     if (matching && notice.matricula !== null) {
       setStudentId(matching.id); setEnrollmentId(notice.matricula); setView(notice.modulo); resetFilters();
     } else setRevision((r) => r + 1);
   }
-  return <main className="mx-auto min-h-screen max-w-6xl space-y-6 px-4 py-7 sm:px-6">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-      <div className="flex items-center gap-2 text-sm font-semibold"><GraduationCap className="h-5 w-5 text-primary" /> Excelencia Seruna</div>
-      <Button variant="ghost" onClick={() => void logout()}><LogOut className="mr-2 h-4 w-4" /> Cerrar sesión</Button>
-    </div>
+  return <div className="mx-auto max-w-6xl space-y-6">
     <PageTitle title="Portal de apoderados" subtitle={[usuario?.nombre, usuario?.apellidos].filter(Boolean).join(' ')} icon={Users} />
     <GuardianNotices revision={revision} onOpen={openNotice} />
+    <GuardianInstitutionalNotices />
     {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">{error}
       <Button variant="outline" size="sm" onClick={() => setRevision((r) => r + 1)}>Actualizar consulta</Button>
     </div>}
@@ -97,16 +105,19 @@ export default function GuardianDashboardPage() {
       </div>
       {enrollment && !allowed.length && <p className="text-sm text-muted-foreground">El vínculo no tiene módulos autorizados.</p>}
       {enrollment && selectedModule && <>
-        <Tabs value={selectedModule} onValueChange={(v) => setView(v as GuardianModule)}>
+        <Tabs value={selectedModule} onValueChange={(v) => { setFirstView(false); setView(v as GuardianModule); }}>
           <TabsList className="h-auto flex-wrap justify-start">{allowed.map((m) => <TabsTrigger key={m} value={m}>{guardianLabels[m]}</TabsTrigger>)}</TabsList>
         </Tabs>
-        {selectedModule === 'notas' && <div className="max-w-48 space-y-1"><Label htmlFor="guardian-term">Bimestre</Label>
-          <select id="guardian-term" className={selectClass} value={term} onChange={(e) => setTerm(e.target.value)}>
-            <option value="">Todos</option>{[1, 2, 3, 4].map((b) => <option key={b} value={b}>Bimestre {b}</option>)}
-          </select>
+        {selectedModule === 'notas' && <div className="flex flex-wrap items-end gap-3">
+          <div className="w-48 max-w-full space-y-1"><Label htmlFor="guardian-term">Bimestre</Label>
+            <select id="guardian-term" className={selectClass} value={term} onChange={(e) => setTerm(e.target.value)}>
+              <option value="">Todos</option>{[1, 2, 3, 4].map((b) => <option key={b} value={b}>Bimestre {b}</option>)}
+            </select>
+          </div>
+          <PrintGradesButton href={printUrl} />
         </div>}
         {selectedModule === 'asistencia' && <div className="max-w-48 space-y-1"><Label htmlFor="guardian-month">Mes</Label>
-          <select id="guardian-month" className={selectClass} value={month} onChange={(e) => setMonth(e.target.value)}>
+            <select id="guardian-month" className={selectClass} value={month} onChange={(e) => { setFirstView(false); setMonth(e.target.value); }}>
             <option value="">Todos</option>{months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </div>}
@@ -114,7 +125,7 @@ export default function GuardianDashboardPage() {
         {result?.data && <ModulePanel module={selectedModule} data={result.data} term={term} />}
       </>}
     </>}
-  </main>;
+  </div>;
 }
 
 function Empty({ children }: { children: string }) {
@@ -142,7 +153,7 @@ function ModulePanel({ module, data, term }: { module: GuardianModule; data: Mod
     return rows.length ? <Table>
       <Headers labels={['Fecha', 'Hora', 'Registro', 'Estado']} />
       <TableBody>{rows.map((r) => <TableRow key={r.id}>
-        <TableCell>{r.fecha}</TableCell><TableCell>{r.estado === 'ausente' ? '—' : r.hora}</TableCell>
+        <TableCell>{r.fecha}</TableCell><TableCell>{r.estado === 'ausente' ? '—' : r.hora ?? '—'}</TableCell>
         <TableCell>{markLabels[r.tipo]}</TableCell><TableCell><Badge variant="outline">{attendanceLabels[r.estado]}</Badge></TableCell>
       </TableRow>)}</TableBody>
     </Table> : <Empty>No hay registros de asistencia para esta selección.</Empty>;

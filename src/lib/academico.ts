@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scheduleBlocks, type ScheduleBlock } from '@/lib/school-schedule';
 
 export const academicId = z.number().int().positive().max(4294967295);
 export const academicYear = z.number().int().min(1901).max(2155);
@@ -28,10 +29,11 @@ export const academicAction = z.discriminatedUnion('action', [
     action: z.literal('curso'), id_area: academicId, id_grado_seccion: academicId, anio: academicYear,
     nombre: z.string().trim().min(1).max(150), descripcion: z.string().trim().max(2000).default(''),
     id_profesor: academicId.nullable(),
+    bloques: scheduleBlocks.optional(),
   }),
   z.object({ action: z.literal('editar_curso'), id: academicId,
     nombre: z.string().trim().min(1).max(150), descripcion: z.string().trim().max(2000).default(''),
-    activo: z.boolean(), id_profesor: academicId.nullable(),
+    activo: z.boolean(), id_profesor: academicId.nullable(), bloques: scheduleBlocks.optional(),
   }),
 ]);
 
@@ -48,6 +50,7 @@ export interface AcademicCourse {
   id: number; id_area: number; id_grado_seccion: number; anio: number; nombre: string;
   descripcion: string | null; activo: number; id_profesor: number | null; profesor: string | null;
   profesor_disponible: number; area: string; codigo_siagie: string;
+  bloques: ScheduleBlock[];
 }
 export interface AcademicCatalog {
   areas: AcademicArea[]; teachers: AcademicTeacher[]; sections: AcademicSection[]; years: { anio: number; activo: number }[];

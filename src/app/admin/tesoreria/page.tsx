@@ -16,11 +16,12 @@ import { conceptLabel, feeStates, methods, money, type TreasuryEnrollment, type 
 const endpoint = '/api/cobranzas';
 const selectStyle = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 type Year = { anio: number; activo: number };
+type TreasuryList = { years: Year[]; year: number | null; rows: TreasuryEnrollment[] };
 type Operation = { action: 'cobrar' | 'descuento'; fee: TreasuryFee } | { action: 'anular'; payment: TreasuryPayment };
 
-async function api<T>(query = '', body?: object): Promise<T> {
+async function api<T>(query = '', body?: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(endpoint + query, {
-    cache: 'no-store', method: body ? 'POST' : 'GET',
+    cache: 'no-store', method: body ? 'POST' : 'GET', signal,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -34,12 +35,15 @@ function useData<T>(query: string | null, revision = 0) {
   const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();
   useEffect(() => {
     if (query === null || key === null) return;
-    let active = true;
-    api<T>(query).then((data) => { if (active) setResult({ key, data }); })
-      .catch((e: Error) => { if (active) setResult({ key, error: e.message }); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    api<T>(query, undefined, controller.signal).then((data) => { if (!controller.signal.aborted) setResult({ key, data }); })
+      .catch((e: Error) => {
+        if (!controller.signal.aborted) setResult(previous => ({ key, error: e.message, data: previous?.data }));
+      });
+    return () => controller.abort();
   }, [query, key]);
-  return { loading: key !== null && result?.key !== key, data: result?.key === key ? result.data : undefined,
+  return { loading: key !== null && result?.key !== key, data: result?.key === key && !result.error ? result.data : undefined,
+    previousData: result?.data,
     error: result?.key === key ? result.error : undefined };
 }
 
@@ -47,20 +51,20 @@ export default function TreasuryPage() {
   const [year, setYear] = useState<number>();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [student, setStudent] = useState<number>();
+  const [student, setStudent] = useState<number | null>();
   const [revision, setRevision] = useState(0);
   const [operation, setOperation] = useState<Operation>();
   const [notice, setNotice] = useState<{ text: string; id?: number }>();
   useEffect(() => {
     const id = Number(new URLSearchParams(window.location.search).get('matricula'));
-    if (Number.isSafeInteger(id) && id > 0) setStudent(id);
+    setStudent(Number.isSafeInteger(id) && id > 0 ? id : null);
   }, []);
-  const years = useData<{ years: Year[] }>('', revision);
-  const activeYear = year ?? years.data?.years[0]?.anio;
-  const list = useData<{ rows: TreasuryEnrollment[] }>(student || !activeYear ? null :
-    '?' + new URLSearchParams({ anio: String(activeYear), q: query }), revision);
+  const list = useData<TreasuryList>(student === null ?
+    '?' + new URLSearchParams({ vista: 'lista', q: query, ...(year ? { anio: String(year) } : {}) }) : null, revision);
+  const years = list.previousData?.years ?? [];
+  const activeYear = year ?? list.previousData?.year;
   const statement = useData<TreasuryStatement>(student ? '?matricula=' + student : null, revision);
-  const error = years.error || list.error || statement.error;
+  const error = list.error || statement.error;
   const account = statement.data;
 
   return <div className="space-y-5">
@@ -69,16 +73,16 @@ export default function TreasuryPage() {
       <Button asChild variant="outline"><Link href="/admin/tesoreria/planilla">Planilla docente</Link></Button>
     </PageTitle>
     {error && <p role="alert" className="text-sm text-destructive">{error} <Button variant="outline" size="sm" onClick={() => setRevision((v) => v + 1)}>Reintentar</Button></p>}
-    {(years.loading || list.loading || statement.loading) && <p role="status" className="text-sm text-muted-foreground">Cargando…</p>}
+    {(student === undefined || list.loading || statement.loading) && <p role="status" className="text-sm text-muted-foreground">Cargando…</p>}
     {notice && <div className="flex flex-wrap items-center gap-3 border-b pb-3 text-sm">
       <p role="status">{notice.text}</p>{notice.id && <ReceiptButton id={notice.id} />}
     </div>}
-    {!student && <>
+    {student === null && <>
       <form className="grid items-end gap-3 sm:grid-cols-[10rem_minmax(0,20rem)_auto] sm:justify-start" onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); }}>
         <div className="space-y-1"><Label htmlFor="treasury-year">Año escolar</Label>
           <select className={selectStyle} id="treasury-year" value={activeYear ?? ''} onChange={(e) => setYear(Number(e.target.value))}>
-            {!years.data?.years.length && <option value="">Sin años</option>}
-            {years.data?.years.map((y) => <option key={y.anio} value={y.anio}>{y.anio}{y.activo ? ' (activo)' : ''}</option>)}
+            {!years.length && <option value="">{list.loading ? 'Cargando…' : 'Sin años'}</option>}
+            {years.map((y) => <option key={y.anio} value={y.anio}>{y.anio}{y.activo ? ' (activo)' : ''}</option>)}
           </select>
         </div>
         <div className="space-y-1"><Label htmlFor="treasury-search">Estudiante</Label>
@@ -97,7 +101,7 @@ export default function TreasuryPage() {
       </Table>}
       {list.data?.rows.length === 50 && <p className="text-sm text-muted-foreground">Se muestran 50 resultados. Busca por nombre o DNI para acotar la lista.</p>}
     </>}
-    {!!student && <Button variant="outline" onClick={() => { setStudent(undefined); setNotice(undefined); }}>Volver a la lista</Button>}
+    {!!student && <Button variant="outline" onClick={() => { setStudent(null); setNotice(undefined); }}>Volver a la lista</Button>}
     {account && <>
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b pb-3">
         <div><h2 className="text-xl font-semibold">{account.alumno.nombre}</h2><p className="text-sm text-muted-foreground">DNI: {account.alumno.dni}</p></div>

@@ -12,6 +12,7 @@ import loginImg from '@/recursos/login_excelencia.jpg';
 import insigniaImg from '@/recursos/insignia_excelencia.png';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { initialConfig } from '@/lib/config';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -65,7 +66,7 @@ export default function LoginPage() {
               <div className="relative w-9 h-11 shrink-0 drop-shadow">
                 <Image
                   src={insigniaImg}
-                  alt="Insignia Excelencia Seruna"
+                  alt=""
                   fill
                   className="object-contain"
                   priority
@@ -73,10 +74,10 @@ export default function LoginPage() {
               </div>
               <div className="text-left">
                 <p className="text-sm font-bold text-foreground leading-tight">
-                  Excelencia <span className="text-accent">Seruna</span>
+                  {initialConfig.name}
                 </p>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Colegio y Academia
+                  {initialConfig.subName}
                 </p>
               </div>
             </div>
@@ -156,7 +157,7 @@ export default function LoginPage() {
         <div className="hidden md:block relative min-h-[500px]">
           <Image
             src={loginImg}
-            alt="Estudiantes en aula de Excelencia Seruna"
+            alt="Estudiantes en el aula"
             fill
             style={{ objectFit: 'cover' }}
             className="rounded-r-2xl"
@@ -168,9 +169,9 @@ export default function LoginPage() {
           {/* Overlay informativo institucional sobre la foto */}
           <div className="absolute bottom-8 left-8 right-8 text-white">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent text-accent-foreground text-[10px] font-bold uppercase tracking-wider mb-2.5 shadow-sm">
-              Sede Juliaca • Sede Puno
+              {initialConfig.mainCampus}
             </div>
-            <h2 className="text-xl font-bold drop-shadow leading-snug">Colegio y Academia Excelencia Seruna</h2>
+            <h2 className="text-xl font-bold drop-shadow leading-snug">{initialConfig.name}</h2>
             <p className="text-xs text-white/85 mt-1 drop-shadow leading-relaxed">
               Sistema Integrado de Gestión Administrativa y Control Escolar • Ciclo 2026
             </p>

@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { BookOpenText, ChevronRight, Loader2 } from "lucide-react";
+import { BookOpenText, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from '@/hooks/useAuth';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import type { StudentCourse } from '@/lib/student-overview';
 
@@ -20,21 +21,21 @@ export default function StudentCoursesPage() {
   const profileId = usuario?.rol === 'estudiante' ? usuario.profileId : null;
 
   useEffect(() => {
-    let active = true;
+    const abort = new AbortController();
     async function getEnrolledCourses(studentId: number) {
       setIsLoading(true);
       setError(false);
       try {
-        const response = await fetch(`/api/estudiantes/${studentId}/cursos`, { cache: 'no-store' });
+        const response = await fetch(`/api/estudiantes/${studentId}/cursos`, { cache: 'no-store', signal: abort.signal });
         if (!response.ok) {
           throw new Error('No se pudieron cargar los cursos.');
         }
         const data: StudentCourse[] = await response.json();
-        if (active) setEnrolledCourses(data);
+        if (!abort.signal.aborted) setEnrolledCourses(data);
       } catch {
-        if (active) setError(true);
+        if (!abort.signal.aborted) setError(true);
       } finally {
-        if (active) setIsLoading(false);
+        if (!abort.signal.aborted) setIsLoading(false);
       }
     }
 
@@ -43,26 +44,20 @@ export default function StudentCoursesPage() {
     } else {
       setIsLoading(false);
     }
-    return () => { active = false; };
+    return () => abort.abort();
   }, [profileId, revision]);
-
-  if (isLoading) {
-    return (
-      <div className="flex justify-center items-center h-[calc(100vh-200px)]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
       <PageTitle 
         title="Mis Cursos" 
-        subtitle={error ? undefined : `Cursos de tu sección: ${enrolledCourses.length}`}
+        subtitle={error || isLoading ? undefined : `Cursos de tu sección: ${enrolledCourses.length}`}
         icon={BookOpenText} 
       />
       
-      {error ? <div role="alert" className="space-y-3">
+      {isLoading ? <div role="status" aria-label="Cargando cursos" className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {[1, 2, 3].map(item => <Skeleton key={item} className="h-36 w-full motion-reduce:animate-none" />)}
+      </div> : error ? <div role="alert" className="space-y-3">
         <p className="text-sm text-destructive">No se pudieron cargar los cursos.</p>
         <Button variant="outline" onClick={() => setRevision((n) => n + 1)}>Reintentar</Button>
       </div> : enrolledCourses.length === 0 ? (

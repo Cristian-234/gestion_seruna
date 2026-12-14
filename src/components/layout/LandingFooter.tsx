@@ -36,7 +36,7 @@ export function LandingFooter() {
           <div className="text-center text-xs space-y-1">
             <div className="flex items-center justify-center gap-1.5 font-medium text-foreground">
               <MapPin className="h-3.5 w-3.5 text-accent" />
-              <span>Sede Principal: Juliaca | Sede Secundaria: Puno</span>
+              <span>Juliaca</span>
             </div>
             <p className="text-muted-foreground">Región Puno, Perú • PET (GMT-5)</p>
           </div>

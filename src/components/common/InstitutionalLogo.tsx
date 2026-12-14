@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import insigniaImg from "@/recursos/insignia_excelencia.png";
 import { cn } from "@/lib/utils";
+import { initialConfig } from "@/lib/config";
 
 interface InstitutionalLogoProps {
   size?: "sm" | "md" | "lg" | "xl";
@@ -32,7 +33,7 @@ export function InstitutionalLogo({
       <div className="relative shrink-0 transition-transform duration-300 group-hover:scale-105 drop-shadow-md">
         <Image
           src={insigniaImg}
-          alt="Insignia Institucional Excelencia Seruna"
+          alt={showText ? "" : initialConfig.name}
           width={current.img}
           height={Math.round(current.img * 1.35)}
           className="object-contain"
@@ -42,10 +43,10 @@ export function InstitutionalLogo({
       {showText && (
         <div className="flex flex-col leading-tight">
           <span className={cn("font-bold tracking-tight transition-colors", current.text, textColorClass)}>
-            Excelencia <span className="text-accent drop-shadow-sm">Seruna</span>
+            {initialConfig.name}
           </span>
           <span className={cn("font-medium tracking-wider uppercase text-muted-foreground/80", current.sub)}>
-            Colegio y Academia
+            {initialConfig.subName}
           </span>
         </div>
       )}

@@ -1,142 +1,75 @@
+'use client';
 
-"use client";
-import { SidebarTrigger } from '@/components/ui/sidebar';
-import { usePathname } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Bell, Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 import Link from 'next/link';
-import * as React from "react";
-import { ThemeToggle } from '../common/ThemeToggle';
+import { usePathname } from 'next/navigation';
+import { LogOut } from 'lucide-react';
+import {
+  Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import { SidebarTrigger } from '@/components/ui/sidebar';
+import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { TaskNotices } from '@/components/common/TaskNotices';
+import { useAuth } from '@/hooks/useAuth';
+import { PortalBrand } from './PortalBrand';
+import { activePortalLink, type Portal } from './portal-navigation';
 
-const getPathBreadcrumbs = (pathname: string) => {
-  const segments = pathname.split('/').filter(Boolean);
-
-  if (segments.length === 0) return [];
-  
-  const role = segments[0];
-  const isRolePath = ['admin', 'teacher', 'student', 'apoderado'].includes(role);
-  
-  if (!isRolePath) return [];
-
-  const dashboardPath = `/${role}/dashboard`;
-
-  const labelMapping: { [key: string]: string } = {
-    dashboard: 'Panel',
-    teachers: 'Docentes',
-    docentes: 'Docentes',
-    students: 'Gestión de Estudiantes',
-    matriculas: 'Matrículas',
-    fichas: 'Fichas escolares',
-    tesoreria: 'Tesorería',
-    morosidad: 'Morosidad',
-    planilla: 'Planilla docente',
-    academico: 'Académico',
-    reportes: 'Reportes',
-    documentos: 'Documentos individuales',
-    'asistencia-qr': 'Asistencia QR',
-    'registro-calificaciones': 'Registro de calificaciones',
-    convivencia: 'Convivencia',
-    subjects: 'Temas',
-    attendance: role === 'teacher' || role === 'student' ? 'Mi asistencia' : 'Asistencias',
-    news: 'Avisos',
-    calendar: 'Horario',
-    curriculum: 'Programa de estudios',
-    grades: role === 'student' ? 'Mis notas' : 'Notas',
-    qualifications: 'Calificaciones',
-    'bus-service': 'Servicio de Bus',
-    settings: 'Configuración',
-    new: 'Nuevo',
-    courses: 'Mis Cursos',
-    tasks: 'Tareas',
-    leave: 'Licencia',
-    'style-guide': 'Guía de Estilos',
-  };
-  
-  const breadcrumbs: { href: string; label: string }[] = [];
-  if (segments.length > 1) {
-      breadcrumbs.push({ href: dashboardPath, label: 'Panel' });
-  }
-
-  const pathSegments = segments.slice(1);
-
-  pathSegments.forEach((segment, index) => {
-    if (segment.toLowerCase() === 'dashboard' && index === 0) {
-      if (breadcrumbs.length === 0) {
-        breadcrumbs.push({ href: dashboardPath, label: 'Panel' });
-      }
-      return;
-    }
-    const href = `/${role}/${pathSegments.slice(0, index + 1).join('/')}`;
-    const label = labelMapping[segment.toLowerCase()] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' ');
-    if (!breadcrumbs.find(b => b.href === href)) {
-        breadcrumbs.push({ href, label });
-    }
-  });
-
-  if (breadcrumbs.length === 0 && segments.length === 1) {
-    breadcrumbs.push({ href: dashboardPath, label: 'Panel' });
-  }
-
-  return breadcrumbs;
+const nestedLabels: Record<string, string> = {
+  documentos: 'Documentos individuales',
+  entregas: 'Entregas',
+  licencias: 'Licencias',
+  morosidad: 'Morosidad',
+  planilla: 'Planilla docente',
+  tasks: 'Tareas',
 };
 
-export function AppHeader() {
-  const pathname = usePathname();
-  const breadcrumbs = getPathBreadcrumbs(pathname ?? '');
-  
-  const pageTitle = breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].label : "Panel";
-
+export function AppHeader({ portal }: { portal: Portal }) {
+  const pathname = usePathname() ?? '';
+  const { logout } = useAuth();
+  const active = activePortalLink(portal, pathname);
+  const dashboard = `/${portal}/dashboard`;
+  const homeLabel = portal === 'teacher' ? 'Resumen' : 'Panel';
+  const nested = active && pathname !== active.href;
+  const detailLabel = nestedLabels[pathname.split('/').filter(Boolean).at(-1) ?? ''] ?? 'Detalle';
+  const label = active ? (nested ? detailLabel : active.label) : homeLabel;
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-md sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 sm:py-4">
-      <SidebarTrigger />
-      
-      <div className="hidden sm:block">
-        <Breadcrumb>
-          <BreadcrumbList>
-            {breadcrumbs.map((crumb, index) => (
-              <React.Fragment key={`${crumb.href}-${index}`}>
-                <BreadcrumbItem>
-                  {index === breadcrumbs.length - 1 ? (
-                    <BreadcrumbPage className="font-medium">{crumb.label}</BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink asChild>
-                       <Link href={crumb.href}>{crumb.label}</Link>
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-                {index < breadcrumbs.length - 1 && <BreadcrumbSeparator />}
-              </React.Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-         <h1 className="text-2xl font-semibold mt-1 sm:hidden">{pageTitle}</h1>
+    <header className="sticky top-0 z-30 border-b bg-background print:hidden">
+      <div className="mx-auto flex h-16 max-w-screen-2xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+        {portal === 'apoderado' ? <PortalBrand portal={portal} /> : (
+          <>
+            <SidebarTrigger aria-label="Mostrar u ocultar el menú" title="Menú" className="h-9 w-9 shrink-0" />
+            <span className="min-w-0 truncate text-sm font-medium sm:hidden">{label}</span>
+            <Breadcrumb className="hidden min-w-0 sm:block">
+              <BreadcrumbList className="gap-y-0">
+                {active && active.href !== dashboard && (
+                  <>
+                    <BreadcrumbItem><BreadcrumbLink asChild><Link href={dashboard}>{homeLabel}</Link></BreadcrumbLink></BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                  </>
+                )}
+                {nested && (
+                  <>
+                    <BreadcrumbItem><BreadcrumbLink asChild><Link href={active.href}>{active.label}</Link></BreadcrumbLink></BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                  </>
+                )}
+                <BreadcrumbItem><BreadcrumbPage className="font-medium">{label}</BreadcrumbPage></BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </>
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ThemeToggle />
+          {portal === 'teacher' && <TaskNotices role="docente" />}
+          {portal === 'student' && <TaskNotices role="estudiante" />}
+          {portal === 'apoderado' && (
+            <Button variant="outline" size="icon" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => void logout()}>
+              <LogOut aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       </div>
-
-      <div className="relative ml-auto min-w-0 flex-1 md:grow-0">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Buscar..."
-          className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
-        />
-      </div>
-      <ThemeToggle />
-      {pathname?.startsWith('/student/') ? <TaskNotices key="estudiante" role="estudiante" /> :
-        pathname?.startsWith('/teacher/') ? <TaskNotices key="docente" role="docente" /> : <Button variant="outline" size="icon" className="shrink-0">
-        <Bell className="h-5 w-5" />
-        <span className="sr-only">Notificaciones</span>
-      </Button>}
     </header>
   );
 }

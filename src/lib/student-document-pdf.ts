@@ -5,11 +5,11 @@ import autoTable from 'jspdf-autotable';
 import { enrollmentStates } from '@/lib/enrollment';
 import { levelLabels } from '@/lib/academic-reports';
 import { documentTitles, peruDate, type DocumentEnrollment, type StudentDocumentKind } from '@/lib/student-documents';
+import { initialConfig } from '@/lib/config';
+import { modularCodeLabels, type SchoolModularCodes } from '@/lib/school-modular-codes';
 
-export interface DocumentSchool {
-  razon_social: string;
+export interface DocumentSchool extends SchoolModularCodes {
   ruc: string;
-  codigo_modular: string | null;
   ugel: string | null;
   direccion: string;
   distrito: string | null;
@@ -47,13 +47,13 @@ function lines(pdf: jsPDF, text: string, lineWidth: number): string[] {
   return pdf.splitTextToSize(text, lineWidth);
 }
 
-function headerText(pdf: jsPDF, school: DocumentSchool, logo: Buffer | null) {
+function headerText(pdf: jsPDF, school: DocumentSchool, nivel: DocumentEnrollment['nivel'], logo: Buffer | null) {
   const x = logo ? left + 25 : left;
   const available = right - x;
   setFont(pdf, 13, true, wine);
-  const name = lines(pdf, school.razon_social, available);
+  const name = lines(pdf, initialConfig.name, available);
   setFont(pdf, 9, false, muted);
-  const codes = lines(pdf, [`RUC: ${school.ruc}`, school.codigo_modular && `Código modular: ${school.codigo_modular}`, school.ugel]
+  const codes = lines(pdf, [`RUC: ${school.ruc}`, ...modularCodeLabels(school, nivel), school.ugel]
     .filter(Boolean).join(' · '), available);
   const address = lines(pdf, [school.direccion, school.distrito].filter(Boolean).join(' · '), available);
   return { x, name, codes, address, bottom: Math.max(38, 15 + name.length * 5.5 + (codes.length + address.length) * 4 + 4) };
@@ -95,9 +95,9 @@ function studentInfo(pdf: jsPDF, m: DocumentEnrollment, bottom: number, term?: n
 
 export async function makeStudentDocument(data: Edition) {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  pdf.setProperties({ title: documentTitles[data.tipo], author: data.colegio.razon_social, subject: data.folio });
+  pdf.setProperties({ title: documentTitles[data.tipo], author: initialConfig.name, subject: data.folio });
   const logo = await crest();
-  const layout = headerText(pdf, data.colegio, logo);
+  const layout = headerText(pdf, data.colegio, data.matricula.nivel, logo);
   const header = () => showHeader(pdf, data.colegio, data.tipo, data.folio, logo, layout);
   const m = data.matricula;
   header();

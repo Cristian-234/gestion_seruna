@@ -31,14 +31,14 @@ export async function studentCourses(conn: PoolConnection, id: number) {
 
 export async function readStudentOverview(
   req: NextApiRequest, res: NextApiResponse, load: (conn: PoolConnection, id: number) => Promise<unknown>,
-  { allowAdmin = false } = {},
+  { allowAdmin = false, idParam = 'id' } = {},
 ) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Método no permitido.' });
   }
-  const param = req.query.id;
+  const param = req.query[idParam];
   const id = typeof param === 'string' && /^\d+$/.test(param) ? Number(param) : NaN;
   if (!Number.isSafeInteger(id) || id < 1 || id > 4294967295) {
     return res.status(400).json({ error: 'ID de estudiante inválido.' });

@@ -3,6 +3,8 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import { getConnection } from '@/lib/db';
 import { requireAdmin } from '@/lib/session';
+import { initialConfig } from '@/lib/config';
+import { modularCodeLabels, type SchoolModularCodes } from '@/lib/school-modular-codes';
 import { levelLabels, reportTitles, type ReportCell, type ReportFilters, type ReportKind, type ReportOptions } from '@/lib/academic-reports';
 import { makeReportExcel, makeReportPdf, type ReportDocument } from '@/lib/academic-report-files';
 import { conceptLabel, methods, money, type Method, type TreasuryPayment } from '@/lib/treasury';
@@ -39,7 +41,7 @@ const documentTypes: Record<ReportKind, string> = {
   matricula: 'otro', calificaciones: 'reporte_notas', asistencia: 'reporte_asistencia', pagos: 'reporte_pagos',
 };
 const marked = `DATE_FORMAT(r.fecha,'%Y-%m-%d') AS fecha,r.tipo,r.estado,
-  IF(r.estado IN ('presente','tardanza'),DATE_FORMAT(r.hora_marcacion,'%H:%i'),'') AS hora,
+  COALESCE(DATE_FORMAT(r.hora_marcacion,'%H:%i'),'') AS hora,
   CASE WHEN r.id_token_qr IS NOT NULL THEN 'QR' WHEN r.id_registro_manual IS NOT NULL THEN 'Manual' ELSE 'Sin origen' END AS origen,
   COUNT(*) OVER() AS total,
   SUM(r.estado='presente') OVER() AS presentes,SUM(r.estado='tardanza') OVER() AS tardanzas,
@@ -187,14 +189,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!('formato' in input)) { res.json({ titulo, periodo, columnas, filas, total, resumen }); return; }
     if (!total) { res.status(422).json({ error: 'No hay registros para exportar con esos filtros.' }); return; }
     if (total > exportLimit) { res.status(422).json({ error: 'El reporte supera 5000 filas. Reduzca el rango de fechas o elija una sección.' }); return; }
-    const [[institution]] = await conn.query<RowDataPacket[]>(`
-      SELECT razon_social,ruc,codigo_modular,DATE_FORMAT(UTC_TIMESTAMP()-INTERVAL 5 HOUR,'%d/%m/%Y') AS emitido
+    const [[institution]] = await conn.query<(RowDataPacket & SchoolModularCodes & { ruc: string; emitido: string })[]>(`
+      SELECT ruc,codigo_modular_primaria,codigo_modular_secundaria,DATE_FORMAT(UTC_TIMESTAMP()-INTERVAL 5 HOUR,'%d/%m/%Y') AS emitido
       FROM configuracion_colegio WHERE id=1
     `);
     if (!institution) { res.status(409).json({ error: 'Configure los datos del colegio antes de emitir reportes.' }); return; }
     const report: ReportDocument = {
-      tipo, titulo, periodo, columnas, filas, resumen, colegio: institution.razon_social, emitido: institution.emitido,
-      membrete: [`RUC: ${institution.ruc}`, institution.codigo_modular && `Código modular: ${institution.codigo_modular}`].filter(Boolean).join(' · '),
+      tipo, titulo, periodo, columnas, filas, resumen, colegio: initialConfig.name, emitido: institution.emitido,
+      membrete: [`RUC: ${institution.ruc}`, ...modularCodeLabels(institution, docentes ? 'docentes' : selected?.nivel ?? nivel)].join(' · '),
     };
     const ext = input.formato === 'pdf' ? 'pdf' : 'xlsx';
     const filename = [tipo, anio, docentes ? 'docentes' : nivel, seccion && `seccion-${seccion}`, bimestre && `bimestre-${bimestre}`,

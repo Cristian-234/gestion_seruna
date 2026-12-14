@@ -1,5 +1,5 @@
-import ProtectedRoute from '@/components/auth/ProtectedRoute';
+import { PortalShell } from '@/components/layout/PortalShell';
 
 export default function GuardianLayout({ children }: { children: React.ReactNode }) {
-  return <ProtectedRoute allowedRoles={['apoderado']}>{children}</ProtectedRoute>;
+  return <PortalShell portal="apoderado">{children}</PortalShell>;
 }

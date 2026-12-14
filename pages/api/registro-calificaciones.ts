@@ -62,14 +62,44 @@ async function enrollments(conn: PoolConnection, course: Course, v: Sheet, selec
   return rows;
 }
 
+function sheetRows(rows: Enrollment[], course: Course, bimestre: number) {
+  return rows.map((row) => ({
+    matricula: row.matricula, nombre: row.nombre, estado: row.estado, bimestre_ingreso: row.bimestre_ingreso,
+    nota: row.nota, conclusion_desc: row.conclusion_desc, editable: canEdit(course, row, bimestre),
+  }));
+}
+
+async function coursesForTeacher(conn: PoolConnection, teacher: number) {
+  const [courses] = await conn.execute<(RowDataPacket & { id: number })[]>(`
+    SELECT c.id,c.nombre,c.anio,s.nivel,s.grado,s.seccion,${enabled} AS activo
+    ${courseJoins} WHERE c.id_profesor=? AND s.nivel IN ('primaria','secundaria')
+    ORDER BY COALESCE(y.activo,0) DESC,c.anio DESC,s.nivel,s.grado,s.seccion,c.nombre,c.id
+  `, [teacher]);
+  return courses;
+}
+
 async function read(conn: PoolConnection, req: NextApiRequest, res: NextApiResponse, teacher: number) {
+  if (req.query.vista === 'planilla') {
+    const selected = req.query.curso === undefined ? undefined : gradeId.parse(paramsNumber(req.query.curso));
+    const selectedCapability = req.query.capacidad === undefined ? undefined : gradeId.parse(paramsNumber(req.query.capacidad));
+    const bimestre = req.query.bimestre === undefined ? 1 : paramsNumber(req.query.bimestre);
+    if (!bimestre || bimestre < 1 || bimestre > 4) throw new GradebookError(400, 'El bimestre no es válido.');
+    const courses = await coursesForTeacher(conn, teacher);
+    const courseId = selected ?? courses[0]?.id;
+    if (!courseId) { res.json({ courses, capacidades: [], rows: [] }); return; }
+    const course = await courseForTeacher(conn, courseId, teacher, false);
+    const capacidades = await capabilities(conn, course);
+    const capacidad = selectedCapability ?? capacidades[0]?.id;
+    if (selectedCapability !== undefined && !capacidades.some(item => item.id === selectedCapability)) {
+      throw new GradebookError(404, 'La capacidad no pertenece al área del curso o está inactiva.');
+    }
+    const rows = capacidad === undefined ? [] :
+      sheetRows(await enrollments(conn, course, { curso: courseId, capacidad, bimestre }), course, bimestre);
+    res.json({ courses, capacidades, rows });
+    return;
+  }
   if (req.query.curso === undefined && req.query.capacidad === undefined && req.query.bimestre === undefined) {
-    const [courses] = await conn.execute<RowDataPacket[]>(`
-      SELECT c.id,c.nombre,c.anio,s.nivel,s.grado,s.seccion,${enabled} AS activo
-      ${courseJoins} WHERE c.id_profesor=? AND s.nivel IN ('primaria','secundaria')
-      ORDER BY COALESCE(y.activo,0) DESC,c.anio DESC,s.nivel,s.grado,s.seccion,c.nombre,c.id
-    `, [teacher]);
-    res.json({ courses });
+    res.json({ courses: await coursesForTeacher(conn, teacher) });
     return;
   }
   const courseId = gradeId.parse(paramsNumber(req.query.curso));
@@ -81,11 +111,7 @@ async function read(conn: PoolConnection, req: NextApiRequest, res: NextApiRespo
   const v = sheetSchema.parse({ curso: courseId, capacidad: paramsNumber(req.query.capacidad), bimestre: paramsNumber(req.query.bimestre) });
   const course = await courseForTeacher(conn, courseId, teacher, false);
   await validateCapability(conn, course, v.capacidad, false);
-  const rows = await enrollments(conn, course, v);
-  res.json({ rows: rows.map((row) => ({
-    matricula: row.matricula, nombre: row.nombre, estado: row.estado, bimestre_ingreso: row.bimestre_ingreso,
-    nota: row.nota, conclusion_desc: row.conclusion_desc, editable: canEdit(course, row, v.bimestre),
-  })) });
+  res.json({ rows: sheetRows(await enrollments(conn, course, v), course, v.bimestre) });
 }
 
 function unchanged(before: Mark, after: Mark) {

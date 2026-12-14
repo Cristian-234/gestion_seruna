@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
+import { inflateSync } from 'node:zlib';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { GradebookCourse, GradebookSheet, Mark } from '../src/lib/gradebook';
@@ -27,6 +28,8 @@ async function main() {
     console.log('MySQL ' + version);
     docker(['exec', '-i', name, 'mysql', '--default-character-set=utf8mb4', ...root],
       readFileSync('database/seruna_db_v3.2_completa.sql'));
+    docker(['exec', '-i', name, 'mysql', '--default-character-set=utf8mb4', ...root, 'seruna_db'],
+      readFileSync('database/migrations/003_codigos_modulares_por_nivel.sql'));
     Object.assign(process.env, {
       DB_HOST: '127.0.0.1', DB_PORT: docker(['port', name, '3306/tcp']).split(':').at(-1),
       DB_USER: 'root', DB_PASSWORD: password, DB_NAME: 'seruna_db', AUTH_SECRET: randomBytes(32).toString('hex'),
@@ -259,6 +262,11 @@ async function main() {
       const sheet = await call('GET', query(params));
       assert.equal(sheet.code, 200, JSON.stringify(sheet));
       const rows = (sheet.data as GradebookSheet).rows;
+      const combined = await call('GET', { vista: 'planilla', ...query(params) });
+      assert.equal(combined.code, 200, JSON.stringify(combined));
+      assert.deepEqual((combined.data as GradebookSheet).rows, rows);
+      assert.equal((await call('GET', { vista: 'planilla', ...query({ ...params, curso: other }) })).code, 404);
+      assert.equal((await call('GET', { vista: 'planilla', ...query({ ...params, capacidad: wrongCap.id }) })).code, 404);
       assert.equal(rows.length, 3);
       assert.equal(rows.find((r) => r.matricula === transfer.id)?.editable, false);
       assert.equal(rows.find((r) => r.matricula === enrolled.id)?.editable, true);
@@ -396,11 +404,45 @@ async function main() {
       for (const feature of ['notas','asistencia','pagos','observaciones']) assert.equal((await see(foreign.id, feature)).code, 403);
       assert.equal((await see(transfer.id, 'incidencias')).code, 400);
       type Modules = import('../src/lib/guardian-portal').GuardianModules;
+      const boot = await family({ vista: 'inicio' });
+      assert.equal(boot.code, 200);
+      const initialModule = (boot.data as { inicio: { matricula: number; modulo: string; datos: Modules['notas'] } }).inicio;
+      assert.equal(initialModule.matricula, children[0].matriculas[0].id);
+      assert.equal(initialModule.modulo, 'notas');
+      assert.deepEqual(initialModule.datos, (await see(initialModule.matricula, 'notas')).data);
+      assert(!JSON.stringify(boot.data).includes('Comentario interno'));
       const grades = await see(enrolled.id, 'notas');
       assert.equal(grades.code, 200, JSON.stringify(grades));
       assert.deepEqual((grades.data as Modules['notas']).notas.map((g) => g.nota), ['A']);
       assert(!JSON.stringify(grades.data).includes('Comentario interno'));
       assert.equal((await see(transfer.id, 'notas')).code, 200);
+      const { default: printGrades } = await import('../pages/api/consulta-notas-pdf');
+      const print = (filters: object, token: string) => call('GET', filters, undefined, token, printGrades);
+      const studentPrint = { anio: '2026', bimestre: '2', area: String(cap.id_area) };
+      const guardianPrint = { matricula: String(enrolled.id), bimestre: '2' };
+      assert.equal((await print(studentPrint, '')).code, 401);
+      assert.equal((await print(studentPrint, admin)).code, 403);
+      assert.equal((await print(guardianPrint, enrolled.token)).code, 400);
+      assert.equal((await print({ ...studentPrint, bimestre: '4' }, enrolled.token)).code, 422);
+      assert.equal((await print({ ...studentPrint, area: String(wrongCap.id_area) }, enrolled.token)).code, 422);
+      assert.equal((await print({ matricula: String(foreign.id) }, guardianToken)).code, 403);
+      for (const [filters, token] of [[studentPrint, enrolled.token], [guardianPrint, guardianToken]] as const) {
+        const printable = await print(filters, token);
+        assert.equal(printable.code, 200, !Buffer.isBuffer(printable.data) ? JSON.stringify(printable.data) : undefined);
+        assert(Buffer.isBuffer(printable.data) && printable.data.subarray(0, 5).toString() === '%PDF-');
+        const text = [...printable.data.toString('latin1').matchAll(/\/Filter \/FlateDecode\s*>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g)]
+          .map(([, stream]) => inflateSync(Buffer.from(stream, 'latin1')).toString('latin1')).join('\n');
+        for (const required of ['Consulta de notas', 'Bimestre 2', 'Ficticio Prueba ENOTAS1', 'Avance ficticio']) assert(text.includes(required));
+        for (const excluded of ['ENOTAS2', 'Comentario interno']) assert(!text.includes(excluded));
+      }
+      assert.equal((await print({ matricula: String(transfer.id) }, guardianToken)).code, 200);
+      await pool.execute('UPDATE apoderado_estudiante SET puede_ver_notas=0 WHERE id_apoderado=? AND id_estudiante=?', [guardian.insertId, firstChild]);
+      assert.equal((await print(guardianPrint, guardianToken)).code, 403);
+      const restricted = await family({ vista: 'inicio' });
+      assert.equal(restricted.code, 200);
+      assert(!JSON.stringify(restricted.data).includes('Avance ficticio'));
+      await pool.execute('UPDATE apoderado_estudiante SET puede_ver_notas=1 WHERE id_apoderado=? AND id_estudiante=?', [guardian.insertId, firstChild]);
+      console.log('OK: PDF de notas no vacío, filtros, alcance propio, vínculo familiar y permiso vigente.');
       const attendance = await see(enrolled.id, 'asistencia', { mes: '3' });
       assert.equal(attendance.code, 200, JSON.stringify(attendance));
       assert.deepEqual((attendance.data as Modules['asistencia']).asistencia.map((a) => a.fecha), ['2026-03-05']);
@@ -464,6 +506,7 @@ async function main() {
       assert(!( (await listNotices()).data as Inbox).notificaciones.some((n) => n.modulo === 'pagos'));
       await pool.execute('UPDATE apoderado_estudiante SET activo=0 WHERE id_apoderado=? AND id_estudiante=?', [guardian.insertId, firstChild]);
       assert.equal((await see(enrolled.id, 'notas')).code, 403);
+      assert.equal((await print(guardianPrint, guardianToken)).code, 403);
       assert(((await listNotices()).data as Inbox).notificaciones.every((n) => n.matricula === transfer.id));
       await pool.execute('UPDATE usuarios SET activo=0 WHERE id=?', [account.insertId]);
       assert.equal((await family()).code, 401);

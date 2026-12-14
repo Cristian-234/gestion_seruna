@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { BookOpen, Plus, Trash2 } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { areaLevels, matchesLevel, type AcademicArea, type AcademicCapability, type AcademicCatalog, type AcademicCourse, type AcademicSection } from '@/lib/academico';
+import { scheduleBlockLimit, weekdays } from '@/lib/school-schedule';
 
 const endpoint = '/api/academico';
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
@@ -114,7 +115,9 @@ export default function AcademicPage() {
         <Table>
           <TableHeader><TableRow>{['Curso', 'Área curricular', 'Docente titular', 'Estado', 'Acciones'].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
           <TableBody>{courses.map((c) => <TableRow key={c.id}>
-            <TableCell className="font-medium">{c.nombre}</TableCell>
+            <TableCell className="font-medium">{c.nombre}<span className="block text-xs font-normal text-muted-foreground">
+              {c.bloques.length ? `${c.bloques.length} ${c.bloques.length === 1 ? 'bloque' : 'bloques'} de horario` : 'Horario pendiente'}
+            </span></TableCell>
             <TableCell>{c.area}<span className="block text-xs text-muted-foreground">{c.codigo_siagie}</span></TableCell>
             <TableCell>{c.profesor ?? 'Sin asignar'}{c.profesor && !c.profesor_disponible && <Badge variant="secondary" className="ml-2">No disponible</Badge>}</TableCell>
             <TableCell><Badge variant={c.activo ? 'default' : 'secondary'}>{c.activo ? 'Activo' : 'Inactivo'}</Badge></TableCell>
@@ -219,6 +222,8 @@ function AcademicDialog({ edit, catalog, section, year, available, close, saved 
   const course = edit.type === 'curso' ? edit.row : undefined;
   const [courseName, setCourseName] = useState(course?.nombre ?? '');
   const [selectedAreaId, setSelectedAreaId] = useState(course?.id_area);
+  const [blocks, setBlocks] = useState(() => (course?.bloques ?? []).map((block, key) => ({ ...block, key })));
+  const nextBlockKey = useRef(blocks.length);
   const selectedArea = catalog.areas.find((a) => a.id === selectedAreaId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -230,6 +235,7 @@ function AcademicDialog({ edit, catalog, section, year, available, close, saved 
       ...fields, action: course ? 'editar_curso' : 'curso', id: course?.id,
       id_area: Number(fields.id_area), anio: year, id_grado_seccion: section?.id,
       id_profesor: fields.id_profesor ? Number(fields.id_profesor) : null, activo: fields.activo === 'on',
+      bloques: blocks.map(({ dia, hora_inicio, hora_fin }) => ({ dia, hora_inicio, hora_fin })),
     };
     setBusy(true);
     setError('');
@@ -276,6 +282,39 @@ function AcademicDialog({ edit, catalog, section, year, available, close, saved 
             </select></Field>
             <Field name="course-description" label="Descripción (opcional)"><Textarea id="course-description" name="descripcion" maxLength={2000} defaultValue={course?.descripcion ?? ''} /></Field>
             {course && <Label className="flex items-center gap-2"><input name="activo" type="checkbox" defaultChecked={!!course.activo} /> Curso activo</Label>}
+            <fieldset className="space-y-3 border-t pt-2">
+              <legend className="pr-2 text-sm font-medium">Horario semanal</legend>
+              {blocks.map((block, index) => {
+                const prefix = `schedule-block-${block.key}`;
+                const update = (changes: Partial<typeof block>) => setBlocks((current) =>
+                  current.map((item) => item.key === block.key ? { ...item, ...changes } : item));
+                return <div key={block.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-b pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <div className="col-span-3 sm:col-span-1"><Field name={`${prefix}-day`} label="Día">
+                    <select id={`${prefix}-day`} className={selectClass} value={block.dia}
+                      onChange={(event) => update({ dia: Number(event.target.value) })}>
+                      {weekdays.map((day, i) => <option key={day} value={i + 1}>{day}</option>)}
+                    </select>
+                  </Field></div>
+                  <Field name={`${prefix}-start`} label="Inicio">
+                    <Input id={`${prefix}-start`} type="time" step={60} required value={block.hora_inicio}
+                      onChange={(event) => update({ hora_inicio: event.target.value })} />
+                  </Field>
+                  <Field name={`${prefix}-end`} label="Fin">
+                    <Input id={`${prefix}-end`} type="time" step={60} required value={block.hora_fin}
+                      onChange={(event) => update({ hora_fin: event.target.value })} />
+                  </Field>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Quitar bloque ${index + 1}`} title="Quitar bloque"
+                    onClick={() => setBlocks((current) => current.filter((item) => item.key !== block.key))}>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>;
+              })}
+              {!blocks.length && <p className="text-sm text-muted-foreground">Sin bloques registrados.</p>}
+              <Button type="button" variant="outline" size="sm" disabled={blocks.length >= scheduleBlockLimit} onClick={() => {
+                const key = nextBlockKey.current++;
+                setBlocks((current) => [...current, { key, dia: 1, hora_inicio: '', hora_fin: '' }]);
+              }}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Agregar bloque</Button>
+            </fieldset>
           </>}
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

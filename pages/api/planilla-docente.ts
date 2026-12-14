@@ -3,7 +3,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { ZodError } from 'zod';
 import { getConnection } from '@/lib/db';
 import { requireAdmin } from '@/lib/session';
-import { payrollAction, payrollMonth, payrollYear } from '@/lib/teacher-payroll';
+import { payrollAction, payrollMonth, payrollYear, type PayrollHours, type PayrollPayment } from '@/lib/teacher-payroll';
 
 class PayrollError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -49,10 +49,32 @@ async function list(conn: PoolConnection, req: NextApiRequest, res: NextApiRespo
         p.id AS id_pago,p.monto_base,p.monto_neto,p.descuentos,p.bonificaciones,${iso('p.fecha_pago')} AS fecha_pago,
         p.metodo_pago,p.numero_operacion
       FROM contratos_docentes c JOIN profesores t ON t.id=c.id_profesor
-      LEFT JOIN horas_docentes h ON h.id_contrato=c.id AND h.anio=c.anio AND h.mes=?
-      LEFT JOIN pagos_docentes p ON p.id_contrato=c.id AND p.anio=c.anio AND p.mes=?
+      LEFT JOIN horas_docentes h ON h.id_contrato=c.id AND h.anio=c.anio AND h.mes=? AND h.fecha_desde IS NULL
+      LEFT JOIN pagos_docentes p ON p.id_contrato=c.id AND p.anio=c.anio AND p.mes=? AND p.id_horas IS NULL
       WHERE c.anio=? ORDER BY nombre,c.id
     `, [end, start, start, today, month, month, year]);
+    const [hours] = await conn.execute<(RowDataPacket & PayrollHours)[]>(`
+      SELECT h.id,h.id_contrato,${iso('h.fecha_desde')} AS desde,${iso('h.fecha_hasta')} AS hasta,
+        h.horas_trabajadas AS horas,h.estado,h.observacion,
+        COALESCE(p.id,legacy.id) AS id_pago,ROUND(c.tarifa_hora*h.horas_trabajadas,2) AS base
+      FROM horas_docentes h JOIN contratos_docentes c ON c.id=h.id_contrato
+      LEFT JOIN pagos_docentes p ON p.id_horas=h.id
+      LEFT JOIN pagos_docentes legacy ON h.fecha_desde IS NULL AND legacy.id_horas IS NULL
+        AND legacy.id_contrato=h.id_contrato AND legacy.mes=h.mes AND legacy.anio=h.anio
+      WHERE h.anio=? AND h.mes=? ORDER BY h.fecha_desde,h.id
+    `, [year, month]);
+    const [payments] = await conn.execute<(RowDataPacket & PayrollPayment)[]>(`
+      SELECT id,id_contrato,id_horas,${iso('fecha_pago')} AS fecha,metodo_pago AS metodo,numero_operacion AS referencia,
+        monto_base AS base,monto_neto AS neto,descuentos,bonificaciones
+      FROM pagos_docentes WHERE anio=? AND mes=? ORDER BY fecha_pago,id
+    `, [year, month]);
+    const lookup = new Map(contracts.map(row => {
+      row.tramos = [];
+      row.pagos = [];
+      return [row.id, row];
+    }));
+    for (const batch of hours) lookup.get(batch.id_contrato)?.tramos.push(batch);
+    for (const payment of payments) lookup.get(payment.id_contrato)?.pagos.push(payment);
   }
   res.json({ years, teachers, contracts, today });
 }
@@ -102,26 +124,55 @@ async function monthly(conn: PoolConnection, v: Exclude<Action, { action: 'contr
     throw conflict('El contrato no está habilitado para ese mes.');
   }
   const key = [v.id, v.mes, c.anio];
-  const [paid] = await conn.execute<RowDataPacket[]>('SELECT id FROM pagos_docentes WHERE id_contrato=? AND mes=? AND anio=?', key);
+  const [paid] = await conn.execute<RowDataPacket[]>(
+    'SELECT id FROM pagos_docentes WHERE id_contrato=? AND mes=? AND anio=? AND id_horas IS NULL', key);
   if (paid.length) throw conflict('Ya se registró el pago de ese contrato y mes.');
-  const [rows] = await conn.execute<RowDataPacket[]>(
-    'SELECT id,estado,horas_trabajadas,observacion FROM horas_docentes WHERE id_contrato=? AND mes=? AND anio=?', key);
-  const hours = rows[0];
   if (v.action !== 'pagar' && c.tipo_contrato !== 'por_horas') throw conflict('El contrato de sueldo fijo no registra horas en planilla.');
+  if (v.id_horas && c.tipo_contrato !== 'por_horas') throw invalid('El sueldo fijo no se vincula a tramos de horas.');
+  const [batches] = await conn.execute<(RowDataPacket & Omit<PayrollHours, 'id_contrato' | 'id_pago' | 'base'>)[]>(`
+    SELECT id,estado,horas_trabajadas AS horas,observacion,${iso('fecha_desde')} AS desde,${iso('fecha_hasta')} AS hasta
+    FROM horas_docentes WHERE id_contrato=? AND mes=? AND anio=?
+  `, key);
+  const legacy = batches.find(batch => batch.desde === null);
+  const hours = v.id_horas ? batches.find(batch => batch.id === v.id_horas) : v.action === 'horas' && v.desde ? undefined : legacy;
+  if (v.id_horas && !hours) throw new PayrollError(404, 'El tramo no pertenece a este contrato y mes.');
+  if (hours?.desde) {
+    const [linked] = await conn.execute<RowDataPacket[]>('SELECT id FROM pagos_docentes WHERE id_horas=?', [hours.id]);
+    if (linked.length) throw conflict('Las horas de ese tramo ya se pagaron.');
+  }
   if (v.action === 'horas') {
     if (hours && !['borrador', 'rechazado'].includes(hours.estado)) throw conflict('Las horas enviadas o aprobadas ya no se pueden editar.');
-    if (c.horas_max_mes !== null && Number(v.horas) > Number(c.horas_max_mes)) throw invalid('Las horas superan el máximo del contrato.');
+    const earliest = c.inicio > start ? c.inicio : start;
+    const latest = [end, c.fin ?? end, today].sort()[0];
+    const { desde, hasta } = v;
+    const oldMonthly = !!hours && hours.desde === null;
+    if (oldMonthly ? (desde || hasta) : (!desde || !hasta || desde > hasta || desde < earliest || hasta > latest)) {
+      throw invalid(oldMonthly ? 'Este registro histórico se conserva como mensual.' :
+        'Indique un rango trabajado válido dentro del mes, la vigencia del contrato y hasta hoy.');
+    }
+    if (!oldMonthly && legacy) throw conflict('Este mes ya tiene horas mensuales. Termine la liquidación con ese registro.');
+    const others = batches.filter(batch => batch.id !== hours?.id);
+    if (desde && hasta && others.some(batch => batch.desde && batch.hasta && batch.desde <= hasta && batch.hasta >= desde)) {
+      throw conflict('El rango se cruza con un tramo de horas ya registrado.');
+    }
+    const totalTenths = others.filter(batch => batch.estado !== 'rechazado')
+      .reduce((sum, batch) => sum + Math.round(Number(batch.horas) * 10), Math.round(Number(v.horas) * 10));
+    if (c.horas_max_mes !== null && totalTenths > Math.round(Number(c.horas_max_mes) * 10)) {
+      throw invalid('La suma de los tramos supera el máximo mensual del contrato.');
+    }
     if (v.enviar && Number(v.horas) <= 0) throw invalid('Registre horas positivas para enviarlas.');
     const status = v.enviar ? 'enviado' : 'borrador';
     if (hours) {
       await conn.execute(`
-        UPDATE horas_docentes SET horas_trabajadas=?,estado=?,observacion=?,id_aprobador=NULL,fecha_aprobacion=NULL WHERE id=?
-      `, [v.horas, status, v.observacion || null, hours.id]);
+        UPDATE horas_docentes SET horas_trabajadas=?,estado=?,observacion=?,fecha_desde=?,fecha_hasta=?,
+          id_aprobador=NULL,fecha_aprobacion=NULL WHERE id=?
+      `, [v.horas, status, v.observacion || null, desde ?? null, hasta ?? null, hours.id]);
       return { id: hours.id as number, created: false };
     }
     const [insert] = await conn.execute<ResultSetHeader>(`
-      INSERT INTO horas_docentes (id_contrato,mes,anio,horas_trabajadas,estado,observacion) VALUES (?,?,?,?,?,?)
-    `, [...key, v.horas, status, v.observacion || null]);
+      INSERT INTO horas_docentes (id_contrato,mes,anio,horas_trabajadas,estado,observacion,fecha_desde,fecha_hasta)
+      VALUES (?,?,?,?,?,?,?,?)
+    `, [...key, v.horas, status, v.observacion || null, desde, hasta]);
     return { id: insert.insertId, created: true };
   }
   if (v.action === 'revisar') {
@@ -131,21 +182,24 @@ async function monthly(conn: PoolConnection, v: Exclude<Action, { action: 'contr
       [v.aprobar ? 'aprobado' : 'rechazado', admin, +v.aprobar, v.observacion || hours.observacion, hours.id]);
     return { id: hours.id as number, created: false };
   }
-  if (v.fecha_pago > today || v.fecha_pago < (c.inicio > start ? c.inicio : start)) throw invalid('La fecha de pago no corresponde al período o está en el futuro.');
-  if (c.tipo_contrato === 'por_horas' && hours?.estado !== 'aprobado') throw conflict('Apruebe las horas de ese mes antes de registrar el pago.');
+  if (v.fecha_pago > today || v.fecha_pago < (hours?.hasta ?? (c.inicio > start ? c.inicio : start))) {
+    throw invalid('La fecha del pago no puede ser anterior al período liquidado ni estar en el futuro.');
+  }
+  if (c.tipo_contrato === 'por_horas' && hours?.estado !== 'aprobado') throw conflict('Seleccione un tramo con horas aprobadas antes de registrar el pago.');
   if (c.tipo_contrato === 'sueldo_fijo' && (c.inicio > start || (c.fin && c.fin < end)) && !v.confirmar_mes_parcial) {
     throw invalid('Confirme el pago de un mes parcial. La base no se prorratea automáticamente.');
   }
   const [amounts] = await conn.execute<RowDataPacket[]>(`
     SELECT CAST(${c.tipo_contrato === 'sueldo_fijo' ? '?' : 'ROUND(CAST(? AS DECIMAL(8,2))*CAST(? AS DECIMAL(5,1)),2)'} AS DECIMAL(12,2)) AS base
-  `, c.tipo_contrato === 'sueldo_fijo' ? [c.sueldo_mensual] : [c.tarifa_hora, hours.horas_trabajadas]);
+  `, c.tipo_contrato === 'sueldo_fijo' ? [c.sueldo_mensual] : [c.tarifa_hora, hours?.horas]);
   const base = Math.round(Number(amounts[0].base) * 100);
   const net = base - Math.round(Number(v.descuentos) * 100) + Math.round(Number(v.bonificaciones) * 100);
   if (base > 99999999 || net <= 0 || net > 99999999) throw invalid('El pago neto debe ser positivo y no superar S/ 999 999,99.');
   const [result] = await conn.execute<ResultSetHeader>(`
-    INSERT INTO pagos_docentes (id_profesor,id_contrato,mes,anio,monto_base,descuentos,bonificaciones,
-      fecha_pago,metodo_pago,numero_operacion,id_usuario_reg) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-  `, [c.id_profesor, ...key, amounts[0].base, v.descuentos, v.bonificaciones, v.fecha_pago, v.metodo_pago, v.numero_operacion || null, admin]);
+    INSERT INTO pagos_docentes (id_profesor,id_contrato,mes,anio,id_horas,monto_base,descuentos,bonificaciones,
+      fecha_pago,metodo_pago,numero_operacion,id_usuario_reg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+  `, [c.id_profesor, ...key, hours?.desde ? hours.id : null, amounts[0].base, v.descuentos, v.bonificaciones,
+    v.fecha_pago, v.metodo_pago, v.numero_operacion || null, admin]);
   return { id: result.insertId, created: true };
 }
 
@@ -173,7 +227,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (error instanceof PayrollError) res.status(error.status).json({ error: error.message });
     else if (error instanceof ZodError) res.status(400).json({ error: error.issues[0]?.message ?? 'Datos inválidos.' });
     else if (error && typeof error === 'object' && 'code' in error && error.code === 'ER_DUP_ENTRY') {
-      res.status(409).json({ error: 'Ya existe un registro para ese docente o período.' });
+      res.status(409).json({ error: 'Ya existe un registro para ese docente, tramo o período.' });
+    } else if (error && typeof error === 'object' && 'code' in error && error.code === 'ER_BAD_FIELD_ERROR') {
+      res.status(503).json({ error: 'Aplica la migración 005 de planilla antes de usar esta sección.' });
     } else {
       console.error('Error registrando planilla:', error instanceof Error ? error.name : 'operación fallida');
       res.status(500).json({ error: 'No se pudo completar la operación de planilla.' });

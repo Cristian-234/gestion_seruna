@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { initialConfig } from '@/lib/config';
 import type { PoolConnection, ProcedureCallPacket, RowDataPacket } from 'mysql2/promise';
 import { jsPDF } from 'jspdf';
 import { ZodError, z } from 'zod';
@@ -32,7 +33,7 @@ async function read(conn: PoolConnection, req: NextApiRequest, res: NextApiRespo
     if (!p) throw new TreasuryError(404, 'Recibo no encontrado.');
     const pdf = new jsPDF({ unit: 'mm', format: 'a5' });
     pdf.setFontSize(14);
-    pdf.text(pdf.splitTextToSize(p.razon_social ?? 'Colegio Excelencia Seruna', 120), 14, 18);
+    pdf.text(pdf.splitTextToSize(p.razon_social ?? initialConfig.name, 120), 14, 18);
     pdf.setFontSize(10);
     if (p.ruc) pdf.text('RUC: ' + p.ruc, 14, 34);
     pdf.setFontSize(16);
@@ -86,12 +87,19 @@ async function read(conn: PoolConnection, req: NextApiRequest, res: NextApiRespo
     res.json({ alumno: students[0], cuotas, pagos });
     return;
   }
-  if (req.query.anio === undefined) {
-    const [years] = await conn.query<RowDataPacket[]>('SELECT anio,activo FROM anio_escolar_config ORDER BY activo DESC,anio DESC');
+  const includeYears = req.query.vista === 'lista';
+  const [years] = includeYears || req.query.anio === undefined
+    ? await conn.query<(RowDataPacket & { anio: number; activo: number })[]>('SELECT anio,activo FROM anio_escolar_config ORDER BY activo DESC,anio DESC')
+    : [[]];
+  if (!includeYears && req.query.anio === undefined) {
     res.json({ years });
     return;
   }
-  const year = z.coerce.number().int().min(1901).max(2155).parse(req.query.anio);
+  const year = req.query.anio === undefined ? years[0]?.anio : z.coerce.number().int().min(1901).max(2155).parse(req.query.anio);
+  if (year === undefined) {
+    res.json({ years, year: null, rows: [] });
+    return;
+  }
   const search = z.string().trim().max(100).parse(req.query.q ?? '');
   const needle = '%' + search.replace(/[!%_]/g, '!$&') + '%';
   const [rows] = await conn.execute<RowDataPacket[]>(`
@@ -100,7 +108,7 @@ async function read(conn: PoolConnection, req: NextApiRequest, res: NextApiRespo
       AND (e.dni LIKE ? ESCAPE '!' OR CONCAT_WS(' ',e.nombre,e.apellido_paterno,e.apellido_materno) LIKE ? ESCAPE '!')
     ORDER BY e.apellido_paterno,e.apellido_materno,e.nombre,m.id LIMIT 50
   `, [year, needle, needle]);
-  res.json({ rows });
+  res.json(includeYears ? { years, year, rows } : { rows });
 }
 
 type PaymentResult = RowDataPacket & { id_pago: number; recibo_generado: string };

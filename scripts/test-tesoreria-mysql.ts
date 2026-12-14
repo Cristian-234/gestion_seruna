@@ -70,6 +70,14 @@ async function main() {
       const found = await call('GET', { anio: '2026', q: 'TEST-FIN' });
       assert.equal(found.code, 200);
       assert.equal((found.data as { rows: { id: number }[] }).rows[0].id, id);
+      for (const params of [{ vista: 'lista', q: 'TEST-FIN' }, { vista: 'lista', anio: '2026', q: 'TEST-FIN' }]) {
+        const directory = await call('GET', params);
+        assert.equal(directory.code, 200);
+        const data = directory.data as { year: number; years: { anio: number }[]; rows: { id: number }[] };
+        assert.equal(data.year, 2026);
+        assert(data.years.some(year => year.anio === 2026));
+        assert.equal(data.rows[0].id, id);
+      }
 
       type Statement = import('../src/lib/treasury').TreasuryStatement;
       async function statement() {

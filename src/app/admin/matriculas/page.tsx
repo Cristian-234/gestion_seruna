@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ClipboardList, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, Plus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PageTitle } from '@/components/common/PageTitle';
@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { departureSchema, enrollmentSchema, entryLabels, enrollmentStates, type DepartureInput, type EnrollmentData, type EnrollmentInput } from '@/lib/enrollment';
 
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
+const pageSize = 20;
 type RecordRow = EnrollmentData['enrollments'][number];
 
 async function request(url: string, init?: RequestInit) {
@@ -37,18 +38,19 @@ export default function EnrollmentPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
+  const [requestedPage, setRequestedPage] = useState(1);
   const [form, setForm] = useState<'new' | 'exit' | null>(null);
   const [selected, setSelected] = useState<RecordRow | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const abort = new AbortController();
     setLoading(true);
     setError('');
-    request('/api/matriculas' + (year ? '?anio=' + year : ''))
-      .then((result) => { if (!cancelled) setData(result); })
-      .catch((err: Error) => { if (!cancelled) setError(err.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    request('/api/matriculas' + (year ? '?anio=' + year : ''), { signal: abort.signal })
+      .then((result) => { if (!abort.signal.aborted) setData(result); })
+      .catch((err: Error) => { if (!abort.signal.aborted) setError(err.message); })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
   }, [year, revision]);
 
   function completed(message: string) {
@@ -61,6 +63,9 @@ export default function EnrollmentPage() {
   const config = data?.years.find((item) => item.anio === data.anio);
   const rows = data?.enrollments.filter((row) =>
     (row.nombre + ' ' + row.dni).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [];
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const start = (page - 1) * pageSize;
 
   return <div className="space-y-5">
     <PageTitle title="Matrículas" icon={ClipboardList}>
@@ -70,13 +75,15 @@ export default function EnrollmentPage() {
     <div className="grid items-end gap-3 sm:grid-cols-[12rem_minmax(0,22rem)]">
       <div className="space-y-1"><Label htmlFor="enrollment-year">Año escolar</Label>
         <select id="enrollment-year" className={selectClass} value={year || data?.anio || ''} disabled={loading || !data?.years.length}
-          onChange={(event) => { setYear(event.target.value); setNotice(''); }}>
+          onChange={(event) => { setYear(event.target.value); setNotice(''); setRequestedPage(1); }}>
           {!data?.years.length && <option value="">Sin años configurados</option>}
           {data?.years.map((item) => <option key={item.anio} value={item.anio}>{item.anio}{item.activo ? ' (activo)' : ''}</option>)}
         </select>
       </div>
       <div className="space-y-1"><Label htmlFor="enrollment-search">Buscar estudiante</Label>
-        <Input id="enrollment-search" placeholder="Nombre o DNI" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <Input id="enrollment-search" placeholder="Nombre o DNI" value={search} onChange={(event) => {
+          setSearch(event.target.value); setRequestedPage(1);
+        }} />
       </div>
     </div>
     {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -89,7 +96,7 @@ export default function EnrollmentPage() {
       <Table>
         <TableHeader><TableRow>{['Estudiante', 'Sección', 'Ingreso', 'Estado', 'Acciones'].map((label) => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
-          {rows.map((row) => <TableRow key={row.id}>
+          {rows.slice(start, start + pageSize).map((row) => <TableRow key={row.id}>
             <TableCell className="font-medium">{row.nombre}<span className="block text-xs text-muted-foreground">{row.dni}</span></TableCell>
             <TableCell className="capitalize">{row.grado}° {row.seccion} · {row.nivel}</TableCell>
             <TableCell>{entryLabels[row.tipo_ingreso]}<span className="block text-xs text-muted-foreground">{row.fecha_matricula}</span></TableCell>
@@ -102,6 +109,15 @@ export default function EnrollmentPage() {
           {!rows.length && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">No se encontraron matrículas.</TableCell></TableRow>}
         </TableBody>
       </Table>
+      {rows.length > pageSize && <div className="flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="text-sm text-muted-foreground">{start + 1} a {Math.min(start + pageSize, rows.length)} de {rows.length} matrículas</p>
+        <div className="flex items-center gap-2">
+          <Button size="icon" variant="outline" aria-label="Página anterior" title="Página anterior" disabled={page === 1}
+            onClick={() => setRequestedPage(page - 1)}><ChevronLeft /></Button>
+          <Button size="icon" variant="outline" aria-label="Página siguiente" title="Página siguiente" disabled={page === pageCount}
+            onClick={() => setRequestedPage(page + 1)}><ChevronRight /></Button>
+        </div>
+      </div>}
     </>}
     <Dialog open={!!form || !!selected} onOpenChange={(open) => { if (!open) { setForm(null); setSelected(null); } }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">

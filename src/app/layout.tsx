@@ -17,10 +17,10 @@ const schoolName = initialConfig.name;
 
 export const metadata: Metadata = {
   title: {
-    default: `${schoolName} | Colegio y Academia`,
+    default: `${schoolName} | Primaria y secundaria`,
     template: `%s | ${schoolName}`,
   },
-  description: `${schoolName} – Sistema Integrado de Gestión Administrativa y Académica (Juliaca - Puno)`,
+  description: `${schoolName} | Sistema de gestión escolar de Juliaca`,
 };
 
 export default function RootLayout({

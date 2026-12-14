@@ -84,6 +84,16 @@ async function readModule(conn: PoolConnection, module: GuardianModule, mat: num
   return { cuotas, pagos };
 }
 
+async function canReadModule(conn: PoolConnection, guardian: number, mat: number, module: GuardianModule) {
+  // The same current-link check protects initial data and later tab requests.
+  const [[row]] = await conn.execute<RowDataPacket[]>(`
+    SELECT ae.${permissions[module]} AS permitido
+    ${linked} JOIN matriculas m ON m.id_estudiante=e.id ${sectionJoin}
+    WHERE ${validLink} AND m.id=? LOCK IN SHARE MODE
+  `, [guardian, mat]);
+  return row?.permitido === 1;
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') {
@@ -101,7 +111,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return;
     }
     if (req.query.matricula === undefined && req.query.modulo === undefined) {
-      res.json({ estudiantes: await directory(conn, user.profile_id) });
+      if (req.query.vista !== 'inicio') {
+        res.json({ estudiantes: await directory(conn, user.profile_id) });
+        return;
+      }
+      await conn.beginTransaction();
+      const estudiantes = await directory(conn, user.profile_id);
+      const first = estudiantes[0];
+      const mat = first?.matriculas[0]?.id;
+      const initialModule = (Object.keys(permissions) as GuardianModule[]).find(item => first?.permisos[item]);
+      const inicio = mat && initialModule && await canReadModule(conn, user.profile_id, mat, initialModule)
+        ? { matricula: mat, modulo: initialModule, datos: await readModule(conn, initialModule, mat, null) }
+        : null;
+      await conn.commit();
+      res.json({ estudiantes, inicio });
       return;
     }
     const mat = idParam.parse(req.query.matricula);
@@ -109,12 +132,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const month = req.query.mes === undefined ? null : monthParam.parse(req.query.mes);
     await conn.beginTransaction();
     // Check the current link and keep it stable until the read for this module ends.
-    const [rows] = await conn.execute<RowDataPacket[]>(`
-      SELECT ae.${permissions[selectedModule]} AS permitido
-      ${linked} JOIN matriculas m ON m.id_estudiante=e.id ${sectionJoin}
-      WHERE ${validLink} AND m.id=? LOCK IN SHARE MODE
-    `, [user.profile_id, mat]);
-    if (!rows[0] || rows[0].permitido !== 1) {
+    if (!await canReadModule(conn, user.profile_id, mat, selectedModule)) {
       await conn.rollback();
       res.status(403).json({ error: 'No tiene permiso para consultar este módulo de la matrícula solicitada.' });
       return;

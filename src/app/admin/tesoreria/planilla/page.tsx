@@ -11,14 +11,24 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { contractLabels, hourLabels, paymentMethods, type PayrollContract, type PayrollData } from '@/lib/teacher-payroll';
+import { contractLabels, hourLabels, paymentMethods, type PayrollContract, type PayrollData, type PayrollHours } from '@/lib/teacher-payroll';
 import { money } from '@/lib/treasury';
 
 const endpoint = '/api/planilla-docente';
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 const months = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('es-PE', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, i, 1))));
-type Operation = { action: 'contrato'; row?: PayrollContract } | { action: 'horas' | 'revisar' | 'pagar' | 'detalle'; row: PayrollContract };
+type Operation = { action: 'contrato'; row?: PayrollContract } |
+  { action: 'horas' | 'revisar' | 'pagar' | 'detalle'; row: PayrollContract; batch?: PayrollHours };
+
+const displayDate = (date: string) => date.split('-').reverse().join('/');
+function workPeriod(batch: PayrollHours | undefined) {
+  if (!batch?.desde || !batch.hasta) return 'Mensual';
+  return displayDate(batch.desde) + (batch.hasta === batch.desde ? '' : ' al ' + displayDate(batch.hasta));
+}
+const totalHours = (batches: PayrollHours[]) => batches.reduce((sum, batch) => sum + Math.round(Number(batch.horas) * 10), 0) / 10;
+const totalAmount = <T,>(records: T[], field: (record: T) => string) =>
+  records.reduce((sum, record) => sum + Math.round(Number(field(record)) * 100), 0) / 100;
 
 async function request<T>(url: string, body?: object): Promise<T> {
   const response = await fetch(url, { cache: 'no-store',
@@ -58,8 +68,8 @@ export default function TeacherPayrollPage() {
   }, [year, month, revision]);
 
   const rows = data?.contracts.filter((row) => (row.nombre + ' ' + row.dni).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [];
-  const paid = rows.filter((row) => row.id_pago);
-  const total = paid.reduce((sum, row) => sum + Math.round(Number(row.monto_neto) * 100), 0);
+  const payments = rows.flatMap(row => row.pagos);
+  const total = totalAmount(payments, payment => payment.neto);
   return <div className="space-y-5">
     <PageTitle title="Planilla docente" icon={ClipboardList}>
       <Button asChild variant="outline"><Link href="/admin/tesoreria">Volver a Tesorería</Link></Button>
@@ -89,31 +99,40 @@ export default function TeacherPayrollPage() {
     {!loading && !error && data && <>
       {!data.teachers.length && <p className="text-sm">No hay docentes activos. <Link className="underline" href="/admin/users">Ir a Usuarios</Link></p>}
       <div className="flex flex-wrap gap-4 border-b pb-3 text-sm">
-        <span>Contratos: <strong>{rows.length}</strong></span><span>Pagos: <strong>{paid.length}</strong></span>
-        <span>Total pagado: <strong>{money(total / 100)}</strong></span>
+        <span>Contratos: <strong>{rows.length}</strong></span><span>Pagos: <strong>{payments.length}</strong></span>
+        <span>Abonado por este período: <strong>{money(total)}</strong></span>
       </div>
       <Table>
-        <TableHeader><TableRow>{['Docente', 'Contrato', 'Horas del mes', 'Base', 'Pago', 'Acciones'].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{['Docente', 'Contrato', 'Horas del mes', 'Base pendiente', 'Pagos', 'Acciones'].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{rows.map((row) => {
           const canAct = !!row.mes_habilitado && !row.id_pago;
+          const hourly = row.tipo_contrato === 'por_horas';
+          const batches = row.tramos.filter(batch => batch.estado === 'aprobado');
+          const paidBatches = batches.filter(batch => batch.id_pago);
+          const outstanding = batches.filter(batch => !batch.id_pago);
+          const legacy = row.tramos.some(batch => !batch.desde);
+          const net = totalAmount(row.pagos, payment => payment.neto);
           return <TableRow key={row.id}>
             <TableCell className="font-medium">{row.nombre}<span className="block text-xs text-muted-foreground">{row.dni}</span></TableCell>
             <TableCell>{contractLabels[row.tipo_contrato]}
               <span className="block text-xs text-muted-foreground">{row.activo ? (row.mes_habilitado ? 'Vigente para el mes' : 'Fuera del período') : 'Inactivo'}</span>
             </TableCell>
-            <TableCell>{row.tipo_contrato === 'sueldo_fijo' ? 'No aplica' : row.estado_horas
-              ? <><Badge variant="outline">{hourLabels[row.estado_horas]}</Badge> <span>{row.horas_trabajadas} h</span></> : 'Sin registrar'}</TableCell>
-            <TableCell>{row.base !== null ? money(row.base) : 'Pendiente'}</TableCell>
-            <TableCell>{row.id_pago ? <Badge variant="default">{money(row.monto_neto ?? 0)}</Badge> : 'Sin pago'}</TableCell>
+            <TableCell>{!hourly ? 'No aplica' : !row.tramos.length ? 'Sin registrar' : <>
+              <span>{totalHours(batches)} h aprobadas</span>
+              <span className="block text-xs text-muted-foreground">{totalHours(paidBatches)} h pagadas · {totalHours(outstanding)} h por pagar</span>
+              {row.tramos.some(batch => batch.estado === 'enviado') && <span className="block text-xs text-muted-foreground">Horas por revisar</span>}
+            </>}</TableCell>
+            <TableCell>{hourly ? money(totalAmount(outstanding, batch => batch.base)) : row.id_pago ? money(0) : money(row.base ?? 0)}</TableCell>
+            <TableCell>{row.pagos.length ? <><Badge variant="default">{money(net)}</Badge>
+              <span className="block text-xs text-muted-foreground">{row.pagos.length} {row.pagos.length === 1 ? 'pago' : 'pagos'}</span></> : 'Sin pago'}</TableCell>
             <TableCell><div className="flex flex-wrap gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setOperation(row.con_movimientos ? { action: 'detalle', row } : { action: 'contrato', row })}>
-                {row.con_movimientos ? 'Ver detalle' : 'Editar contrato'}
-              </Button>
-              {canAct && row.tipo_contrato === 'por_horas' && (!row.estado_horas || ['borrador', 'rechazado'].includes(row.estado_horas)) &&
+              {hourly && row.con_movimientos ? <Button variant="outline" size="sm" onClick={() => setOperation({ action: 'detalle', row })}>Horas y pagos</Button> :
+                <Button variant="ghost" size="sm" onClick={() => setOperation(row.con_movimientos ? { action: 'detalle', row } : { action: 'contrato', row })}>
+                  {row.con_movimientos ? 'Ver detalle' : 'Editar contrato'}
+                </Button>}
+              {canAct && hourly && !legacy &&
                 <Button variant="outline" size="sm" onClick={() => setOperation({ action: 'horas', row })}>Registrar horas</Button>}
-              {canAct && row.estado_horas === 'enviado' &&
-                <Button variant="outline" size="sm" onClick={() => setOperation({ action: 'revisar', row })}>Revisar horas</Button>}
-              {canAct && (row.tipo_contrato === 'sueldo_fijo' || row.estado_horas === 'aprobado') &&
+              {canAct && !hourly &&
                 <Button size="sm" onClick={() => setOperation({ action: 'pagar', row })}>Registrar pago</Button>}
             </div></TableCell>
           </TableRow>;
@@ -121,15 +140,19 @@ export default function TeacherPayrollPage() {
         {!rows.length && <TableRow><TableCell colSpan={6}>No se encontraron contratos para ese año.</TableCell></TableRow>}</TableBody>
       </Table>
     </>}
-    {operation && data && activeYear && <PayrollDialog operation={operation} data={data} year={activeYear} month={activeMonth}
-      close={() => setOperation(undefined)} saved={(text) => { setOperation(undefined); setNotice(text); setRevision((v) => v + 1); }} />}
+    {operation && data && activeYear && <PayrollDialog
+      key={`${operation.action}:${operation.row?.id ?? 'nuevo'}:${'batch' in operation ? operation.batch?.id ?? '' : ''}`}
+      operation={operation} data={data} year={activeYear} month={activeMonth}
+      open={setOperation} close={() => setOperation(undefined)} saved={(text) => { setOperation(undefined); setNotice(text); setRevision((v) => v + 1); }} />}
   </div>;
 }
 
-function PayrollDialog({ operation, data, year, month, close, saved }: {
-  operation: Operation; data: PayrollData; year: number; month: number; close: () => void; saved: (text: string) => void;
+function PayrollDialog({ operation, data, year, month, open, close, saved }: {
+  operation: Operation; data: PayrollData; year: number; month: number; open: (operation: Operation) => void;
+  close: () => void; saved: (text: string) => void;
 }) {
   const row = operation.row;
+  const batch = 'batch' in operation ? operation.batch : undefined;
   const [kind, setKind] = useState<PayrollContract['tipo_contrato']>(row?.tipo_contrato ?? 'sueldo_fijo');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -150,9 +173,10 @@ function PayrollDialog({ operation, data, year, month, close, saved }: {
       activo: fields.activo === 'on', fecha_fin: fields.fecha_fin || undefined, horas_max_mes: fields.horas_max_mes || undefined,
     };
     else if (action === 'detalle') return;
-    else if (action === 'horas') body = { ...fields, action, id: row!.id, mes: month, enviar: fields.enviar === 'on' };
-    else if (action === 'revisar') body = { ...fields, action, id: row!.id, mes: month, aprobar: fields.decision === 'aprobar' };
-    else body = { ...fields, action, id: row!.id, mes: month, confirmar_mes_parcial: fields.confirmar_mes_parcial === 'on' };
+    else if (action === 'horas') body = { ...fields, action, id: row!.id, mes: month, id_horas: batch?.id,
+      desde: fields.desde || undefined, hasta: fields.hasta || fields.desde || undefined, enviar: fields.enviar === 'on' };
+    else if (action === 'revisar') body = { ...fields, action, id: row!.id, mes: month, id_horas: batch?.id, aprobar: fields.decision === 'aprobar' };
+    else body = { ...fields, action, id: row!.id, mes: month, id_horas: batch?.id, confirmar_mes_parcial: fields.confirmar_mes_parcial === 'on' };
     setBusy(true);
     setError('');
     try {
@@ -164,25 +188,25 @@ function PayrollDialog({ operation, data, year, month, close, saved }: {
   const title = { contrato: row ? 'Editar contrato' : 'Nuevo contrato', horas: 'Registrar horas', revisar: 'Revisar horas',
     pagar: 'Registrar pago', detalle: 'Detalle de planilla' }[operation.action];
   const earliest = row && row.fecha_inicio > periodStart ? row.fecha_inicio : periodStart;
+  const lastWorkedDay = [periodEnd, row?.fecha_fin ?? periodEnd, data.today].sort()[0];
+  const base = batch?.base ?? row?.base ?? '0';
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+    <DialogContent className={`max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg ${operation.action === 'detalle' ? 'sm:max-w-3xl' : 'sm:max-w-xl'}`}>
       <DialogHeader><DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{row ? row.nombre + ' · ' + months[month - 1] + ' ' + year : 'Año escolar ' + year}</DialogDescription>
+        <DialogDescription>{row ? row.nombre + ' · ' + months[month - 1] + ' ' + year + (batch ? ' · ' + workPeriod(batch) : '') : 'Año escolar ' + year}</DialogDescription>
       </DialogHeader>
-      {operation.action === 'detalle' && row ? <dl className="grid gap-3 text-sm sm:grid-cols-2">
+      {operation.action === 'detalle' && row ? <>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
         {[
           ['Modalidad', contractLabels[row.tipo_contrato]], ['Inicio', row.fecha_inicio], ['Fin', row.fecha_fin ?? 'No indicado'],
           ['Sueldo mensual', row.sueldo_mensual && money(row.sueldo_mensual)], ['Tarifa por hora', row.tarifa_hora && money(row.tarifa_hora)],
           ['Máximo mensual de horas', row.horas_max_mes], ['Observaciones', row.observaciones],
-          ['Estado de horas', row.estado_horas && hourLabels[row.estado_horas]], ['Observación de horas', row.observacion_horas],
-          ['Fecha de pago', row.fecha_pago], ['Medio', row.metodo_pago && paymentMethods[row.metodo_pago]],
-          ['Número de operación', row.numero_operacion], ['Base liquidada', row.monto_base && money(row.monto_base)],
-          ['Descuentos', row.descuentos && money(row.descuentos)], ['Bonificaciones', row.bonificaciones && money(row.bonificaciones)],
-          ['Neto pagado', row.monto_neto && money(row.monto_neto)],
         ].filter(([, value]) => value != null).map(([label, value]) => <div key={label} className="break-words">
           <dt className="text-muted-foreground">{label}</dt><dd>{value}</dd>
         </div>)}
-      </dl> : <form onSubmit={submit} className="space-y-4">
+        </dl>
+        <PayrollHistory row={row} open={open} />
+      </> : <form onSubmit={submit} className="space-y-4">
         <fieldset disabled={busy} className="space-y-4">
           {operation.action === 'contrato' && <>
             {!row && <Field name="payroll-teacher" label="Docente"><select id="payroll-teacher" name="id_profesor" className={selectClass} required defaultValue="">
@@ -209,26 +233,35 @@ function PayrollDialog({ operation, data, year, month, close, saved }: {
             <Label className="flex items-center gap-2"><input name="activo" type="checkbox" defaultChecked={row ? !!row.activo : true} /> Contrato activo</Label>
           </>}
           {operation.action === 'horas' && <>
+            {(!batch || batch.desde) && <div className="grid gap-3 sm:grid-cols-2">
+              <Field name="hours-start" label="Día trabajado o inicio del tramo">
+                <Input id="hours-start" type="date" name="desde" min={earliest} max={lastWorkedDay} defaultValue={batch?.desde ?? ''} required />
+              </Field>
+              <Field name="hours-end" label="Fin del tramo (opcional si es un día)">
+                <Input id="hours-end" type="date" name="hasta" min={earliest} max={lastWorkedDay} defaultValue={batch?.hasta ?? ''} />
+              </Field>
+            </div>}
             <Field name="worked-hours" label="Horas trabajadas"><Input id="worked-hours" name="horas" type="number" min="0" step="0.1"
-              max={row?.horas_max_mes ?? '9999.9'} required defaultValue={row?.horas_trabajadas ?? ''} /></Field>
-            <Field name="hours-note" label="Observación"><Textarea id="hours-note" name="observacion" maxLength={300} defaultValue={row?.estado_horas === 'borrador' ? row.observacion_horas ?? '' : ''} /></Field>
-            {row?.estado_horas === 'rechazado' && row.observacion_horas && <p className="text-sm">Motivo del rechazo: {row.observacion_horas}</p>}
+              max={row?.horas_max_mes ?? '9999.9'} required defaultValue={batch?.horas ?? ''} /></Field>
+            <Field name="hours-note" label="Observación"><Textarea id="hours-note" name="observacion" maxLength={300} defaultValue={batch?.estado === 'borrador' ? batch.observacion ?? '' : ''} /></Field>
+            {batch?.estado === 'rechazado' && batch.observacion && <p className="text-sm">Motivo del rechazo: {batch.observacion}</p>}
             <Label className="flex items-center gap-2"><input name="enviar" type="checkbox" /> Enviar a revisión al guardar</Label>
           </>}
           {operation.action === 'revisar' && <>
-            <p className="text-sm font-medium">{row?.horas_trabajadas} horas enviadas</p>
-            {!!row?.observacion_horas && <p className="text-sm">{row.observacion_horas}</p>}
+            <p className="text-sm font-medium">{batch?.horas} horas enviadas</p>
+            {!!batch?.observacion && <p className="text-sm">{batch.observacion}</p>}
             <Field name="hours-decision" label="Decisión"><select id="hours-decision" name="decision" className={selectClass}><option value="aprobar">Aprobar</option><option value="rechazar">Rechazar</option></select></Field>
             <Field name="review-note" label="Observación (obligatoria si rechaza)"><Textarea id="review-note" name="observacion" maxLength={300} /></Field>
           </>}
           {operation.action === 'pagar' && <>
             <div className="flex flex-wrap justify-between gap-2 border-b pb-3 text-sm">
-              <span>Base: <strong>{money(row?.base ?? 0)}</strong></span>
-              <span>Neto: <strong>{money((Math.round(Number(row?.base ?? 0) * 100)
+              {batch && <span>Horas a pagar: <strong>{batch.horas} h</strong></span>}
+              <span>Base: <strong>{money(base)}</strong></span>
+              <span>Neto: <strong>{money((Math.round(Number(base) * 100)
                 - Math.round(Number(deductions) * 100) + Math.round(Number(bonuses) * 100)) / 100)}</strong></span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field name="pay-date" label="Fecha del pago"><Input id="pay-date" name="fecha_pago" type="date" defaultValue={data.today} min={earliest} max={data.today} required /></Field>
+              <Field name="pay-date" label="Fecha del pago"><Input id="pay-date" name="fecha_pago" type="date" defaultValue={data.today} min={batch?.hasta ?? earliest} max={data.today} required /></Field>
               <Field name="pay-method" label="Medio"><select id="pay-method" name="metodo_pago" className={selectClass} defaultValue="transferencia">
                 {Object.entries(paymentMethods).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
               </select></Field>
@@ -247,4 +280,48 @@ function PayrollDialog({ operation, data, year, month, close, saved }: {
       </form>}
     </DialogContent>
   </Dialog>;
+}
+
+function PayrollHistory({ row, open }: { row: PayrollContract; open: (operation: Operation) => void }) {
+  return <div className="space-y-4">
+    {row.tipo_contrato === 'por_horas' && <div className="space-y-2">
+      <h3 className="text-sm font-semibold">Horas registradas</h3>
+      <Table>
+        <TableHeader><TableRow>{['Período trabajado', 'Horas', 'Estado', 'Acciones'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>
+          {row.tramos.map(batch => <TableRow key={batch.id}>
+            <TableCell>{workPeriod(batch)}</TableCell>
+            <TableCell>{batch.horas} h</TableCell>
+            <TableCell><Badge variant="outline">{batch.id_pago ? 'Pagadas' : hourLabels[batch.estado]}</Badge></TableCell>
+            <TableCell>{!batch.id_pago && !!row.mes_habilitado && (batch.estado === 'enviado' ?
+              <Button size="sm" variant="outline" onClick={() => open({ action: 'revisar', row, batch })}>Revisar horas</Button> :
+              batch.estado === 'aprobado' ?
+                <Button size="sm" onClick={() => open({ action: 'pagar', row, batch })}>Registrar pago</Button> :
+                <Button size="sm" variant="outline" onClick={() => open({ action: 'horas', row, batch })}>Editar horas</Button>)}</TableCell>
+          </TableRow>)}
+          {!row.tramos.length && <TableRow><TableCell colSpan={4}>No hay horas registradas.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </div>}
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold">Historial de pagos</h3>
+      <Table>
+        <TableHeader><TableRow>{['Fecha del pago', 'Período liquidado', 'Medio y operación', 'Importes'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>
+          {row.pagos.map(payment => {
+            const batch = payment.id_horas ? row.tramos.find(item => item.id === payment.id_horas) : row.tramos.find(item => !item.desde);
+            return <TableRow key={payment.id}>
+              <TableCell>{displayDate(payment.fecha)}</TableCell>
+              <TableCell>{workPeriod(batch)}{batch && <span className="block text-xs text-muted-foreground">{batch.horas} h</span>}</TableCell>
+              <TableCell>{paymentMethods[payment.metodo]}{payment.referencia && <span className="block break-all text-xs text-muted-foreground">{payment.referencia}</span>}</TableCell>
+              <TableCell><strong>{money(payment.neto)}</strong><span className="block text-xs text-muted-foreground">Base: {money(payment.base)}</span>
+                {!!Number(payment.descuentos) && <span className="block text-xs text-muted-foreground">Descuentos: {money(payment.descuentos)}</span>}
+                {!!Number(payment.bonificaciones) && <span className="block text-xs text-muted-foreground">Bonificaciones: {money(payment.bonificaciones)}</span>}</TableCell>
+            </TableRow>;
+          })}
+          {!row.pagos.length && <TableRow><TableCell colSpan={4}>No hay pagos registrados.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </div>
+  </div>;
 }

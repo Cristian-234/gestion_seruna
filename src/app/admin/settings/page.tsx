@@ -11,22 +11,28 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { initialConfig } from '@/lib/config';
+import { modularCode, sameModularCode } from '@/lib/school-modular-codes';
 
 const formSchema = z.object({
   razon_social: z.string().min(1).max(200), ruc: z.string().regex(/^\d{11}$/),
-  codigo_modular: z.string().max(15), ugel: z.string().max(100), dre: z.string().max(100),
+  codigo_modular_primaria: modularCode, codigo_modular_secundaria: modularCode,
+  ugel: z.string().max(100), dre: z.string().max(100),
   nivel_educativo: z.string().min(1).max(150), direccion: z.string().min(1).max(300),
   distrito: z.string().max(100), provincia: z.string().max(100), departamento: z.string().max(100),
   telefono: z.string().max(20), email: z.union([z.string().email().max(150), z.literal('')]),
   sitio_web: z.string().max(200), logo_url: z.string().max(500), nombre_director: z.string().max(200),
   dni_director: z.string().max(12), firma_director_url: z.string().max(500), sello_url: z.string().max(500),
   resolucion_autorizacion: z.string().max(100),
-});
+}).refine((data) => !sameModularCode(data.codigo_modular_primaria, data.codigo_modular_secundaria),
+  { path: ['codigo_modular_secundaria'], message: 'Ingrese un código distinto al de primaria.' });
 type FormValues = z.infer<typeof formSchema>;
 
 const fields: { name: keyof FormValues; label: string; required?: boolean }[] = [
   { name: 'razon_social', label: 'Razón social', required: true }, { name: 'ruc', label: 'RUC', required: true },
-  { name: 'codigo_modular', label: 'Código modular' }, { name: 'ugel', label: 'UGEL' }, { name: 'dre', label: 'DRE' },
+  { name: 'codigo_modular_primaria', label: 'Código modular de primaria' },
+  { name: 'codigo_modular_secundaria', label: 'Código modular de secundaria' },
+  { name: 'ugel', label: 'UGEL' }, { name: 'dre', label: 'DRE' },
   { name: 'nivel_educativo', label: 'Niveles educativos', required: true }, { name: 'direccion', label: 'Dirección', required: true },
   { name: 'distrito', label: 'Distrito' }, { name: 'provincia', label: 'Provincia' }, { name: 'departamento', label: 'Departamento' },
   { name: 'telefono', label: 'Teléfono' }, { name: 'email', label: 'Correo institucional', required: true },
@@ -62,14 +68,18 @@ export default function SettingsPage() {
   });
 
   return <div className="space-y-6">
-    <PageTitle title="Institución" subtitle="Datos que aparecen en documentos y comunicaciones oficiales." icon={Building} />
+    <PageTitle title="Institución" subtitle={initialConfig.name} icon={Building} />
     <Card><CardHeader><CardTitle>Ficha del colegio</CardTitle></CardHeader>
       <CardContent><form onSubmit={onSubmit} className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map(({ name, label, required }) => <div className="space-y-2" key={name}>
             <Label htmlFor={name}>{label}{required ? ' *' : ''}</Label>
-            <Input id={name} maxLength={name === 'ruc' ? 11 : undefined} {...form.register(name)} disabled={loading || saving} />
-            {form.formState.errors[name] && <p className="text-sm text-destructive">Dato inválido.</p>}
+            <Input id={name} maxLength={name === 'ruc' ? 11 : name.startsWith('codigo_modular_') ? 15 : undefined}
+              inputMode={name === 'ruc' || name.startsWith('codigo_modular_') ? 'numeric' : undefined}
+              aria-invalid={Boolean(form.formState.errors[name])} {...form.register(name)} disabled={loading || saving} />
+            {form.formState.errors[name] && <p className="text-sm text-destructive">
+              {name.startsWith('codigo_modular_') ? form.formState.errors[name]?.message : 'Dato inválido.'}
+            </p>}
           </div>)}
         </div>
         <div className="flex justify-end"><Button type="submit" disabled={loading || saving}><Save className="mr-2 h-4 w-4" />{saving ? 'Guardando…' : 'Guardar cambios'}</Button></div>

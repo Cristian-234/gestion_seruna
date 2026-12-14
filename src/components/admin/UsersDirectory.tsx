@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { GraduationCap, KeyRound, Plus, Search, ShieldCheck, Trash2, UserRoundCog, X } from 'lucide-react';
+import { GraduationCap, Hourglass, KeyRound, Plus, Search, ShieldCheck, Trash2, UserRoundCog, X } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,7 +109,12 @@ export function UsersDirectory({ teachersOnly = false }: { teachersOnly?: boolea
   return <div className="space-y-6">
     <PageTitle title={teachersOnly ? 'Docentes' : 'Usuarios'} icon={teachersOnly ? GraduationCap : UserRoundCog}
       subtitle={teachersOnly ? undefined : 'Administra accesos, perfiles y recuperación de cuentas.'} />
-    <div className="flex flex-wrap justify-end gap-2"><Button aria-expanded={showForm} disabled={submitting} onClick={() => setShowForm((value) => !value)}>{showForm ? <X className="mr-2 h-4 w-4" /> : <Plus className="mr-2 h-4 w-4" />}{showForm ? 'Cerrar formulario' : teachersOnly ? 'Nuevo docente' : 'Nuevo usuario'}</Button></div>
+    <div className="flex flex-wrap justify-end gap-2">
+      {teachersOnly && <Button asChild variant="outline"><Link href="/admin/docentes/licencias">
+        <Hourglass className="mr-2 h-4 w-4" aria-hidden="true" /> Licencias
+      </Link></Button>}
+      <Button aria-expanded={showForm} disabled={submitting} onClick={() => setShowForm((value) => !value)}>{showForm ? <X className="mr-2 h-4 w-4" /> : <Plus className="mr-2 h-4 w-4" />}{showForm ? 'Cerrar formulario' : teachersOnly ? 'Nuevo docente' : 'Nuevo usuario'}</Button>
+    </div>
     {showForm && <Card><CardHeader><CardTitle>{teachersOnly ? 'Alta docente' : 'Alta de cuenta'}</CardTitle></CardHeader><CardContent><form onSubmit={create} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div className="space-y-2"><Label htmlFor="nombre">Nombres</Label><Input id="nombre" {...form.register('nombre')} /><p className="text-xs text-destructive">{form.formState.errors.nombre?.message}</p></div>
       <div className="space-y-2"><Label htmlFor="apellido_paterno">Apellido paterno</Label><Input id="apellido_paterno" {...form.register('apellido_paterno')} /></div>

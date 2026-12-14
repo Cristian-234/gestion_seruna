@@ -2,47 +2,37 @@
 
 import { useState, useEffect } from 'react';
 import { PageTitle } from "@/components/common/PageTitle";
-import { Newspaper, User, Building, Download, Loader2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Newspaper, User, Building, Loader2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from "@/hooks/use-toast";
 
-interface Notice {
-  id: string;
-  title: string;
-  date: string; 
-  sender: string;
-  status: "urgente" | "informativo" | "normal" | "warning";
-  body?: string;
-  fileName?: string | null;
-}
+import type { SchoolNotice } from '@/lib/school-notices';
 
 export default function StudentNewsPage() {
   const { usuario } = useAuth();
   const { toast } = useToast();
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [notices, setNotices] = useState<SchoolNotice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const profileId = usuario?.rol === 'estudiante' ? usuario.profileId : null;
 
   useEffect(() => {
-    async function fetchNotices(studentId: string) {
-      if (!studentId) {
-        setIsLoading(false);
-        return;
-      }
+    const controller = new AbortController();
+    async function fetchNotices(studentId: number) {
       
       setIsLoading(true);
       try {
-        const response = await fetch(`/api/notices/${studentId}`);
+        const response = await fetch(`/api/notices/${studentId}`, { cache: 'no-store', signal: controller.signal });
         if (!response.ok) {
           throw new Error('No se pudieron cargar los avisos.');
         }
-        const data: Notice[] = await response.json();
-        setNotices(data);
+        const data: SchoolNotice[] = await response.json();
+        if (!controller.signal.aborted) setNotices(data);
       } catch {
+        if (controller.signal.aborted) return;
         toast({
             title: "Error al cargar avisos",
             description: "No se pudieron obtener los avisos desde el servidor.",
@@ -50,16 +40,17 @@ export default function StudentNewsPage() {
         })
         setNotices([]);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
-    if (usuario?.identificador) {
-      fetchNotices(usuario.identificador);
+    if (profileId !== null) {
+      void fetchNotices(profileId);
     } else {
       setIsLoading(false);
     }
-  }, [usuario, toast]);
+    return () => controller.abort();
+  }, [profileId, toast]);
   
   const statusMap: { [key: string]: { label: string, color: string } } = {
     urgente: { label: 'Urgente', color: 'bg-red-500/20 text-red-600 border-red-500/30' },
@@ -116,14 +107,6 @@ export default function StudentNewsPage() {
                   <p className="text-sm text-muted-foreground italic">No hay más detalles.</p>
                 )}
               </CardContent>
-              {notice.fileName && (
-                <CardFooter className="pt-4 border-t">
-                  <Button variant="outline" size="sm" className="w-full">
-                    <Download className="mr-2 h-4 w-4" />
-                    Descargar Archivo ({notice.fileName})
-                  </Button>
-                </CardFooter>
-              )}
             </Card>
           ))}
         </div>

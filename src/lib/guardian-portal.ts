@@ -16,7 +16,7 @@ export interface GuardianGrade extends Mark {
   id: number; area: string; capacidad: string; bimestre: number;
 }
 export interface GuardianAttendance {
-  id: number; fecha: string; hora: string; tipo: 'entrada' | 'salida' | 'clase';
+  id: number; fecha: string; hora: string | null; tipo: 'entrada' | 'salida' | 'clase';
   estado: 'presente' | 'tardanza' | 'ausente' | 'justificado';
 }
 export interface GuardianFee {

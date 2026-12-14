@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Award, Printer, RefreshCw } from 'lucide-react';
+import { Award, RefreshCw } from 'lucide-react';
 import { PageTitle } from '@/components/common/PageTitle';
+import { PrintGradesButton } from '@/components/common/PrintGradesButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -51,13 +52,12 @@ export default function StudentGradesPage() {
     if (group) group.push(row);
     else groups.set(row.id_area, [row]);
   }
+  const printUrl = activeYear !== undefined && groups.size
+    ? `/api/consulta-notas-pdf?anio=${activeYear}&bimestre=${activeTerm}${course === undefined ? '' : `&area=${course}`}`
+    : undefined;
 
   return <div className="mx-auto max-w-6xl space-y-5">
-    <div className="print:hidden">
-      <PageTitle title="Mis notas" icon={Award}>
-        <Button variant="outline" disabled={!groups.size} onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Imprimir consulta</Button>
-      </PageTitle>
-    </div>
+    <PageTitle title="Mis notas" icon={Award}><PrintGradesButton href={printUrl} /></PageTitle>
     {!current && <div role="status" aria-label="Cargando notas" className="space-y-3">
       <Skeleton className="h-12 w-full" /><Skeleton className="h-28 w-full" />
     </div>}
@@ -67,7 +67,7 @@ export default function StudentGradesPage() {
       </Button>
     </div>}
     {data && (activeYear === undefined ? <p className="border-y py-4 text-sm text-muted-foreground">No hay matrículas disponibles para consultar notas.</p> : <>
-      <div className="grid gap-3 print:hidden sm:grid-cols-[minmax(0,9rem)_minmax(0,10rem)_minmax(0,20rem)]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,10rem)_minmax(0,20rem)]">
         <div className="space-y-1"><Label htmlFor="student-grades-year">Año escolar</Label>
           <select id="student-grades-year" className={selectClass} value={activeYear}
             onChange={(e) => { setYear(Number(e.target.value)); setTerm(undefined); setCourse(undefined); }}>
@@ -87,11 +87,7 @@ export default function StudentGradesPage() {
           </select>
         </div>
       </div>
-      <div id="student-grade-results" className="space-y-5">
-        <header className="hidden print:block">
-          <h1 className="text-2xl font-semibold">Consulta de notas</h1>
-          <p>{usuario?.nombre} {usuario?.apellidos} · {activeYear} · Bimestre {activeTerm}</p>
-        </header>
+      <div className="space-y-5">
         {!groups.size && <p role="status" className="border-y py-4 text-sm text-muted-foreground">
           No hay calificaciones registradas para esta selección.
         </p>}
@@ -101,7 +97,7 @@ export default function StudentGradesPage() {
             <p className="text-xs text-muted-foreground">SIAGIE {rows[0].codigo_siagie}</p>
           </div>
           <ul className="divide-y border-y">
-            {rows.map((row) => <li key={row.id_capacidad} className="grid grid-cols-[minmax(0,1fr)_3rem] items-start gap-x-3 gap-y-1 py-3 print:break-inside-avoid">
+            {rows.map((row) => <li key={row.id_capacidad} className="grid grid-cols-[minmax(0,1fr)_3rem] items-start gap-x-3 gap-y-1 py-3">
               <div className="min-w-0 break-words text-sm">
                 <span className="mr-2 text-xs text-muted-foreground">{row.codigo_capacidad}</span><span className="font-medium">{row.capacidad}</span>
               </div>
@@ -112,12 +108,5 @@ export default function StudentGradesPage() {
         </section>)}
       </div>
     </>)}
-    <style jsx global>{`
-      @media print {
-        body:has(#student-grade-results) * { visibility: hidden; }
-        #student-grade-results, #student-grade-results * { visibility: visible; }
-        #student-grade-results { position: absolute; inset: 0 0 auto; padding: 1rem; }
-      }
-    `}</style>
   </div>;
 }
