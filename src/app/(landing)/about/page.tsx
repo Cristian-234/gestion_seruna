@@ -21,13 +21,13 @@ export default function AboutPage() {
 
       <section className="grid md:grid-cols-2 gap-12 items-center animate-fade-in" style={{ animationDelay: '200ms' }}>
         <div>
-          <h2 className="text-3xl font-semibold text-foreground mb-4">Nuestra Misión</h2>
-          <p className="text-muted-foreground mb-6 text-pretty">
-            Nuestra misión es proporcionar un entorno de aprendizaje estimulante y de apoyo donde cada estudiante pueda alcanzar su máximo potencial académico, personal y social. Fomentamos la curiosidad intelectual, el pensamiento crítico y la creatividad, preparando a nuestros alumnos para ser ciudadanos responsables y líderes en un mundo en constante cambio.
-          </p>
           <h2 className="text-3xl font-semibold text-foreground mb-4">Nuestra Visión</h2>
+          <p className="text-muted-foreground mb-6 text-pretty">
+            Ser una institución educativa líder en la región de Puno, reconocida por la calidad de su formación académica integral en los niveles de primaria y secundaria, así como por la preparación preuniversitaria que brinda a través de su academia, formando estudiantes competentes, éticos y comprometidos con el desarrollo de su comunidad.
+          </p>
+          <h2 className="text-3xl font-semibold text-foreground mb-4">Nuestra Misión</h2>
           <p className="text-muted-foreground text-pretty">
-            Aspiramos a ser reconocidos como una institución educativa líder, innovadora y centrada en el estudiante, que inspira una pasión por el aprendizaje permanente y contribuye significativamente al progreso de nuestra comunidad y la sociedad en general.
+            Brindar una educación de calidad en los niveles de primaria y secundaria, complementada con una formación preuniversitaria a través de la academia Excelencia Seruna, promoviendo el desarrollo integral de los estudiantes mediante una enseñanza basada en valores, la innovación pedagógica y el uso progresivo de herramientas tecnológicas en su gestión administrativa y académica.
           </p>
         </div>
         <div className="relative h-80 md:h-96 rounded-xl shadow-xl overflow-hidden group">

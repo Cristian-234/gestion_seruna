@@ -136,8 +136,8 @@ export default function RootPage() {
           {/* Indicadores institucionales rápidos */}
           <div className="pt-6 grid grid-cols-3 gap-4 border-t border-border/80 max-w-md mx-auto md:mx-0">
             <div>
-              <p className="text-2xl font-bold text-primary">2</p>
-              <p className="text-xs text-muted-foreground">Sedes Regionales</p>
+              <p className="text-2xl font-bold text-primary">1</p>
+              <p className="text-xs text-muted-foreground">Sede en Juliaca</p>
             </div>
             <div>
               <p className="text-2xl font-bold text-accent">100%</p>
@@ -183,7 +183,7 @@ export default function RootPage() {
             {/* Texto inferior sobre imagen */}
             <div className="absolute bottom-4 left-4 right-4 text-white">
               <p className="text-xs font-semibold uppercase tracking-wider text-accent drop-shadow">Aulas de Alto Rendimiento</p>
-              <p className="text-sm font-medium drop-shadow">Formación académica rigurosa y disciplina para el éxito preuniversitario.</p>
+              <p className="text-sm font-medium drop-shadow">Formación académica rigurosa y disciplina para el éxito escolar.</p>
             </div>
           </div>
         </div>
@@ -200,7 +200,7 @@ export default function RootPage() {
             ¿Por qué elegir <span className="text-primary">{initialConfig.name}</span>?
           </h2>
           <p className="mt-4 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
-            Combinamos exigencia académica, vocación formadora y tecnología de vanguardia para garantizar el éxito escolar y preuniversitario.
+            Combinamos exigencia académica, vocación formadora y tecnología de vanguardia para garantizar el éxito escolar.
           </p>
         </div>
 

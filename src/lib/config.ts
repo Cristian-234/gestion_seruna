@@ -4,14 +4,13 @@ export interface SchoolConfig {
     tagline?: string;
     institutionType?: string;
     mainCampus?: string;
-    secondaryCampus?: string;
     email: string;
     phone: string;
     address: string;
     social: {
         facebook: string;
-        twitter: string;
-        instagram: string;
+        tiktok: string;
+        whatsapp: string;
     }
 }
 
@@ -25,8 +24,8 @@ export const initialConfig: SchoolConfig = {
     phone: "+51 951 123 456",
     address: "Juliaca, Puno, Perú",
     social: {
-        facebook: "https://facebook.com/excelenciaseruna",
-        twitter: "https://x.com/excelenciaseruna",
-        instagram: "https://instagram.com/excelenciaseruna",
+        facebook: "https://web.facebook.com/profile.php?id=61550259565099",
+        tiktok: "https://www.tiktok.com/@serunacolegioyacademia?_r=1&_t=ZS-9CbqEn3J7vc",
+        whatsapp: `https://wa.me/51912010441?text=${encodeURIComponent("Hola, deseo más información sobre el colegio.")}`,
     }
 };
