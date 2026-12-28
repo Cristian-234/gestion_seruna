@@ -8,4 +8,3 @@ declare module 'cookie' {
   export function serialize(name: string, value: string, options?: Record<string, unknown>): string;
 }
 
-declare module 'formidable';
