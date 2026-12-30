@@ -1,0 +1,356 @@
+{
+  "colegio": {
+    "nombre": "Colegio y Academia Seruna",
+    "nombreCompleto": "Colegio y Academia Excelencia Académica Seruna S.R.L.",
+    "lema": "Excelencia académica para un futuro brillante",
+    "frase": "Formación, disciplina y éxito en SERUNA. ¡Sé parte de nosotros!",
+    "niveles": "Primaria · Secundaria · Academia preuniversitaria",
+    "ruc": "20615251969",
+    "ugel": "UGEL San Román",
+    "dre": "Dirección Regional de Educación Puno",
+    "promotor": "Walter Enrique Monroy Pinto",
+    "directorAcademico": "Juan Alberto Quispe Pinto",
+    "lemaAcademia": "Hacemos fácil… tu ingreso"
+  },
+  "enlaces": {
+    "aulaVirtual": "#",
+    "facebook": "https://www.facebook.com/people/Seruna-Colegio-y-Academia/61550259565099/",
+    "tiktok": "https://www.tiktok.com/@serunacolegioyacademia",
+    "instagram": ""
+  },
+  "contacto": {
+    "whatsapp": "51912010441",
+    "whatsappTexto": "+51 912 010 441",
+    "telefonos": [
+      "912 010 441",
+      "979 667 888",
+      "990 101 024"
+    ],
+    "correo": "excelenciaseruna@gmail.com",
+    "mensajeWhatsapp": "Hola, quisiera información sobre el Colegio y Academia Seruna."
+  },
+  "sedes": [
+    {
+      "nombre": "Sede Juliaca",
+      "direccion": "Jr. Dos de Mayo N.° 374",
+      "referencia": "Esquina con la Plaza de Armas",
+      "ciudad": "Juliaca",
+      "mapa": "Jr. Dos de Mayo 374, Juliaca, Puno, Perú"
+    },
+    {
+      "nombre": "Sede Puno",
+      "direccion": "Esquina Av. Floral con Av. Simón Bolívar",
+      "referencia": "Cerca al Parque Pino",
+      "ciudad": "Puno",
+      "mapa": "Av. Floral con Av. Simón Bolívar, Puno, Perú"
+    }
+  ],
+  "nosotros": {
+    "presentacion": "Somos una institución educativa privada de Juliaca y Puno. En el colegio acompañamos a los estudiantes de primaria y secundaria con exigencia académica, disciplina y cercanía con las familias; y en la academia preuniversitaria los preparamos para ingresar a la universidad.",
+    "mision": {
+      "texto": "Brindar una educación de calidad en los niveles de primaria y secundaria, complementada con una formación preuniversitaria a través de la academia Excelencia Seruna, promoviendo el desarrollo integral de los estudiantes mediante una enseñanza basada en valores, la innovación pedagógica y el uso progresivo de herramientas tecnológicas en su gestión administrativa y académica.",
+      "pendiente": false
+    },
+    "vision": {
+      "texto": "Ser una institución educativa líder en la región de Puno, reconocida por la calidad de su formación académica integral en los niveles de primaria y secundaria, así como por la preparación preuniversitaria que brinda a través de su academia, formando estudiantes competentes, éticos y comprometidos con el desarrollo de su comunidad.",
+      "pendiente": false
+    },
+    "historia": {
+      "texto": "",
+      "pendiente": true
+    },
+    "valores": [
+      "Excelencia",
+      "Disciplina",
+      "Responsabilidad",
+      "Respeto",
+      "Compromiso con la familia"
+    ]
+  },
+  "niveles": [
+    {
+      "id": "primaria",
+      "nombre": "Primaria",
+      "grados": "1.° a 6.° grado",
+      "descripcion": "Bases sólidas en comunicación, matemática y ciencia, con hábitos de estudio, valores y acompañamiento constante.",
+      "vacantesPorAula": 25
+    },
+    {
+      "id": "secundaria",
+      "nombre": "Secundaria",
+      "grados": "1.° a 5.° año",
+      "descripcion": "Formación académica exigente, pensamiento crítico y orientación vocacional para el siguiente paso de cada estudiante.",
+      "vacantesPorAula": 25
+    }
+  ],
+  "areas": [
+    "Matemática",
+    "Comunicación",
+    "Inglés",
+    "Ciencia y Tecnología",
+    "Ciencias Sociales",
+    "Desarrollo Personal, Ciudadanía y Cívica",
+    "Arte y Cultura",
+    "Educación Física",
+    "Educación Religiosa",
+    "Educación para el Trabajo"
+  ],
+  "evaluacion": "Evaluamos por competencias según el Currículo Nacional (CNEB), con calificativos AD, A, B y C, en cuatro bimestres al año.",
+  "horarios": {
+    "nota": "El horario es el mismo para primaria y secundaria, de lunes a viernes, y cambia según la temporada.",
+    "clases": [
+      {
+        "temporada": "Verano",
+        "entrada": "8:00 a. m.",
+        "salida": "1:30 p. m."
+      },
+      {
+        "temporada": "Invierno",
+        "entrada": "8:30 a. m.",
+        "salida": "2:00 p. m."
+      }
+    ],
+    "tolerancia": "10 minutos",
+    "atencion": [
+      {
+        "dias": "Lunes a viernes",
+        "horas": "8:00 a. m. – 5:00 p. m."
+      },
+      {
+        "dias": "Sábados",
+        "horas": "9:00 a. m. – 12:00 m."
+      }
+    ]
+  },
+  "matricula": {
+    "anio": "2027",
+    "estado": "Matrícula abierta",
+    "cronograma": {
+      "texto": "La matrícula 2027 ya está abierta y continúa durante todo el año, según la disponibilidad de vacantes. Las clases inician en marzo de 2027.",
+      "pendiente": false
+    },
+    "requisitos": [
+      "Copia del DNI del estudiante",
+      "Copia del DNI del padre, madre o apoderado",
+      "Partida de nacimiento del estudiante",
+      "Certificado de estudios o libreta del año anterior (desde 1.° de primaria)",
+      "Constancia de matrícula del SIAGIE y resolución de traslado (si viene de otro colegio)",
+      "Dos fotos tamaño carné"
+    ],
+    "publicarCostos": false,
+    "costosAnio": "2027",
+    "costos": [
+      {
+        "nivel": "Primaria",
+        "cuotaIngreso": "S/ 100",
+        "matricula": "S/ 200",
+        "pension": "S/ 350"
+      },
+      {
+        "nivel": "Secundaria",
+        "cuotaIngreso": "S/ 100",
+        "matricula": "S/ 200",
+        "pension": "S/ 350"
+      }
+    ],
+    "pensiones": "10 pensiones, de marzo a diciembre.",
+    "mora": "Si la pensión se paga fuera de fecha, se aplica un recargo del 2 %.",
+    "mediosPago": [
+      "Efectivo",
+      "Yape",
+      "Plin",
+      "Transferencia bancaria"
+    ],
+    "inicioClases": "marzo de 2027"
+  },
+  "servicios": [
+    {
+      "titulo": "Aulas con aforo controlado",
+      "texto": "Grupos reducidos para que cada estudiante reciba atención personalizada."
+    },
+    {
+      "titulo": "Asistencia con código QR",
+      "texto": "El ingreso y la salida se registran con el carné QR del estudiante."
+    },
+    {
+      "titulo": "Notas y pagos en línea",
+      "texto": "Padres y apoderados revisan notas, asistencia y pagos desde el aula virtual."
+    },
+    {
+      "titulo": "Comunicación directa",
+      "texto": "Comunicados y avisos llegan a las familias por la plataforma y WhatsApp."
+    }
+  ],
+  "logros": {
+    "pendiente": true
+  },
+  "galeria": {
+    "pendiente": true
+  },
+  "chatbot": {
+    "nombre": "Zorrito Seruna",
+    "saludo": "¡Hola! Soy Zorrito Seruna 🦊. Te ayudo con información del colegio y la academia: niveles, matrícula, ciclos, horarios, sedes y contacto. ¿Qué te gustaría saber?",
+    "apiUrl": "",
+    "sugerencias": [
+      "¿Qué niveles tienen?",
+      "Ciclo de verano de la academia",
+      "Requisitos de matrícula",
+      "Horario de clases",
+      "¿Dónde están ubicados?"
+    ]
+  },
+  "uniforme": "El uniforme se adquiere directamente en el colegio.",
+  "academia": {
+    "nombre": "Academia Preuniversitaria Seruna",
+    "lema": "En Seruna hacemos fácil… tu ingreso",
+    "presentacion": "Somos la academia preuniversitaria de Juliaca y Puno que te prepara con docentes con experiencia, simulacros tipo examen de admisión y seguimiento constante, para que llegues al examen seguro y bien preparado.",
+    "universidades": [
+      {
+        "sigla": "UNA Puno",
+        "nombre": "Universidad Nacional del Altiplano"
+      },
+      {
+        "sigla": "UNAJ",
+        "nombre": "Universidad Nacional de Juliaca"
+      },
+      {
+        "sigla": "UNSA",
+        "nombre": "Universidad Nacional de San Agustín de Arequipa"
+      },
+      {
+        "sigla": "UNSAAC",
+        "nombre": "Universidad Nacional de San Antonio Abad del Cusco"
+      }
+    ],
+    "ciclos": [
+      {
+        "nombre": "Ciclo Verano 2027",
+        "estado": "Inscripciones abiertas · Vacantes limitadas",
+        "inicio": "4 de enero de 2027",
+        "duracion": "Todo el verano, hasta el examen de admisión",
+        "horario": "7:30 a. m. a 1:00 p. m.",
+        "sedes": "Juliaca y Puno",
+        "detalle": "Repasamos y reforzamos los cursos del examen desde la base. Muchos estudiantes continúan con nosotros después del verano hasta lograr su ingreso."
+      },
+      {
+        "nombre": "Ciclo Quintos 2027",
+        "estado": "En curso",
+        "inicio": "2 de diciembre de 2026",
+        "duracion": "Para estudiantes que pasan a 5.° de secundaria",
+        "horario": "Consultar por WhatsApp",
+        "sedes": "Juliaca y Puno",
+        "detalle": "Preparación pensada para los quintos de secundaria: adelantan su preparación preuniversitaria mientras terminan el colegio. ¡Quintos con nosotros!"
+      }
+    ],
+    "modalidad": "Presencial y virtual",
+    "areas": [
+      {
+        "nombre": "Biomédicas",
+        "texto": "Medicina, Enfermería, Odontología, Biología, Nutrición y afines."
+      },
+      {
+        "nombre": "Ingenierías",
+        "texto": "Ingenierías, Arquitectura y carreras de ciencias."
+      },
+      {
+        "nombre": "Sociales",
+        "texto": "Derecho, Educación, Contabilidad, Administración, Turismo y afines."
+      }
+    ],
+    "cursos": [
+      "Razonamiento Matemático",
+      "Razonamiento Verbal",
+      "Aritmética",
+      "Álgebra",
+      "Geometría",
+      "Trigonometría",
+      "Física",
+      "Química",
+      "Biología",
+      "Lenguaje",
+      "Literatura",
+      "Historia",
+      "Geografía",
+      "Economía",
+      "Psicología",
+      "Educación Cívica"
+    ],
+    "incluye": [
+      "Simulacros tipo examen de admisión",
+      "Material de estudio impreso",
+      "Tutoría y seguimiento",
+      "Asesorías para resolver dudas",
+      "Acceso al aula virtual"
+    ],
+    "descuentos": [
+      "Por hermanos",
+      "Para alumnos del colegio Seruna",
+      "Para los primeros puestos"
+    ],
+    "requisitos": [
+      "Copia del DNI del postulante",
+      "Ficha de inscripción (se llena en la sede)",
+      "Una foto tamaño carné"
+    ],
+    "costos": "Los costos de la academia se consultan por WhatsApp.",
+    "ingresantes": {
+      "texto": "",
+      "pendiente": true
+    },
+    "docentes": {
+      "texto": "",
+      "pendiente": false
+    }
+  },
+  "equipo": [
+    {
+      "id": "juan",
+      "nombre": "Juan Alberto Quispe Pinto",
+      "titulo": "Prof.",
+      "cargo": "Director académico",
+      "grupo": "colegio"
+    },
+    {
+      "id": "jose",
+      "nombre": "José Turpo Taipe",
+      "titulo": "Prof.",
+      "cargo": "Comunicación",
+      "grupo": "colegio"
+    },
+    {
+      "id": "karen",
+      "nombre": "Karen Mayzy Rodríguez Pacsi",
+      "titulo": "Prof.",
+      "cargo": "Educación Física",
+      "grupo": "colegio"
+    },
+    {
+      "id": "salvador",
+      "nombre": "San Salvador Quispe Aguilar",
+      "titulo": "Prof.",
+      "cargo": "Auxiliar de educación",
+      "grupo": "colegio"
+    },
+    {
+      "id": "sisi",
+      "nombre": "Sisi Marjiori Vazques Castillo",
+      "titulo": "Miss",
+      "cargo": "Auxiliar de educación",
+      "grupo": "colegio"
+    },
+    {
+      "id": "luis",
+      "nombre": "Luis Fernando",
+      "titulo": "Prof.",
+      "cargo": "Docente de Historia",
+      "grupo": "academia"
+    },
+    {
+      "id": "jhimy",
+      "nombre": "Jhimy Zona Garnica",
+      "titulo": "Prof.",
+      "cargo": "Docente de Historia",
+      "grupo": "academia"
+    }
+  ]
+}

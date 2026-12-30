@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { ConfirmationProvider } from '@/components/common/ConfirmationProvider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/hooks/useAuth';
 import { Inter } from 'next/font/google';
 import { initialConfig } from '@/lib/config';
+import { AsistenteSeruna } from '@/components/asistente/AsistenteSeruna';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -17,10 +17,10 @@ const schoolName = initialConfig.name;
 
 export const metadata: Metadata = {
   title: {
-    default: `${schoolName} | Primaria y secundaria`,
+    default: `${schoolName} | Colegio y Academia`,
     template: `%s | ${schoolName}`,
   },
-  description: `${schoolName} | Sistema de gestión escolar de Juliaca`,
+  description: `${schoolName} – Sistema Integrado de Gestión Administrativa y Académica (Juliaca - Puno)`,
 };
 
 export default function RootLayout({
@@ -38,8 +38,9 @@ export default function RootLayout({
             enableSystem={false}
             disableTransitionOnChange
           >
-            <ConfirmationProvider>{children}</ConfirmationProvider>
+            {children}
             <Toaster />
+            <AsistenteSeruna />
           </ThemeProvider>
         </AuthProvider>
       </body>

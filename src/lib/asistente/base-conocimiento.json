@@ -1,0 +1,951 @@
+{
+  "intenciones": [
+    {
+      "id": "saludo",
+      "tema": "Conversación",
+      "patrones": [
+        "hola",
+        "buenos días",
+        "buenas tardes",
+        "buenas noches",
+        "buenas",
+        "holi",
+        "saludos",
+        "hola qué tal",
+        "hey",
+        "alo"
+      ],
+      "respuesta": "¡Hola! 👋 Soy el {nombre_bot}. Puedo contarte sobre el colegio (primaria y secundaria), la academia preuniversitaria, la matrícula {anio_matricula}, los horarios, las sedes y cómo contactarnos. ¿Qué necesitas?"
+    },
+    {
+      "id": "despedida",
+      "tema": "Conversación",
+      "patrones": [
+        "chau",
+        "adiós",
+        "hasta luego",
+        "nos vemos",
+        "bye",
+        "eso es todo",
+        "ya no",
+        "nada más"
+      ],
+      "respuesta": "¡Gracias por escribirnos! Si tienes otra duda, aquí estaré. También puedes escribirnos al WhatsApp {whatsapp}. 🦊"
+    },
+    {
+      "id": "gracias",
+      "tema": "Conversación",
+      "patrones": [
+        "gracias",
+        "muchas gracias",
+        "ok gracias",
+        "listo gracias",
+        "perfecto",
+        "genial",
+        "excelente gracias",
+        "te agradezco"
+      ],
+      "respuesta": "¡De nada! 😊 ¿Te ayudo con algo más?"
+    },
+    {
+      "id": "que_es_seruna",
+      "tema": "Institución",
+      "patrones": [
+        "qué es seruna",
+        "quiénes son",
+        "información del colegio",
+        "háblame del colegio",
+        "cuéntame sobre el colegio",
+        "qué tipo de colegio es",
+        "es colegio privado",
+        "es particular",
+        "qué ofrece el colegio",
+        "por qué elegir seruna"
+      ],
+      "respuesta": "{nombre_colegio} es una institución educativa privada con sedes en Juliaca y Puno. En el colegio atendemos primaria y secundaria, y en la academia preuniversitaria preparamos a los jóvenes para ingresar a la universidad ({aca_siglas}). Nuestro lema: “{lema}”."
+    },
+    {
+      "id": "niveles",
+      "tema": "Niveles",
+      "patrones": [
+        "qué niveles tienen",
+        "niveles educativos",
+        "tienen primaria y secundaria",
+        "qué grados hay",
+        "hasta qué grado tienen",
+        "qué grados enseñan",
+        "niveles que ofrecen",
+        "en qué niveles hay vacantes"
+      ],
+      "respuesta": "En el colegio tenemos:\n{niveles_lista}\nAdemás contamos con la {aca_nombre}, que prepara para el examen de admisión."
+    },
+    {
+      "id": "inicial",
+      "tema": "Niveles",
+      "claves": [
+        "kinder",
+        "nido",
+        "jardin"
+      ],
+      "patrones": [
+        "tienen inicial",
+        "nivel inicial",
+        "inicial de 3 años",
+        "inicial 4 años",
+        "inicial 5 años",
+        "jardín",
+        "kinder",
+        "nido",
+        "mi hijo tiene 4 años",
+        "aceptan niños de 3 años"
+      ],
+      "respuesta": "Por ahora no tenemos nivel inicial. En el colegio atendemos primaria ({primaria_grados}) y secundaria ({secundaria_grados}). Si tienes un hijo mayor, con gusto te informamos sobre esos niveles por WhatsApp {whatsapp}."
+    },
+    {
+      "id": "primaria",
+      "tema": "Niveles",
+      "patrones": [
+        "tienen primaria",
+        "nivel primaria",
+        "primer grado",
+        "primero de primaria",
+        "sexto de primaria",
+        "mi hijo va a primaria",
+        "primaria completa"
+      ],
+      "respuesta": "Sí, tenemos Primaria de {primaria_grados}. {primaria_desc} El horario es {horario_general}."
+    },
+    {
+      "id": "secundaria",
+      "tema": "Niveles",
+      "patrones": [
+        "tienen secundaria",
+        "nivel secundaria",
+        "primero de secundaria",
+        "quinto de secundaria",
+        "mi hija va a secundaria",
+        "secundaria completa"
+      ],
+      "respuesta": "Sí, tenemos Secundaria de {secundaria_grados}. {secundaria_desc} El horario es {horario_general}."
+    },
+    {
+      "id": "vacantes",
+      "tema": "Matrícula",
+      "patrones": [
+        "hay vacantes",
+        "quedan vacantes",
+        "cuántos alumnos por aula",
+        "cuántos estudiantes por salón",
+        "aforo por aula",
+        "cuántas vacantes hay",
+        "todavía hay cupo",
+        "hay cupos"
+      ],
+      "respuesta": "Trabajamos con aulas de aforo controlado: hasta {vacantes}. Para saber si aún quedan vacantes en el grado que buscas, escríbenos al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "matricula_requisitos",
+      "tema": "Matrícula",
+      "patrones": [
+        "requisitos de matrícula",
+        "qué necesito para matricular",
+        "qué documentos piden",
+        "documentos para matrícula",
+        "cómo matriculo a mi hijo",
+        "qué papeles necesito",
+        "requisitos para inscribir",
+        "cómo inscribo a mi hija",
+        "proceso de matrícula",
+        "pasos para matricular"
+      ],
+      "respuesta": "Para la matrícula {anio_matricula} necesitas:\n{requisitos}\nAcércate a cualquiera de nuestras sedes o escríbenos al WhatsApp {whatsapp} para separar la vacante."
+    },
+    {
+      "id": "matricula_fechas",
+      "tema": "Matrícula",
+      "patrones": [
+        "cuándo es la matrícula",
+        "fechas de matrícula",
+        "hasta cuándo puedo matricular",
+        "ya empezó la matrícula",
+        "matrícula abierta",
+        "cronograma de matrícula",
+        "cuándo inscriben",
+        "ya están matriculando"
+      ],
+      "respuesta": "¡{estado_matricula} {anio_matricula}! {cronograma} Para separar tu vacante escríbenos al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "costos",
+      "tema": "Pagos",
+      "patrones": [
+        "cuánto cuesta",
+        "precios",
+        "costos",
+        "cuánto es la pensión",
+        "cuánto pago al mes",
+        "cuánto cuesta la matrícula",
+        "mensualidad",
+        "precio del colegio",
+        "cuánto cobran",
+        "pensión de primaria",
+        "pensión de secundaria",
+        "pensión de inicial",
+        "cuota de ingreso",
+        "cuánto cuesta el colegio",
+        "precio de la pensión del colegio"
+      ],
+      "respuesta": "{costos}"
+    },
+    {
+      "id": "pensiones",
+      "tema": "Pagos",
+      "patrones": [
+        "cuántas pensiones son",
+        "cuándo se paga la pensión",
+        "qué día vence la pensión",
+        "fecha de pago",
+        "hasta qué día pago",
+        "cada cuánto se paga",
+        "pensiones al año"
+      ],
+      "respuesta": "{pensiones} {mora}"
+    },
+    {
+      "id": "medios_pago",
+      "tema": "Pagos",
+      "claves": [
+        "yape",
+        "plin",
+        "transferencia"
+      ],
+      "patrones": [
+        "cómo pago",
+        "formas de pago",
+        "medios de pago",
+        "aceptan yape",
+        "puedo pagar con plin",
+        "pago por transferencia",
+        "dónde pago",
+        "pago en efectivo",
+        "número de cuenta"
+      ],
+      "respuesta": "Puedes pagar con: {medios_pago}. Para el número de Yape/Plin o la cuenta bancaria, consúltalo en secretaría o por WhatsApp {whatsapp}. Los padres también ven sus pagos en el aula virtual."
+    },
+    {
+      "id": "mora",
+      "tema": "Pagos",
+      "claves": [
+        "mora",
+        "atraso",
+        "atrase",
+        "recargo"
+      ],
+      "patrones": [
+        "qué pasa si pago tarde",
+        "cobran mora",
+        "recargo por atraso",
+        "me atrasé en la pensión",
+        "interés por atraso",
+        "pago atrasado"
+      ],
+      "respuesta": "{mora} Si tienes alguna dificultad con el pago, conversa con secretaría para buscar una solución."
+    },
+    {
+      "id": "descuentos_becas",
+      "tema": "Pagos",
+      "claves": [
+        "beca",
+        "becas",
+        "descuento",
+        "descuentos"
+      ],
+      "patrones": [
+        "tienen becas",
+        "hay descuentos",
+        "descuento por hermanos",
+        "media beca",
+        "beca por rendimiento",
+        "dan algún descuento",
+        "descuento para alumnos del colegio",
+        "descuento por primer puesto"
+      ],
+      "respuesta": "En la academia tenemos descuentos:\n{aca_descuentos}\nPara el colegio, consulta las condiciones vigentes en secretaría o por WhatsApp {whatsapp}."
+    },
+    {
+      "id": "horario_clases",
+      "tema": "Horarios",
+      "patrones": [
+        "horario de clases",
+        "a qué hora entran",
+        "a qué hora salen",
+        "hora de entrada",
+        "hora de salida",
+        "horario del colegio",
+        "qué horario tienen",
+        "de qué hora a qué hora",
+        "horario escolar",
+        "cuántas horas de clase",
+        "horario de verano",
+        "horario de invierno"
+      ],
+      "respuesta": "El horario del colegio es el mismo para primaria y secundaria, de lunes a viernes, y cambia según la temporada:\n{horarios_clases}\nTolerancia de ingreso: {tolerancia}."
+    },
+    {
+      "id": "horario_atencion",
+      "tema": "Horarios",
+      "patrones": [
+        "horario de atención",
+        "a qué hora atienden",
+        "hasta qué hora atiende secretaría",
+        "atienden los sábados",
+        "horario de oficina",
+        "cuándo puedo ir a preguntar",
+        "atienden hoy"
+      ],
+      "respuesta": "Nuestra secretaría atiende:\n{horario_atencion}\nPor WhatsApp ({whatsapp}) también te respondemos."
+    },
+    {
+      "id": "inicio_clases",
+      "tema": "Horarios",
+      "patrones": [
+        "cuándo empiezan las clases",
+        "inicio de clases",
+        "fecha de inicio del año escolar",
+        "cuándo inicia el año escolar",
+        "cuándo terminan las clases",
+        "fin del año escolar",
+        "vacaciones"
+      ],
+      "respuesta": "Las clases del colegio inician en {inicio_clases}. El ciclo de verano de la academia empieza el {aca_inicio}."
+    },
+    {
+      "id": "sedes",
+      "tema": "Ubicación",
+      "patrones": [
+        "dónde están ubicados",
+        "dirección",
+        "dónde queda el colegio",
+        "ubicación",
+        "cuántas sedes tienen",
+        "sedes",
+        "dónde están",
+        "local del colegio",
+        "tienen otra sede"
+      ],
+      "respuesta": "Tenemos dos sedes:\n{sedes}"
+    },
+    {
+      "id": "sede_juliaca",
+      "tema": "Ubicación",
+      "patrones": [
+        "sede juliaca",
+        "dirección en juliaca",
+        "dónde queda en juliaca",
+        "local de juliaca",
+        "colegio en juliaca",
+        "plaza de armas juliaca",
+        "jirón dos de mayo"
+      ],
+      "respuesta": "📍 {sede_juliaca}"
+    },
+    {
+      "id": "sede_puno",
+      "tema": "Ubicación",
+      "claves": [
+        "floral",
+        "pino"
+      ],
+      "patrones": [
+        "sede puno",
+        "tienen sede en puno",
+        "dirección en puno",
+        "dónde queda en puno",
+        "local de puno",
+        "avenida floral",
+        "parque pino"
+      ],
+      "respuesta": "📍 {sede_puno}"
+    },
+    {
+      "id": "contacto",
+      "tema": "Contacto",
+      "patrones": [
+        "teléfono",
+        "número de contacto",
+        "cómo los contacto",
+        "celular",
+        "a qué número llamo",
+        "número del colegio",
+        "quiero llamar",
+        "contacto"
+      ],
+      "respuesta": "Puedes llamarnos o escribirnos a: {telefonos}. WhatsApp: {whatsapp}. Correo: {correo}."
+    },
+    {
+      "id": "whatsapp",
+      "tema": "Contacto",
+      "claves": [
+        "whatsapp",
+        "wsp",
+        "wasap"
+      ],
+      "patrones": [
+        "whatsapp",
+        "número de whatsapp",
+        "tienen whatsapp",
+        "escribir por whatsapp",
+        "wsp",
+        "al wasap"
+      ],
+      "respuesta": "Nuestro WhatsApp es {whatsapp}. Escríbenos y te responderemos lo antes posible. 📲"
+    },
+    {
+      "id": "correo",
+      "tema": "Contacto",
+      "claves": [
+        "correo",
+        "email",
+        "gmail"
+      ],
+      "patrones": [
+        "correo",
+        "email",
+        "correo electrónico",
+        "a qué correo escribo",
+        "gmail del colegio"
+      ],
+      "respuesta": "Nuestro correo es {correo}."
+    },
+    {
+      "id": "redes",
+      "tema": "Contacto",
+      "claves": [
+        "facebook",
+        "tiktok",
+        "instagram",
+        "redes"
+      ],
+      "patrones": [
+        "facebook",
+        "tiktok",
+        "redes sociales",
+        "tienen página de facebook",
+        "instagram",
+        "dónde publican",
+        "cómo los sigo"
+      ],
+      "respuesta": "Síguenos en nuestras redes:\n• Facebook: Seruna Colegio y Academia\n• TikTok: @serunacolegioyacademia\nAhí publicamos noticias, actividades y comunicados."
+    },
+    {
+      "id": "areas_cursos",
+      "tema": "Académico",
+      "patrones": [
+        "qué cursos llevan",
+        "áreas curriculares",
+        "qué materias enseñan",
+        "cursos del colegio",
+        "llevan inglés",
+        "clases de inglés",
+        "inglés",
+        "tienen computación",
+        "plan de estudios",
+        "qué asignaturas hay"
+      ],
+      "respuesta": "Trabajamos las áreas del Currículo Nacional: {areas}."
+    },
+    {
+      "id": "evaluacion",
+      "tema": "Académico",
+      "patrones": [
+        "cómo califican",
+        "sistema de evaluación",
+        "notas con letras",
+        "qué significa ad",
+        "bimestres",
+        "cómo son las notas",
+        "libreta de notas",
+        "boleta de notas"
+      ],
+      "respuesta": "{evaluacion} Los padres pueden revisar las notas de cada bimestre en el aula virtual."
+    },
+    {
+      "id": "aula_virtual",
+      "tema": "Plataforma",
+      "claves": [
+        "aula virtual",
+        "plataforma",
+        "contraseña",
+        "contrasena",
+        "intranet"
+      ],
+      "patrones": [
+        "aula virtual",
+        "plataforma",
+        "intranet",
+        "cómo veo las notas de mi hijo",
+        "cómo ingreso al sistema",
+        "usuario y contraseña",
+        "olvidé mi contraseña",
+        "portal de padres",
+        "ver tareas en línea"
+      ],
+      "respuesta": "El colegio cuenta con un aula virtual donde padres, estudiantes y docentes ven notas, asistencia, tareas, comunicados y pagos. Ingresa con el usuario que te entrega secretaría. Si olvidaste tu contraseña, usa la opción «¿Olvidaste tu contraseña?» o pide ayuda en secretaría."
+    },
+    {
+      "id": "asistencia_qr",
+      "tema": "Plataforma",
+      "patrones": [
+        "control de asistencia",
+        "carné qr",
+        "cómo marcan asistencia",
+        "sé si mi hijo llegó",
+        "tardanzas",
+        "registro de asistencia",
+        "fotocheck"
+      ],
+      "respuesta": "La asistencia se registra con el carné QR de cada estudiante al ingresar y salir. Los padres pueden revisar la asistencia y las tardanzas desde el aula virtual. La tolerancia de ingreso es de {tolerancia}."
+    },
+    {
+      "id": "traslado",
+      "tema": "Matrícula",
+      "claves": [
+        "traslado",
+        "trasladar"
+      ],
+      "patrones": [
+        "traslado de colegio",
+        "vengo de otro colegio",
+        "cambiar a mi hijo de colegio",
+        "matricular a mitad de año",
+        "aceptan traslados",
+        "trasladar a mi hija"
+      ],
+      "respuesta": "Sí, aceptamos traslados, sujetos a vacantes. Además de los requisitos de matrícula, necesitas la constancia de matrícula del SIAGIE, la resolución de traslado y las notas del colegio de origen. Consulta vacantes al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "inasistencia",
+      "tema": "Académico",
+      "patrones": [
+        "mi hijo está enfermo",
+        "mi hijo no va a ir",
+        "justificar una falta",
+        "cómo justifico la inasistencia",
+        "mi hija faltará",
+        "pedir permiso para faltar",
+        "no podrá asistir a clases",
+        "licencia por salud"
+      ],
+      "claves": [
+        "enfermo",
+        "enferma",
+        "justificar",
+        "faltar",
+        "faltara",
+        "permiso",
+        "licencia"
+      ],
+      "respuesta": "Si tu hijo no podrá asistir, avisa al tutor o a secretaría lo antes posible y presenta el sustento (por ejemplo, certificado médico) para justificar la falta. Desde el aula virtual también puedes revisar su asistencia. WhatsApp: {whatsapp}."
+    },
+    {
+      "id": "visita",
+      "tema": "Matrícula",
+      "patrones": [
+        "puedo visitar el colegio",
+        "conocer las instalaciones",
+        "ir a ver el colegio",
+        "hacen visitas",
+        "puedo ir personalmente"
+      ],
+      "respuesta": "¡Claro! Puedes visitarnos en el horario de atención:\n{horario_atencion}\nSedes:\n{sedes}"
+    },
+    {
+      "id": "uniforme",
+      "tema": "Servicios",
+      "claves": [
+        "uniforme",
+        "buzo"
+      ],
+      "patrones": [
+        "uniforme",
+        "cómo es el uniforme",
+        "dónde compro el uniforme",
+        "buzo del colegio",
+        "precio del uniforme",
+        "costo del uniforme",
+        "cuánto sale el uniforme",
+        "uniforme obligatorio"
+      ],
+      "respuesta": "{uniforme} Para tallas y precios, consulta en secretaría o al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "movilidad",
+      "tema": "Servicios",
+      "claves": [
+        "movilidad",
+        "transporte",
+        "bus"
+      ],
+      "patrones": [
+        "tienen movilidad",
+        "transporte escolar",
+        "recogen a los niños",
+        "movilidad escolar",
+        "servicio de bus"
+      ],
+      "respuesta": "Por ahora consulta sobre el servicio de movilidad directamente en secretaría o al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "talleres",
+      "tema": "Servicios",
+      "claves": [
+        "taller",
+        "talleres",
+        "deporte",
+        "deportes",
+        "danza",
+        "extracurriculares"
+      ],
+      "patrones": [
+        "tienen talleres",
+        "actividades extracurriculares",
+        "deportes",
+        "danza",
+        "talleres de verano",
+        "academia de verano",
+        "hay vacaciones útiles"
+      ],
+      "respuesta": "Las actividades y talleres se anuncian en nuestro Facebook y TikTok. Para información actualizada escríbenos al WhatsApp {whatsapp}."
+    },
+    {
+      "id": "director",
+      "tema": "Institución",
+      "claves": [
+        "director",
+        "directora",
+        "promotor"
+      ],
+      "patrones": [
+        "quién es el promotor",
+        "quién es el director",
+        "nombre del director",
+        "director del colegio",
+        "promotor",
+        "dueño del colegio",
+        "con quién hablo",
+        "dueño del colegio",
+        "quién es el director académico",
+        "director académico"
+      ],
+      "respuesta": "El promotor del {nombre_colegio} es {promotor} y el director académico es el Prof. {director_academico}. Para una cita, coordina con secretaría al {whatsapp}."
+    },
+    {
+      "id": "ugel_autorizacion",
+      "tema": "Institución",
+      "patrones": [
+        "está autorizado",
+        "pertenece a qué ugel",
+        "ugel",
+        "reconocido por el minedu",
+        "es formal",
+        "tiene ruc",
+        "ruc del colegio"
+      ],
+      "respuesta": "El colegio pertenece a la {ugel} ({dre}). Razón social: {nombre_completo}, RUC {ruc}."
+    },
+    {
+      "id": "mision_vision",
+      "tema": "Institución",
+      "patrones": [
+        "misión",
+        "visión",
+        "valores del colegio",
+        "cuál es su misión",
+        "filosofía del colegio",
+        "propuesta educativa"
+      ],
+      "respuesta": "Misión: brindar una educación de calidad en primaria y secundaria, complementada con la formación preuniversitaria de la academia, con enseñanza basada en valores, innovación pedagógica y uso de herramientas tecnológicas.\nVisión: ser una institución educativa líder en la región de Puno, reconocida por su formación académica integral y su preparación preuniversitaria.\nNuestros valores: {valores}."
+    },
+    {
+      "id": "academia",
+      "tema": "Academia",
+      "claves": [
+        "preuniversitaria",
+        "preu",
+        "cepre"
+      ],
+      "patrones": [
+        "academia preuniversitaria",
+        "academia",
+        "tienen academia",
+        "preparación para la universidad",
+        "quiero prepararme para la universidad",
+        "pre universitario",
+        "preu",
+        "quiero postular a la universidad",
+        "información de la academia"
+      ],
+      "respuesta": "Sí 🎓 Tenemos la {aca_nombre}: “{aca_lema}”. {aca_presentacion}\nPreparamos para: {aca_siglas}.\nCiclos:\n{aca_ciclos}\nPregúntame por horarios, cursos, áreas o requisitos."
+    },
+    {
+      "id": "aca_universidades",
+      "tema": "Academia",
+      "patrones": [
+        "para qué universidades preparan",
+        "preparan para la una puno",
+        "preparan para la unaj",
+        "para san agustín arequipa",
+        "preparan para la unsaac cusco",
+        "a qué universidad puedo postular",
+        "universidades de la academia"
+      ],
+      "respuesta": "Preparamos para el examen de admisión de:\n{aca_universidades}",
+      "claves": [
+        "universidades",
+        "unaj",
+        "unsa",
+        "unsaac",
+        "san agustin",
+        "altiplano"
+      ]
+    },
+    {
+      "id": "aca_ciclos",
+      "tema": "Academia",
+      "patrones": [
+        "ciclo de verano",
+        "qué ciclos tienen",
+        "cuándo empieza la academia",
+        "ciclo verano 2027",
+        "cuánto dura el ciclo",
+        "hay ciclo anual",
+        "inscripciones de la academia",
+        "cuando inicia el ciclo",
+        "academia en vacaciones",
+        "hay ciclo en vacaciones"
+      ],
+      "respuesta": "{aca_ciclo} ✨ {aca_estado}\n• Inicio: {aca_inicio}\n• Duración: {aca_duracion}\n• Horario: {aca_horario}\n• Sedes: Juliaca y Puno\n{aca_detalle}\n\nTambién tenemos el ciclo para quintos de secundaria. Escríbenos al WhatsApp {whatsapp} para separar tu vacante.",
+      "claves": [
+        "ciclos",
+        "vacaciones"
+      ]
+    },
+    {
+      "id": "aca_horario",
+      "tema": "Academia",
+      "patrones": [
+        "horario de la academia",
+        "a qué hora es la academia",
+        "en qué turno es la academia",
+        "la academia es en la mañana",
+        "a qué hora entran a la academia",
+        "a qué hora son las clases de la academia",
+        "horario del ciclo de verano",
+        "horario de la pre"
+      ],
+      "respuesta": "El horario de la academia es: {aca_horario}. Modalidad: {aca_modalidad}."
+    },
+    {
+      "id": "aca_costos",
+      "tema": "Academia",
+      "patrones": [
+        "cuánto cuesta la academia",
+        "precio de la academia",
+        "costo del ciclo de verano",
+        "mensualidad de la academia",
+        "cuánto pago por la academia",
+        "precio del ciclo",
+        "cuánto cuesta el ciclo de verano",
+        "cuánto cuesta la pre"
+      ],
+      "respuesta": "{aca_costos} Escríbenos al WhatsApp {whatsapp} y te enviamos los precios del ciclo. 📲"
+    },
+    {
+      "id": "aca_areas",
+      "tema": "Academia",
+      "patrones": [
+        "qué áreas tienen",
+        "área de biomédicas",
+        "quiero estudiar medicina",
+        "quiero estudiar ingeniería",
+        "área de sociales",
+        "quiero estudiar derecho",
+        "grupos por carrera"
+      ],
+      "respuesta": "Preparamos por áreas:\n{aca_areas}",
+      "claves": [
+        "biomedicas",
+        "ingenierias",
+        "sociales",
+        "medicina",
+        "ingenieria",
+        "derecho",
+        "carrera",
+        "carreras"
+      ]
+    },
+    {
+      "id": "aca_cursos",
+      "tema": "Academia",
+      "patrones": [
+        "qué cursos llevan en la academia",
+        "cursos de la academia",
+        "enseñan razonamiento matemático",
+        "qué materias dan en la academia",
+        "llevan química y física",
+        "qué cursos llevan en la pre",
+        "qué enseñan en la pre"
+      ],
+      "respuesta": "En la academia llevamos los cursos del examen de admisión: {aca_cursos}.",
+      "claves": [
+        "razonamiento",
+        "algebra",
+        "aritmetica",
+        "fisica",
+        "quimica",
+        "trigonometria"
+      ]
+    },
+    {
+      "id": "aca_modalidad",
+      "tema": "Academia",
+      "patrones": [
+        "la academia es virtual",
+        "es presencial",
+        "clases virtuales",
+        "puedo estudiar desde casa",
+        "clases online",
+        "modalidad de la academia"
+      ],
+      "respuesta": "Modalidad: {aca_modalidad}. Puedes estudiar en nuestras sedes o conectarte desde casa.",
+      "claves": [
+        "presencial",
+        "online",
+        "distancia"
+      ]
+    },
+    {
+      "id": "aca_incluye",
+      "tema": "Academia",
+      "patrones": [
+        "tienen simulacros",
+        "qué incluye la academia",
+        "dan material",
+        "hay tutoría",
+        "exámenes de práctica",
+        "qué beneficios tiene la academia"
+      ],
+      "respuesta": "La preparación incluye:\n{aca_incluye}",
+      "claves": [
+        "simulacro",
+        "simulacros",
+        "material",
+        "tutoria",
+        "asesoria",
+        "asesorias"
+      ]
+    },
+    {
+      "id": "aca_requisitos",
+      "tema": "Academia",
+      "patrones": [
+        "cómo me inscribo en la academia",
+        "requisitos para la academia",
+        "inscripción a la academia",
+        "qué piden para la academia",
+        "quiero inscribirme al ciclo"
+      ],
+      "respuesta": "Para inscribirte en la academia necesitas:\n{aca_requisitos}\nTambién puedes iniciar tu inscripción por WhatsApp {whatsapp}.",
+      "claves": [
+        "inscribo",
+        "inscribirme",
+        "inscripcion"
+      ]
+    },
+    {
+      "id": "aca_ingresantes",
+      "tema": "Academia",
+      "patrones": [
+        "cuántos ingresantes tienen",
+        "ingresaron alumnos",
+        "logros de la academia",
+        "ingresantes"
+      ],
+      "respuesta": "Cada año nuestros estudiantes logran su vacante en la universidad 🎉. Muy pronto publicaremos la lista de ingresantes. Mientras tanto, revisa nuestro Facebook y TikTok.",
+      "claves": [
+        "ingresantes",
+        "ingresaron"
+      ]
+    },
+    {
+      "id": "aca_quintos",
+      "tema": "Academia",
+      "patrones": [
+        "ciclo quintos",
+        "ciclo para quinto de secundaria",
+        "estoy en quinto de secundaria",
+        "mi hijo pasa a quinto",
+        "academia para quintos",
+        "preparación para alumnos de quinto"
+      ],
+      "claves": [
+        "quintos",
+        "quinto"
+      ],
+      "respuesta": "{aca_quintos}\nEscríbenos al WhatsApp {whatsapp} para conocer horarios y separar tu vacante."
+    },
+    {
+      "id": "docentes",
+      "tema": "Institución",
+      "patrones": [
+        "quiénes son los profesores",
+        "plana docente",
+        "quiénes enseñan",
+        "profes de la academia",
+        "profesores del colegio",
+        "quién enseña historia",
+        "quién es el profesor de educación física",
+        "docentes"
+      ],
+      "claves": [
+        "profesores",
+        "profesor",
+        "profes",
+        "profe",
+        "docentes",
+        "docente",
+        "plana"
+      ],
+      "respuesta": "Nuestro equipo en el colegio:\n{equipo_colegio}\n\nPlana docente de la academia (Ciclo Verano 2027):\n{equipo_academia}\n…y más docentes con experiencia en preparación preuniversitaria."
+    },
+    {
+      "id": "humano",
+      "tema": "Contacto",
+      "patrones": [
+        "quiero hablar con una persona",
+        "hablar con secretaría",
+        "asesor",
+        "atención personalizada",
+        "no me ayudaste",
+        "quiero hablar con alguien",
+        "operador"
+      ],
+      "respuesta": "Te comunico con nuestro equipo: escríbenos al WhatsApp {whatsapp} o llama al {telefonos}. Te atenderán en el horario de oficina."
+    },
+    {
+      "id": "quien_eres",
+      "tema": "Conversación",
+      "patrones": [
+        "quién eres",
+        "eres un robot",
+        "eres humano",
+        "qué puedes hacer",
+        "cómo funcionas",
+        "ayuda",
+        "qué sabes"
+      ],
+      "respuesta": "Soy {nombre_bot}, el asistente virtual del colegio y academia 🦊. Respondo preguntas sobre niveles, matrícula, la academia, horarios, sedes, aula virtual y contacto. Si no sé algo, te paso con una persona por WhatsApp."
+    }
+  ],
+  "sinRespuesta": "Mmm, no estoy seguro de haber entendido 🦊. Puedes preguntarme por niveles, matrícula, la academia, horarios, sedes o pagos. Si prefieres, escríbenos al WhatsApp {whatsapp} y una persona te ayudará."
+}
