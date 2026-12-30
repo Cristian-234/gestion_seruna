@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
+import { ConfirmationProvider } from '@/components/common/ConfirmationProvider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/hooks/useAuth';
 import { Inter } from 'next/font/google';
@@ -17,10 +18,10 @@ const schoolName = initialConfig.name;
 
 export const metadata: Metadata = {
   title: {
-    default: `${schoolName} | Colegio y Academia`,
+    default: `${schoolName} | Primaria y secundaria`,
     template: `%s | ${schoolName}`,
   },
-  description: `${schoolName} – Sistema Integrado de Gestión Administrativa y Académica (Juliaca - Puno)`,
+  description: `${schoolName} | Sistema de gestión escolar de Juliaca`,
 };
 
 export default function RootLayout({
@@ -38,7 +39,7 @@ export default function RootLayout({
             enableSystem={false}
             disableTransitionOnChange
           >
-            {children}
+            <ConfirmationProvider>{children}</ConfirmationProvider>
             <Toaster />
             <AsistenteSeruna />
           </ThemeProvider>
